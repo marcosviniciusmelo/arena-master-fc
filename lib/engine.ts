@@ -1,0 +1,461 @@
+import { bestLineup, drawLeague, finishRound, simulateRound, validLineup } from './simulation'
+import { arrange, effectiveRating, formationOf, formations, styles, validTactics } from './tactics'
+import { bidDeadline, DEFAULT_BID_MINUTES, lotOf } from './auction'
+import { euros } from './money'
+import type { Action, Club, Create, League, Offer, Player, Team, User } from './types'
+
+export { bestLineup, validLineup, limits, standings, strength } from './simulation'
+
+const HOUR = 3_600_000
+export const ROUND_MS = 300_000
+
+export class GameError extends Error {
+  constructor(
+    message: string,
+    public readonly status = 400,
+  ) {
+    super(message)
+    this.name = 'GameError'
+  }
+}
+
+function check(condition: unknown, message: string, status = 400): asserts condition {
+  if (!condition) throw new GameError(message, status)
+}
+
+function validIds(ids: unknown, max: number): ids is string[] {
+  return (
+    Array.isArray(ids) &&
+    ids.length <= max &&
+    ids.every((id) => typeof id === 'string') &&
+    new Set(ids).size === ids.length
+  )
+}
+
+function checkUser(user: User) {
+  check(
+    typeof user?.id === 'string' && user.id && typeof user.name === 'string' && user.name,
+    'Entre na sua conta para continuar.',
+    401,
+  )
+}
+
+function selectClub(league: League, user: User, clubId: string, clubs: Club[], changing = false) {
+  check(league.status === 'lobby', 'As inscrições já terminaram.', 409)
+  const index = league.teams.findIndex((t) => t.manager.id === user.id)
+  if (changing) check(index >= 0, 'Você precisa participar do campeonato.', 403)
+  else check(index < 0, 'Você já participa deste campeonato.', 409)
+  const club = clubs.find((c) => c.id === clubId)
+  check(club, 'Escolha um dos clubes disponíveis.')
+  check(!league.teams.some((t) => t.clubId === clubId), 'Este clube já tem um treinador.', 409)
+  const players = club.players.map((p) => p.id)
+  const occupied = new Set(league.teams.flatMap((t, i) => (index === i ? [] : t.players)))
+  check(
+    players.length === new Set(players).size && players.every((p) => !occupied.has(p)),
+    'Há jogadores duplicados neste elenco. Atualize o catálogo.',
+    409,
+  )
+  const lineup = bestLineup(club.players)
+  check(lineup.length === 11, 'Este clube não tem jogadores suficientes para uma escalação válida.')
+  const team: Team = {
+    clubId,
+    manager: { id: user.id, name: user.name },
+    players,
+    lineup,
+    style: 'balanced',
+    cash: league.budget,
+  }
+  team.formation = formationOf(team, new Map(club.players.map((p) => [p.id, p])))
+  team.lineup = arrange(club.players, team.formation, lineup)
+  check(team.lineup.length === 11, 'O clube não tem uma formação válida.')
+  league.teams[changing ? index : league.teams.length] = team
+}
+
+export function createLeague(
+  id: string,
+  config: Create,
+  user: User,
+  clubs: Club[],
+  now = Date.now(),
+): League {
+  checkUser(user)
+  check(user.admin || user.canCreate, 'Você precisa de autorização para criar campeonatos.', 403)
+  check(typeof id === 'string' && id && config?.type === 'create', 'Campeonato inválido.')
+  const { budget, windowHours, bidMinutes = DEFAULT_BID_MINUTES } = config
+  const name = typeof config.name === 'string' ? config.name.trim().replace(/\s+/g, ' ') : ''
+  check(name.length >= 3 && name.length <= 50, 'Use de 3 a 50 caracteres no nome do campeonato.')
+  check(
+    Number.isSafeInteger(budget) && budget >= 1_000_000 && budget <= 1_000_000_000,
+    'Escolha um orçamento de € 1 milhão a € 1 bilhão.',
+  )
+  check(
+    Number.isSafeInteger(windowHours) && windowHours >= 1 && windowHours <= 168,
+    'Escolha uma janela de 1 a 168 horas.',
+  )
+  check(
+    Number.isSafeInteger(bidMinutes) && bidMinutes >= 1 && bidMinutes <= 15,
+    'Escolha um prazo de 1 a 15 minutos para os lances.',
+  )
+  const league: League = {
+    id,
+    name,
+    ownerId: user.id,
+    budget,
+    windowHours,
+    bidMinutes,
+    createdAt: now,
+    status: 'lobby',
+    deadline: null,
+    teams: [],
+    rounds: [],
+    offers: [],
+    version: 0,
+  }
+  selectClub(league, user, config.clubId, clubs)
+  return league
+}
+
+function open(league: League, now: number) {
+  league.status = 'open'
+  league.deadline = now + league.windowHours * HOUR
+  delete league.live
+}
+
+function resolve(offer: Offer, status: Offer['status'], now: number) {
+  offer.status = status
+  offer.updatedAt = now
+}
+
+function kickOff(league: League, clubs: Club[], startsAt: number, rng: () => number, remaining: 1 | 2) {
+  const round = league.rounds.find((r) => r.playedAt === undefined)
+  check(round, 'Não há rodadas pendentes.', 409)
+  simulateRound(league, clubs, rng)
+  league.status = 'closed'
+  league.deadline = startsAt + ROUND_MS
+  league.live = {
+    round: round.number,
+    startsAt,
+    endsAt: league.deadline,
+    remaining: round.stage === 'final' ? 1 : remaining,
+  }
+}
+
+function close(league: League, clubs: Club[], now: number, rng: () => number) {
+  for (const offer of league.offers) {
+    if (offer.status === 'pending') resolve(offer, 'expired', now)
+  }
+  kickOff(league, clubs, now, rng, 2)
+}
+
+function fullTime(league: League, clubs: Club[], now: number, rng: () => number) {
+  // Older seasons already recorded both rounds before the ten-minute break.
+  const current = league.live
+  if (!current) return open(league, now)
+  finishRound(league, now)
+  delete league.live
+  if (league.champion) {
+    league.status = 'finished'
+    league.deadline = null
+  } else if (current.remaining === 2) {
+    kickOff(league, clubs, now, rng, 1)
+  } else {
+    open(league, now)
+  }
+}
+
+/** Catch up missed deadlines relative to their scheduled time, independent of polling frequency. */
+export function tick(league: League, clubs: Club[], now = Date.now(), rng = Math.random): League {
+  if (league.deadline === null || league.deadline > now) return league
+  const copy = structuredClone(league)
+  while (copy.deadline !== null && copy.deadline <= now) {
+    if (copy.status === 'open') close(copy, clubs, copy.deadline, rng)
+    else if (copy.status === 'closed') fullTime(copy, clubs, copy.deadline, rng)
+    else break
+  }
+  copy.version++
+  return copy
+}
+
+type Catalog = Map<string, Player>
+function roster(ids: string[], catalog: Catalog) {
+  return ids.map((id) => {
+    const player = catalog.get(id)
+    check(player, 'Jogador indisponível no catálogo.', 409)
+    return player
+  })
+}
+
+function pending(league: League, id: string) {
+  const offer = league.offers.find((o) => o.id === id)
+  check(offer?.status !== 'outbid', 'Este lance já foi coberto. Confira a proposta atual.', 409)
+  check(offer?.status === 'pending', 'A proposta não está mais pendente.', 409)
+  return offer
+}
+
+function transfer(team: Team, outgoing: string[], incoming: string[], cost: number, catalog: Catalog): Team {
+  check(cost <= team.cash, 'Saldo insuficiente para esta negociação.', 409)
+  check(
+    outgoing.every((p) => team.players.includes(p)),
+    'Um jogador já mudou de clube.',
+    409,
+  )
+  const players = [...team.players.filter((p) => !outgoing.includes(p)), ...incoming]
+  const available = roster(players, catalog)
+  const formation = formationOf(team, catalog)
+  let lineup = team.lineup
+  if (!validTactics(roster(lineup, catalog), formation)) {
+    // Legacy lineups could store the goalkeeper anywhere.
+    lineup = arrange(available, formation, team.lineup)
+  } else if (lineup.some((id) => outgoing.includes(id))) {
+    // Fill only vacated slots. A manager may intentionally use a player out of position.
+    const proposed = arrange(available, formation, team.lineup)
+    const bench = available.filter((p) => !team.lineup.includes(p.id))
+    lineup = team.lineup.map((starter, slot) => {
+      if (!outgoing.includes(starter)) return starter
+      const role = formations[formation][slot]
+      const options = bench.filter((p) => (p.position === 'GOL') === (slot === 0))
+      const selected =
+        options.find((p) => p.id === proposed[slot]) ??
+        options.sort((a, b) => effectiveRating(b, role) - effectiveRating(a, role))[0]
+      check(selected, 'A transferência deixaria um clube sem escalação válida.', 409)
+      bench.splice(bench.indexOf(selected), 1)
+      return selected.id
+    })
+  }
+  check(
+    validTactics(roster(lineup, catalog), formation),
+    'A transferência deixaria o clube sem titulares.',
+    409,
+  )
+  return {
+    ...team,
+    cash: team.cash - cost,
+    players,
+    lineup,
+    formation,
+    style: team.style ?? 'balanced',
+  }
+}
+
+function exchange(league: League, offer: Offer, catalog: Catalog) {
+  const from = league.teams.find((t) => t.clubId === offer.from)
+  const to = league.teams.find((t) => t.clubId === offer.to)
+  check(from && to && from !== to, 'Escolha outro clube do campeonato.')
+  const sender = transfer(from, offer.give, offer.want, offer.money, catalog)
+  const recipient = transfer(to, offer.want, offer.give, -offer.money, catalog)
+  return { sender, recipient }
+}
+
+function accept(league: League, offer: Offer, catalog: Catalog, now: number) {
+  check(now >= bidDeadline(league, offer), 'Aguarde o fim do prazo de lances para aceitar a proposta.', 409)
+  // Compute both outcomes before applying either. Recheck balances, ownership and lineups at acceptance.
+  const { sender, recipient } = exchange(league, offer, catalog)
+  league.teams = league.teams.map((t) =>
+    t.clubId === offer.from ? sender : t.clubId === offer.to ? recipient : t,
+  )
+  resolve(offer, 'accepted', now)
+  for (const other of league.offers) {
+    if (other.status !== 'pending') continue
+    if (![other.from, other.to].some((id) => id === offer.from || id === offer.to)) continue
+    try {
+      exchange(league, other, catalog)
+    } catch (error) {
+      if (!(error instanceof GameError)) throw error
+      resolve(other, 'expired', now)
+    }
+  }
+}
+
+function registerBid(
+  league: League,
+  offer: Offer,
+  reference: Offer | undefined,
+  catalog: Catalog,
+  now: number,
+) {
+  const quote = (o: Offer) => lotOf(o, (id) => catalog.get(id)?.value ?? 0)
+  const lot = quote(offer)
+  if (reference) {
+    const target = quote(reference)
+    check(
+      offer.from !== target.seller && offer.from !== target.buyer,
+      'Só outro clube pode cobrir o lance.',
+      403,
+    )
+    check(
+      offer.to === target.seller && lot.key === target.key,
+      'A cobertura deve pedir exatamente os mesmos jogadores ao mesmo clube.',
+    )
+  }
+  // An owner can offer the same players for sale to multiple clubs. Only a buyer can place a bid.
+  if (offer.from === lot.seller) return
+  const rivals = league.offers
+    .filter((o) => o.status === 'pending' && o.id !== offer.parentId)
+    .map((o) => ({ offer: o, lot: quote(o) }))
+    .filter((entry) => entry.lot.key === lot.key)
+  if (!rivals.length) return
+  // Covering a lot closes every competing offer, including any manually posted sale.
+  // At the exact deadline the recipient can accept, so no bidder may replace it.
+  check(
+    rivals.every(({ offer }) => now < bidDeadline(league, offer)),
+    'O prazo de lances para estes jogadores terminou.',
+    409,
+  )
+  const leader = rivals.reduce((a, b) => (b.lot.value > a.lot.value ? b : a))
+  check(
+    leader.lot.buyer !== offer.from,
+    'Seu clube já participa da proposta líder. Negocie ou retire a proposta.',
+    409,
+  )
+  check(offer.money >= 0, 'Em uma cobertura, ofereça dinheiro ou jogadores sem pedir dinheiro em troca.')
+  check(
+    lot.value > leader.lot.value,
+    `O total em dinheiro e jogadores deve superar ${euros(leader.lot.value)}.`,
+    409,
+  )
+  if (!offer.parentId) offer.bidId = reference?.id ?? leader.offer.id
+  for (const rival of rivals) {
+    resolve(rival.offer, 'outbid', now)
+    rival.offer.outbidBy = offer.id
+  }
+}
+
+function propose(
+  league: League,
+  team: Team,
+  action: Extract<Action, { type: 'offer' }>,
+  catalog: Catalog,
+  now: number,
+) {
+  const { give, want, to, money, parentId, bidId } = action
+  check(parentId === undefined || bidId === undefined, 'Escolha entre contraproposta ou cobertura.')
+  const reference = bidId === undefined ? undefined : pending(league, bidId)
+  const parent = parentId === undefined ? undefined : pending(league, parentId)
+  if (parent) check(parent.to === team.clubId && parent.from === to, 'Contraproposta inválida.', 403)
+  check(validIds(give, 3) && validIds(want, 3), 'Selecione até três jogadores diferentes de cada clube.')
+  check(Number.isSafeInteger(money), 'Informe o valor em euros inteiros.')
+  check(give.length || want.length, 'Selecione pelo menos um jogador.')
+  check((give.length || money > 0) && (want.length || money < 0), 'Os dois clubes precisam receber algo.')
+  const offer: Offer = {
+    id: 'o' + (league.offers.length + 1),
+    from: team.clubId,
+    to,
+    give: [...give],
+    want: [...want],
+    money,
+    status: 'pending',
+    createdAt: now,
+  }
+  check(
+    league.deadline === null || bidDeadline(league, offer) < league.deadline,
+    'O mercado fecha antes que a proposta possa ser aceita. Aguarde a próxima janela.',
+    409,
+  )
+  if (parent) {
+    offer.parentId = parent.id
+    // The sender reverses on a counteroffer. Keep the original lot if its players did not change.
+    const original = lotOf(parent, () => 0)
+    if (lotOf({ ...offer, seller: original.seller }, () => 0).key === original.key)
+      offer.seller = original.seller
+  }
+  exchange(league, offer, catalog)
+  registerBid(league, offer, reference, catalog, now)
+  if (parent) resolve(parent, 'countered', now)
+  league.offers.push(offer)
+}
+
+/** Apply one authenticated action to a fresh copy after the server persists any due tick. */
+export function applyAction(
+  league: League,
+  action: Action,
+  user: User,
+  clubs: Club[],
+  now = Date.now(),
+  rng = Math.random,
+): League {
+  checkUser(user)
+  check(action && typeof action.type === 'string', 'Ação inválida.')
+  check(league.deadline === null || now < league.deadline, 'O prazo terminou. Atualize o campeonato.', 409)
+  const next = structuredClone(league)
+  next.version++
+  const team = next.teams.find((t) => t.manager.id === user.id)
+  const owner = next.ownerId === user.id
+  switch (action.type) {
+    case 'join':
+    case 'switch':
+      selectClub(next, user, action.clubId, clubs, action.type === 'switch')
+      break
+    case 'leave':
+      check(!owner, 'O organizador pode trocar de clube antes de iniciar o campeonato.', 403)
+      check(team && next.status === 'lobby', 'Só é possível sair antes do início do campeonato.', 409)
+      next.teams = next.teams.filter((t) => t !== team)
+      break
+    case 'start':
+      check(owner, 'Só o organizador pode iniciar o campeonato.', 403)
+      check(next.status === 'lobby', 'O campeonato já começou.', 409)
+      check(next.teams.length >= 2, 'São necessários pelo menos dois clubes.')
+      next.rounds = drawLeague(next.teams, rng)
+      open(next, now)
+      break
+    case 'close':
+      check(owner, 'Só o organizador pode adiantar as rodadas.', 403)
+      check(next.status === 'open', 'O mercado já está fechado.', 409)
+      close(next, clubs, now, rng)
+      break
+    case 'reopen':
+      check(owner, 'Só o organizador pode reabrir o mercado.', 403)
+      check(!next.live, 'Aguarde o fim das partidas para negociar.', 409)
+      check(next.status === 'closed', 'Não é possível reabrir o mercado agora.', 409)
+      open(next, now)
+      break
+    case 'lineup': {
+      check(team, 'Você precisa participar do campeonato.', 403)
+      check(next.status === 'open' || next.status === 'lobby', 'As escalações estão bloqueadas.', 409)
+      const ids = action.players
+      check(
+        validIds(ids, 11) && ids.every((id) => team.players.includes(id)),
+        'Escolha jogadores do seu elenco.',
+      )
+      const catalog = new Map(clubs.flatMap((c) => c.players.map((p) => [p.id, p] as const)))
+      const selected = roster(ids, catalog)
+      const style = action.style === undefined ? (team.style ?? 'balanced') : action.style
+      check(typeof style === 'string' && Object.hasOwn(styles, style), 'Estilo de jogo inválido.')
+      const sameXI = ids.length === 11 && ids.every((id, i) => team.lineup[i] === id)
+      let formation = action.formation === undefined && sameXI ? team.formation : action.formation
+      let lineup = [...ids]
+      if (formation === undefined) {
+        // Legacy requests contained an unordered list of starters only.
+        check(validLineup(selected), 'Escale 1 goleiro, 3–5 defensores, 2–5 meias e 1–3 atacantes.')
+        formation = formationOf({ ...team, formation: undefined, lineup }, catalog)
+        lineup = arrange(selected, formation, lineup)
+      }
+      check(typeof formation === 'string' && Object.hasOwn(formations, formation), 'Formação inválida.')
+      check(validTactics(roster(lineup, catalog), formation), 'Confira as posições dos onze titulares.')
+      team.lineup = lineup
+      team.style = style
+      team.formation = formation
+      break
+    }
+    case 'offer':
+    case 'accept':
+    case 'decline':
+    case 'cancel': {
+      check(team, 'Você precisa participar do campeonato.', 403)
+      check(next.status === 'open', 'O mercado está fechado.', 409)
+      const catalog = new Map(clubs.flatMap((c) => c.players.map((p) => [p.id, p] as const)))
+      if (action.type === 'offer') {
+        propose(next, team, action, catalog, now)
+        break
+      }
+      const offer = pending(next, action.offerId)
+      const actor = action.type === 'cancel' ? offer.from : offer.to
+      check(actor === team.clubId, 'Você não pode alterar esta proposta.', 403)
+      if (action.type === 'accept') accept(next, offer, catalog, now)
+      else resolve(offer, action.type === 'decline' ? 'declined' : 'cancelled', now)
+      break
+    }
+    default:
+      throw new GameError('Ação inválida.')
+  }
+  return next
+}

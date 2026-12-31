@@ -1,0 +1,8 @@
+node_modules/
+.arena/
+.next/
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+*.log

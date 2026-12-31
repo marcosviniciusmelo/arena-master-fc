@@ -1,0 +1,695 @@
+/* Broadcast controls */
+.effect-option {
+  padding: 11px 14px;
+  border: 1px solid #35435c;
+  border-radius: 10px;
+  font-weight: 800;
+  gap: 12px;
+  background: #0f1726;
+}
+.effect-option i {
+  display: block;
+  background: #3b4860;
+  border-radius: 20px;
+  padding: 3px;
+  width: 38px;
+}
+.effect-option i::before {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.18s;
+}
+.effect-option[aria-checked='true'] i {
+  background: var(--lime);
+}
+.effect-option[aria-checked='true'] i::before {
+  transform: translateX(16px);
+  background: #122008;
+}
+.effect-option[aria-checked='true'] svg {
+  color: var(--lime);
+}
+.reference-value {
+  font-weight: 800;
+  font-size: 13px;
+  text-align: right;
+  white-space: nowrap;
+}
+.reference-value small {
+  font-weight: 600;
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.watch-replay,
+.watch-icon,
+.rail-controls button {
+  color: var(--lime);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.watch-replay {
+  margin-top: 11px;
+  gap: 7px;
+  min-height: 35px;
+  padding: 0 15px;
+  font-size: 12px;
+  font-weight: 800;
+  border: 1px solid #aade4933;
+  border-radius: 99px;
+  background: #baff3910;
+}
+.watch-replay:hover,
+.rail-game:is(:hover, :focus-visible) .watch-icon {
+  background: var(--lime);
+  color: #101d05;
+}
+.replay-rail {
+  grid-column: 1/-1;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  margin-block: -6px;
+  background: linear-gradient(110deg, #183c76 2%, #111f38 43%, #0e172a 85%);
+  border: 1px solid #355383;
+  min-height: 62px;
+}
+.rail-tag {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 32px 7px 21px;
+  min-width: 145px;
+  background: linear-gradient(110deg, #caff62, var(--lime) 81%, #dfff9f 81.5% 84%, #9ee620 84.5%);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+  color: #0a1616;
+  line-height: 1;
+}
+.rail-tag b {
+  text-transform: uppercase;
+  font: italic 800 21px/1 var(--cond);
+}
+.rail-tag small {
+  display: block;
+  font-size: 10px;
+  font-weight: 850;
+  line-height: 1.1;
+  color: #23380a;
+  margin-top: 4px;
+  max-width: 96px;
+}
+.rail-row,
+.rail-game,
+.broadcast-pair,
+.rail-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rail-row {
+  flex: 1;
+  min-width: 0;
+  align-items: stretch;
+}
+.rail-game {
+  position: relative;
+  gap: clamp(8px, 1vw, 15px);
+  flex: 1;
+  outline-offset: -4px;
+}
+.rail-game + .rail-game::before,
+.rail-controls::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 50%;
+  background: #899fc043;
+}
+.rail-game:hover {
+  background: #5b8ce517;
+}
+.broadcast-pair {
+  font: italic 700 18px/1 var(--cond);
+  gap: 9px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.broadcast-pair .crest {
+  filter: drop-shadow(0 1px 4px #030b2266) drop-shadow(0 0 1px #ffffffe0);
+}
+.broadcast-pair strong {
+  display: block;
+  font: 700 20px/1 var(--cond);
+  background: #071123ab;
+  padding: 5px 0;
+  min-width: 52px;
+  border: 1px solid #7596cf47;
+  border-radius: 6px;
+  color: white;
+}
+.watch-icon {
+  border-radius: 50%;
+  height: 25px;
+  width: 25px;
+  background: #baff3914;
+  border: 1px solid #baff3950;
+  transition: background-color 0.2s;
+}
+.watch-icon svg {
+  margin-left: 2px;
+}
+.rail-controls {
+  padding-inline: 3px;
+  position: relative;
+}
+.rail-controls button {
+  color: #ccdbef;
+  width: 36px;
+  align-self: stretch;
+  outline-offset: -3px;
+}
+.rail-controls button:hover {
+  color: var(--lime);
+}
+.rail-progress {
+  position: absolute;
+  pointer-events: none;
+  height: 2px;
+  background: var(--lime);
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  transform-origin: left center;
+}
+/* New rounds */
+dialog:has(.round-showcase) {
+  background: #0e182a;
+}
+dialog:has(.round-showcase) .sheet-title {
+  background: #101c33;
+}
+.round-showcase {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  text-align: center;
+}
+.round-head {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 7px;
+  padding: 15px;
+  border-radius: 13px;
+  min-height: 133px;
+  background:
+    linear-gradient(
+      125deg,
+      transparent 28%,
+      #3272e92e 28.3%,
+      transparent 47%,
+      #4684ed3a 47.2%,
+      transparent 74%
+    ),
+    linear-gradient(#071f57cc, #05296850 70%, #0f1d32),
+    url('/stadium.webp') center 46% / cover;
+}
+.round-head svg {
+  color: var(--lime);
+  filter: drop-shadow(0 0 13px #baff3970);
+}
+.round-head h2 {
+  font-size: clamp(25px, 7vw, 36px);
+}
+.round-head .kicker {
+  color: #def0ff;
+}
+.round-play {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  border-radius: 13px;
+  padding: 14px 4px;
+  background: linear-gradient(111deg, #142745, #152136);
+  border: 1px solid #374b69;
+}
+.round-play:hover {
+  border-color: var(--lime);
+}
+.round-play .broadcast-pair {
+  font-size: 23px;
+  gap: clamp(8px, 3.5vw, 19px);
+}
+.round-play .broadcast-pair strong {
+  min-width: 60px;
+  font-size: 25px;
+}
+.round-play .broadcast-pair .crest {
+  width: clamp(32px, 9.5vw, 46px);
+  height: clamp(32px, 9.5vw, 46px);
+}
+.round-name,
+.round-play .row {
+  font-size: 12px;
+  line-height: 1.2;
+  font-weight: 800;
+  color: #c5d6ef;
+}
+.round-play .row,
+.round-cup {
+  color: var(--lime);
+  gap: 6px;
+  justify-content: center;
+}
+.round-showcase .text-btn {
+  color: #b5c7e2;
+  justify-content: center;
+  min-height: 37px;
+  align-self: center;
+}
+.round-showcase .text-btn:hover {
+  color: var(--lime);
+}
+@media (max-width: 979px) {
+  .rail-tag {
+    min-width: 0;
+    padding: 7px 29px 7px 15px;
+  }
+  .rail-tag svg {
+    width: 20px;
+  }
+  .broadcast-pair {
+    gap: 6px;
+  }
+}
+@media (max-width: 850px) {
+  .replay-rail {
+    margin-block: -3px;
+  }
+}
+@media (max-width: 590px) {
+  .replay-rail {
+    min-height: 54px;
+    margin-block: -4px;
+    border-radius: 10px;
+  }
+  .rail-tag {
+    padding: 5px 20px 5px 10px;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  }
+  .rail-tag div {
+    width: 52px;
+  }
+  .rail-tag svg {
+    display: none;
+  }
+  .rail-tag b {
+    font-size: 18px;
+  }
+  .rail-tag small {
+    font-size: 9px;
+    margin-top: 3px;
+  }
+  .rail-game {
+    gap: 8px;
+  }
+  .rail-game .crest {
+    width: 22px;
+    height: 22px;
+  }
+  .rail-game .broadcast-pair {
+    font-size: 16px;
+  }
+  .rail-game .broadcast-pair strong {
+    min-width: 43px;
+    font-size: 18px;
+    padding-block: 4px;
+  }
+  .rail-controls {
+    padding: 0;
+  }
+  .rail-controls button {
+    width: 33px;
+  }
+  .watch-icon {
+    width: 23px;
+    height: 23px;
+  }
+  .reference-value {
+    font-size: 12px;
+  }
+}
+@media (max-width: 384px) {
+  .rail-tag {
+    padding-inline: 8px 16px;
+  }
+  .rail-tag div {
+    width: 48px;
+  }
+  .rail-game .broadcast-pair {
+    gap: 5px;
+  }
+  .rail-game .broadcast-pair b {
+    display: none;
+  }
+  .rail-controls button {
+    width: 31px;
+  }
+  .rail-game .crest {
+    width: 23px;
+    height: 23px;
+  }
+}
+@media (max-width: 360px) {
+  .round-play .broadcast-pair {
+    font-size: 20px;
+    gap: 8px;
+  }
+  .round-play .broadcast-pair strong {
+    min-width: 52px;
+    font-size: 22px;
+  }
+}
+@media (max-height: 730px) {
+  .round-head {
+    min-height: 96px;
+    gap: 4px;
+    padding: 10px;
+  }
+  .round-head svg {
+    height: 24px;
+  }
+  .round-play {
+    padding-block: 10px;
+    gap: 7px;
+  }
+  .round-showcase {
+    gap: 8px;
+  }
+}
+
+/* Decorative animation stays on the graphic layers. Player portraits are static. */
+@keyframes arena-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes arena-blade {
+  from {
+    transform: translateX(-130%) skewX(-24deg);
+  }
+  to {
+    transform: translateX(410%) skewX(-24deg);
+  }
+}
+@keyframes arena-stripe {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes arena-reveal {
+  from {
+    clip-path: polygon(0 0, 0 0, 0 100%, 0 100%);
+  }
+  to {
+    clip-path: polygon(0 0, 130% 0, 100% 100%, 0 100%);
+  }
+}
+@keyframes arena-stage {
+  from {
+    opacity: 0.1;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes arena-beacon {
+  0%,
+  15% {
+    opacity: 0.8;
+    transform: scale(0.9);
+  }
+  80%,
+  100% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+@keyframes arena-sheen {
+  0% {
+    transform: translateX(-170%) skew(-25deg);
+    opacity: 0;
+  }
+  4% {
+    opacity: 0.85;
+  }
+  19%,
+  100% {
+    transform: translateX(430%) skew(-25deg);
+    opacity: 0;
+  }
+}
+@keyframes arena-light {
+  from {
+    opacity: 0.42;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes arena-punch {
+  0% {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  68% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .arena-transition {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9;
+    overflow: hidden;
+    animation: arena-fade 0.46s reverse forwards;
+  }
+  .arena-transition::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 39%;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      #176cfe4a 48%,
+      #2d8cff88 49%,
+      #2853f144 59%,
+      transparent 59.2% 62%,
+      #baff39b3 62.2% 64%,
+      transparent 64.2%
+    );
+    animation: arena-blade 0.46s cubic-bezier(0.36, 0.24, 0.21, 1) both;
+  }
+  main > :is(.stack, .columns, .panel, .notice, .home-end),
+  dialog[open],
+  dialog[open]::backdrop {
+    animation: arena-fade 0.22s ease-out;
+  }
+  nav button[aria-current]::after {
+    animation: arena-stripe 0.28s ease-out;
+  }
+  nav button[aria-current] svg,
+  .tabs button[aria-pressed='true'] {
+    animation: arena-punch 0.26s ease-out;
+  }
+  .toast,
+  .dialog-message {
+    animation: arena-reveal 0.26s ease-out;
+  }
+  .hero-title h1 {
+    animation: arena-reveal 0.48s 0.05s cubic-bezier(0.17, 0.73, 0.26, 1) backwards;
+  }
+  .hero-stats,
+  .hero-content > .row:last-child {
+    animation: arena-stage 0.38s 0.12s ease-out backwards;
+  }
+  .hero-content > .row:last-child {
+    animation-delay: 0.2s;
+  }
+  .hero::before,
+  .hero::after,
+  .fixture.scheduled::before {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+  }
+  .hero::before {
+    inset: 0 48% 0 0;
+    background:
+      radial-gradient(ellipse at top left, #4783f54f, transparent 62%),
+      radial-gradient(ellipse at 48% 122%, #4283ff94, transparent 52%);
+    animation: arena-light 3.5s ease-in-out infinite alternate;
+  }
+  .hero::after {
+    bottom: 0;
+    height: 2px;
+    width: 32%;
+    background: linear-gradient(90deg, transparent, #8cdbff, transparent);
+    animation: arena-sheen 8.5s 0.5s infinite;
+  }
+  .fixture.scheduled::before {
+    inset: 0;
+    background:
+      radial-gradient(ellipse 27% 37% at 0 45%, #78bdff7a, transparent),
+      radial-gradient(ellipse 27% 37% at 100% 45%, #78bdff7a, transparent);
+    animation: arena-light 2.6s ease-in-out infinite alternate;
+  }
+  .versus em,
+  .round-head svg {
+    animation: arena-punch 0.4s 0.2s backwards;
+  }
+  .hero .primary {
+    position: relative;
+    overflow: hidden;
+  }
+  .hero .primary::before,
+  .card-photo::before {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    top: -40%;
+    height: 180%;
+    width: 42%;
+    left: 0;
+    background: linear-gradient(90deg, transparent, #fff9, transparent);
+    animation: arena-sheen 6.8s 0.35s ease-in-out infinite backwards;
+  }
+  .card-photo::before {
+    background: linear-gradient(90deg, transparent, #c3ebff59, transparent);
+    z-index: -1;
+    animation-duration: 9s;
+    animation-delay: calc(0.62s + var(--beat, 0s));
+  }
+  .player-card:nth-child(4n + 2) {
+    --beat: 0.11s;
+  }
+  .player-card:nth-child(4n + 3) {
+    --beat: 0.22s;
+  }
+  .player-card:nth-child(4n) {
+    --beat: 0.33s;
+  }
+  .market-cards .card-photo::before,
+  .squad-cards .card-photo::before {
+    animation-iteration-count: 1;
+  }
+  .player-card .card-top b,
+  .player-card .card-bottom {
+    animation: arena-reveal 0.35s var(--beat, 0s) cubic-bezier(0.23, 0.7, 0.25, 1) backwards;
+  }
+  .player-card .card-bottom {
+    animation-delay: calc(var(--beat, 0s) + 0.08s);
+  }
+  .player-card:is(:hover, :focus-visible) {
+    box-shadow:
+      0 0 0 2px var(--trim),
+      0 8px 26px color-mix(in srgb, var(--kit) 36%, transparent);
+    border-color: #ecfcff;
+  }
+  .status.open i {
+    position: relative;
+  }
+  .status.open i::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1px solid var(--lime);
+    animation: arena-beacon 2.2s infinite;
+  }
+  .rail-progress {
+    animation: arena-stripe 8s linear both;
+  }
+  .replay-rail:has(.rail-game:focus-visible) .rail-progress,
+  body:has(dialog[open]) .rail-progress {
+    animation-play-state: paused;
+  }
+  .round-play,
+  .round-cup,
+  .round-head h2 {
+    animation: arena-stage 0.35s ease-out backwards;
+  }
+  .round-play:nth-of-type(1) {
+    animation-delay: 0.1s;
+  }
+  .round-play:nth-of-type(2) {
+    animation-delay: 0.19s;
+  }
+  .round-play .broadcast-pair strong {
+    animation: arena-punch 0.29s ease-out;
+  }
+  .rail-game .watch-icon {
+    animation: arena-punch 0.28s ease-out;
+  }
+  @media (hover: hover) {
+    .replay-rail:has(.rail-game:hover) .rail-progress {
+      animation-play-state: paused;
+    }
+    .hero button svg,
+    .text-btn svg,
+    .round-play svg {
+      transition: translate 0.2s;
+    }
+    .hero button.primary:hover svg,
+    .text-btn:hover svg:last-child,
+    .round-play:hover svg {
+      translate: 3px;
+    }
+  }
+}
+html[data-motion='off'] *,
+html[data-motion='off'] *::before,
+html[data-motion='off'] *::after,
+html[data-motion='off'] dialog::backdrop {
+  animation: none !important;
+  transition: none !important;
+}
+html[data-motion='off'] .arena-transition,
+html[data-motion='off'] .hero .primary::before,
+html[data-motion='off'] .card-photo::before {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+  }
+}

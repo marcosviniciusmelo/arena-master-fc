@@ -1,0 +1,833 @@
+@media (min-width: 1450px) {
+  .container {
+    width: min(88%, 1320px);
+  }
+  .player-card {
+    min-height: 270px;
+  }
+  .mini td {
+    height: 49px;
+  }
+  .hero {
+    min-height: 350px;
+  }
+}
+@media (max-width: 1190px) {
+  .container {
+    width: 93%;
+  }
+  :root {
+    --gap: 18px;
+  }
+  .hero-title {
+    gap: 10px;
+  }
+  .hero-title .crest {
+    width: 55px;
+    height: 55px;
+  }
+  .hero-stats {
+    gap: 17px;
+  }
+  .hero-stats > div + div {
+    padding-left: 17px;
+  }
+  .hero .primary {
+    padding: 0 15px;
+    gap: 10px;
+  }
+  .hero-content {
+    padding: 25px;
+  }
+  .account {
+    gap: 14px;
+  }
+  .profile {
+    padding-left: 14px;
+  }
+  header > .container {
+    gap: 4vw;
+  }
+  .card-grid {
+    gap: 10px;
+  }
+  .card-photo {
+    top: 22%;
+  }
+  .card-top {
+    left: 10px;
+    right: 10px;
+  }
+  .card-top b {
+    font-size: 30px;
+  }
+  .fixture {
+    padding: 20px;
+  }
+  .mini td:nth-child(2) {
+    width: auto;
+  }
+  .table-card.mini {
+    padding: 18px 16px 12px;
+  }
+}
+@media (max-width: 1020px) {
+  .columns {
+    grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  }
+  nav {
+    gap: 18px;
+  }
+  nav button {
+    font-size: 13px;
+  }
+  .profile b {
+    display: none;
+  }
+  header > .container {
+    gap: 28px;
+  }
+  .hero-title h1 {
+    font-size: 37px;
+  }
+  .hero-title .long {
+    font-size: 32px;
+  }
+  .hero-stats b {
+    font-size: 21px;
+  }
+  .hero-stats span {
+    font-size: 12px;
+  }
+  .hero,
+  .fixture {
+    min-height: 255px;
+  }
+  .versus img {
+    width: 65px;
+    height: 65px;
+  }
+  .versus > div {
+    min-height: 105px;
+    font-size: 13px;
+  }
+  .versus em {
+    font-size: 28px;
+  }
+  .hero.madrid {
+    background-position: 53% center;
+  }
+  .card-grid {
+    gap: 7px;
+  }
+  .card-top .crest {
+    width: 19px;
+    height: 19px;
+  }
+  .card-top b {
+    font-size: 26px;
+  }
+  .card-photo {
+    top: 27%;
+  }
+  .card-photo .portrait {
+    width: 144%;
+  }
+
+  .card-bottom b {
+    font-size: 19px;
+  }
+  .player-card {
+    min-height: 190px;
+  }
+  .mini td {
+    height: 38px;
+  }
+  .table-card h2,
+  .head h2 {
+    font-size: 24px;
+  }
+  .mini td button {
+    gap: 6px;
+  }
+  .teams {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .filters {
+    grid-template-columns: 1fr 1fr;
+  }
+  .filters .tabs {
+    grid-column: 1/-1;
+  }
+  .block {
+    padding: 17px;
+  }
+  .prow {
+    gap: 9px;
+  }
+}
+@media (max-width: 850px) {
+  .container {
+    width: calc(100% - 36px);
+  }
+  header > .container {
+    height: 63px;
+  }
+  .brand {
+    font-size: 29px;
+    gap: 6px;
+  }
+  .brand svg {
+    width: 33px;
+  }
+  .profile b {
+    display: block;
+  }
+  nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    background: #0e141ff7;
+    backdrop-filter: blur(16px);
+    gap: 0;
+    border-top: 1px solid #ffffff1c;
+    padding: 0 7px env(safe-area-inset-bottom);
+    height: calc(67px + env(safe-area-inset-bottom));
+    box-shadow: 0 -6px 30px #05080e40;
+  }
+  nav button {
+    font-size: 11px;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+  }
+  nav button span:nth-child(2) {
+    display: none;
+  }
+  nav button span:last-child,
+  nav button svg {
+    display: block;
+  }
+  nav button[aria-current]:after {
+    top: -1px;
+    bottom: auto;
+    width: 34px;
+  }
+  footer {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+  .toast {
+    bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+  .phase {
+    display: none;
+  }
+  .columns,
+  .columns.roster {
+    grid-template-columns: 1fr;
+  }
+  .main-grid {
+    row-gap: 19px;
+  }
+  .hero,
+  .hero.madrid {
+    min-height: 270px;
+    background-position: center;
+  }
+  .hero-title h1 {
+    font-size: 44px;
+  }
+  .hero-title .long {
+    font-size: 34px;
+  }
+  .hero-stats b {
+    font-size: 24px;
+  }
+  .fixture {
+    min-height: 245px;
+  }
+  .versus {
+    padding: 6px 0 0;
+  }
+  .versus img {
+    width: 68px;
+    height: 68px;
+  }
+  .versus > div {
+    font-size: 15px;
+  }
+  .card-grid {
+    gap: 12px;
+  }
+  .player-card {
+    min-height: 0;
+    aspect-ratio: 0.76;
+  }
+  .card-photo {
+    top: 19%;
+  }
+  .card-photo .portrait {
+    width: 125%;
+  }
+
+  .card-top b {
+    font-size: 30px;
+  }
+  .card-bottom b {
+    font-size: 22px;
+  }
+  .mini td {
+    height: 46px;
+  }
+  .mini td button {
+    gap: 12px;
+  }
+  .roster aside {
+    position: static;
+  }
+  .roster .block {
+    overflow: visible;
+  }
+  .player-grid {
+    grid-template-columns: 1fr;
+  }
+  .pitch {
+    gap: 18px;
+  }
+  .club-title {
+    padding: 20px;
+  }
+  .prow {
+    gap: 14px;
+  }
+  .topbar {
+    padding: 22px 0;
+  }
+  .league-btn {
+    font-size: 20px;
+  }
+}
+@media (max-width: 590px) {
+  :root {
+    --gap: 15px;
+    --radius: 14px;
+  }
+  .container {
+    width: calc(100% - 30px);
+  }
+  header > .container {
+    height: 61px;
+  }
+  .account {
+    gap: 11px;
+  }
+  .profile {
+    gap: 6px;
+    padding-left: 13px;
+  }
+  .profile b {
+    display: none;
+  }
+  .avatar {
+    width: 33px;
+    height: 33px;
+    font-size: 12px;
+  }
+  .topbar {
+    padding: 14px 0;
+    gap: 8px;
+    min-height: 65px;
+  }
+  .league-btn {
+    font-size: 17px;
+    gap: 7px;
+    letter-spacing: -0.45px;
+  }
+  .league-btn svg:first-child {
+    width: 18px;
+  }
+  .league-btn svg:last-child {
+    width: 15px;
+  }
+  .market-state {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+    font-size: 10.5px;
+  }
+  .status {
+    gap: 6px;
+  }
+  .status i {
+    width: 6px;
+    height: 6px;
+  }
+  .timer {
+    border: none;
+    font-size: 12px;
+    gap: 5px;
+    padding: 0;
+  }
+  .timer svg {
+    width: 12px;
+    height: 12px;
+  }
+  .hero,
+  .hero.madrid {
+    min-height: 0;
+    aspect-ratio: 1.72;
+  }
+  .hero.madrid {
+    background:
+      linear-gradient(90deg, #04102deb 0%, #0616407a 43%, transparent 66%),
+      linear-gradient(0deg, #040e26b5, transparent 47%),
+      url('/hero.webp') 26% center / cover;
+  }
+  .hero-content {
+    padding: 3.75% 5%;
+    gap: 5px;
+  }
+  .hero:has(.long) {
+    min-height: max(218px, 56vw);
+  }
+  .hero-title .kicker {
+    display: block;
+    max-width: 36vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hero-title {
+    gap: 8px;
+  }
+  .hero-title .crest {
+    width: 10.5vw;
+    height: 10.5vw;
+  }
+  .hero-title h1 {
+    font-size: 7.8vw;
+    letter-spacing: -0.65px;
+    line-height: 1;
+    margin-top: 1px;
+  }
+  .hero-title .long {
+    font-size: 6.7vw;
+    max-width: 6.5em;
+  }
+  .hero-title .kicker {
+    font-size: 9px;
+    letter-spacing: 1.5px;
+  }
+  .hero-stats {
+    align-items: flex-start;
+    gap: 5px;
+    flex-direction: column;
+  }
+  .hero-stats > div + div {
+    padding: 0;
+    border: 0;
+  }
+  .hero-stats b {
+    font-size: 5.2vw;
+    line-height: 1.05;
+    letter-spacing: -0.2px;
+    margin-top: 0;
+  }
+  .hero-stats div + div b {
+    font-size: 4.3vw;
+  }
+  .hero-stats span {
+    display: block;
+    font-size: 10.5px;
+  }
+  .hero .primary,
+  .hero .icon-btn {
+    height: 37px;
+    min-height: 37px;
+    font-size: 12px;
+    border-radius: 8px;
+  }
+  .hero .primary {
+    padding-inline: 13px;
+    gap: 9px;
+  }
+  .hero .icon-btn {
+    width: 37px;
+  }
+  .hero button svg {
+    width: 16px;
+  }
+  .duo img + img {
+    right: 11%;
+    height: 85%;
+  }
+  .duo img {
+    right: -21%;
+    height: 74%;
+  }
+  .main-grid {
+    gap: 15px;
+  }
+  .fixture {
+    min-height: 0;
+    padding: 16px;
+    gap: 11px;
+    background-position: center 60%;
+  }
+  .fixture h2,
+  .head h2 {
+    font-size: 23px;
+  }
+  .fixture .kicker {
+    font-size: 10px;
+    letter-spacing: 0.75px;
+  }
+  .versus {
+    padding: 2px 0;
+  }
+  .versus img {
+    width: 52px;
+    height: 52px;
+  }
+  .versus > div {
+    gap: 7px;
+    min-height: 77px;
+    font-size: 13px;
+  }
+  .versus em {
+    font-size: 25px;
+    padding-bottom: 19px;
+  }
+  .glass {
+    min-height: 34px;
+    font-size: 12px;
+  }
+  .stars {
+    gap: 13px;
+    padding-top: 6px;
+  }
+  .card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+  }
+  .player-card {
+    aspect-ratio: 0.85;
+  }
+  .card-photo {
+    top: 15.5%;
+  }
+  .card-photo .portrait {
+    width: 116%;
+  }
+
+  .card-top {
+    left: 12px;
+    right: 12px;
+    top: 11px;
+  }
+  .card-top .crest {
+    width: 22px;
+    height: 22px;
+  }
+  .card-bottom {
+    bottom: 11px;
+  }
+  .card-bottom b {
+    font-size: 6vw;
+  }
+  .card-bottom span {
+    font-size: 13px;
+    margin-top: 3px;
+  }
+  .card-top b {
+    font-size: 7.6vw;
+  }
+  .home-end {
+    margin-top: 15px;
+  }
+  .text-btn {
+    font-size: 12px;
+  }
+  .table-card {
+    padding: 16px 12px;
+  }
+  .table-scroll {
+    margin: 0;
+  }
+  table {
+    font-size: 12px;
+  }
+  td,
+  th {
+    padding-inline: 3px;
+  }
+  td:first-child,
+  th:first-child {
+    width: 20px;
+  }
+  td button {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .wide-only {
+    display: none;
+  }
+  .mini td button {
+    font-size: 13px;
+  }
+  .teams,
+  .two-grid {
+    grid-template-columns: 1fr;
+  }
+  .primary,
+  .secondary {
+    font-size: 13px;
+    padding-inline: 14px;
+  }
+  .sheet-body .two-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  .block {
+    padding: 15px;
+    gap: 14px;
+  }
+  .sheet-body,
+  .sheet-body form {
+    gap: 15px;
+  }
+  .sheet-body input,
+  .sheet-body select,
+  select,
+  input,
+  .search input {
+    font-size: 16px;
+  }
+  .notice {
+    padding: 15px;
+    gap: 14px;
+  }
+  .club-stats {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .club-title {
+    padding: 16px;
+    gap: 15px;
+  }
+  .club-title h2 {
+    font-size: 29px;
+  }
+  .club-title .row {
+    gap: 12px;
+  }
+  .club-title .crest {
+    width: 49px;
+    height: 49px;
+  }
+  .club-stats b {
+    font-size: 18px;
+  }
+  .filters {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .search,
+  .tabs {
+    width: 100%;
+  }
+  .tabs button {
+    font-size: 12px;
+    padding: 9px 6px;
+  }
+  .roster .tabs button,
+  .filters .tabs button {
+    padding: 6px;
+  }
+  .roster .row.between.wrap {
+    gap: 10px;
+  }
+  .prow {
+    gap: 8px;
+  }
+  .prow b {
+    font-size: 13px;
+  }
+  .prow strong {
+    font-size: 12px;
+  }
+  .face {
+    width: 36px;
+    height: 36px;
+  }
+  .rating {
+    min-width: 26px;
+    height: 27px;
+    font-size: 17px;
+  }
+  .pitch {
+    gap: 8px;
+    grid-template-rows: repeat(4, 63px);
+  }
+  .line .face {
+    width: 42px;
+    height: 42px;
+  }
+  .line button {
+    font-size: 10px;
+  }
+  .scores {
+    font-size: 12px;
+    gap: 6px;
+    grid-template-columns: 1fr 23px 48px 23px 1fr;
+  }
+  .scores strong {
+    font-size: 19px;
+  }
+  .scores img {
+    width: 23px;
+    height: 23px;
+  }
+  dialog {
+    width: 100%;
+    border-radius: 22px 22px 0 0;
+    max-height: 93dvh;
+    margin: auto auto 0;
+    border-bottom: 0;
+  }
+  .sheet-title {
+    padding: 17px 18px;
+  }
+  .sheet-title h2 {
+    font-size: 25px;
+  }
+  .sheet-body {
+    padding: 18px 18px calc(23px + env(safe-area-inset-bottom));
+  }
+  .chooser button,
+  .personas button {
+    padding: 10px 8px;
+    gap: 7px;
+    font-size: 12px;
+  }
+  .chooser .crest {
+    width: 25px;
+    height: 25px;
+  }
+  .chooser,
+  .personas {
+    gap: 7px;
+  }
+  .bio .portrait {
+    width: 83px;
+    height: 83px;
+  }
+  .bio {
+    padding: 12px;
+  }
+  .price select {
+    flex-basis: 46%;
+  }
+}
+@media (max-width: 370px) {
+  .container {
+    width: calc(100% - 22px);
+  }
+  .league-btn {
+    font-size: 15px;
+    gap: 5px;
+  }
+  .league-btn svg:first-child {
+    display: none;
+  }
+  .hero,
+  .hero.madrid {
+    aspect-ratio: 1.53;
+  }
+  .prow {
+    gap: 6px;
+  }
+  .prow .face {
+    width: 30px;
+    height: 30px;
+  }
+  .tabs button {
+    font-size: 11px;
+  }
+  .roster .block {
+    padding: 12px;
+  }
+  .hero-title h1 {
+    font-size: 7.45vw;
+  }
+  .bio h2 {
+    font-size: 23px;
+  }
+}
+@media (max-width: 1020px) {
+  .round-portrait {
+    top: 24%;
+  }
+  .round-portrait .portrait {
+    width: 73%;
+  }
+}
+@media (min-width: 851px) and (max-width: 940px) {
+  .hero-content {
+    padding-inline: 19px;
+  }
+  .hero-title h1 {
+    font-size: 34px;
+  }
+  .hero-stats {
+    gap: 12px;
+  }
+  .hero-stats > div + div {
+    padding-left: 12px;
+  }
+  .hero.madrid {
+    background-position: 40% center;
+  }
+  .hero-title .crest {
+    width: 48px;
+    height: 48px;
+  }
+}
+@media (max-width: 590px) {
+  .fixture.scheduled > .glass,
+  .fixture.scheduled .kicker {
+    display: none;
+  }
+  .calendar-link {
+    display: flex;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .fixture.scheduled {
+    gap: 10px;
+    padding: 13px 16px 15px;
+  }
+  .card-bottom b.long-name {
+    font-size: 4.9vw;
+  }
+  .round-portrait {
+    top: 19%;
+  }
+  .round-portrait .portrait {
+    width: 63%;
+  }
+  .hero-title .long {
+    font-size: 5.9vw;
+    line-height: 0.92;
+  }
+  .duo .crest {
+    right: 3%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

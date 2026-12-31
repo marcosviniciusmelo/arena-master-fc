@@ -1,0 +1,84 @@
+# ARENA MASTER FC
+
+Jogo de gestão de clubes europeus para celular e computador, feito com Next.js, React, TypeScript e MongoDB. Cada participante escolhe um clube, monta o time e negocia jogadores. A liga tem classificação geral, mata-mata e final única.
+
+## Experimentar no computador
+
+Use Node.js 22 ou 24 e npm. Na pasta do `package.json`, execute os comandos abaixo e abra o endereço exibido pelo terminal.
+
+```sh
+npm ci
+npm run dev -- --hostname 127.0.0.1
+```
+
+Sem SMTP, a demonstração local de desenvolvimento abre com oito clubes, duas rodadas concluídas e € 150 milhões por clube. Em **Perfil → Trocar perfil de demonstração**, alterne entre participantes para negociar. O perfil Marco administra a liga. Para ver os jogos imediatamente, toque no relógio do mercado e em **Fechar mercado e iniciar jogos**.
+
+Use um banco exclusivo de testes em `MONGODB_DB`. A demonstração grava apenas nas coleções `demo_leagues` e `demo_creators`. Se não houver `MONGODB_URI` e o MongoDB local estiver indisponível, a demonstração pode salvar em `.arena/demo.json`. Para testar a versão compilada em localhost, use `DEMO_MODE=true` e deixe a configuração SMTP vazia.
+
+## Configurar contas e campeonatos
+
+Crie `.env.local` a partir de [.env.example](.env.example) e reinicie o servidor após as alterações. Mantenha os segredos fora do repositório e do navegador.
+
+| Variável | Uso |
+| --- | --- |
+| `APP_URL` | Origem exata do site, incluindo a porta em desenvolvimento. Em produção, use a URL pública com HTTPS, sem caminho. |
+| `MONGODB_URI`, `MONGODB_DB` | Conexão e nome do banco. Por padrão, o servidor procura o MongoDB local e usa `arena_futebol`. |
+| `SMTP_HOST`, `SMTP_PORT` | Servidor de envio. A porta 465 usa TLS direto. As portas 587 e 2525 usam STARTTLS. |
+| `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Usuário, senha e endereço de remetente autorizado pelo provedor. O remetente também aceita o formato `Nome <endereço>`. |
+| `OTP_SECRET` | Segredo aleatório opcional para proteger códigos no banco. Na ausência dele, o servidor deriva uma chave do segredo SMTP. |
+| `ADMIN_EMAILS` | E-mails dos administradores, separados por vírgulas. Defina pelo menos um para criar a primeira liga. |
+| `CRON_SECRET` | Segredo longo, aleatório e exclusivo do agendador. |
+| `DEMO_MODE` | Use `false` em produção. A configuração do SMTP desativa os perfis de demonstração. |
+
+**Mailtrap Sandbox funciona apenas em localhost.** Com `sandbox.smtp.mailtrap.io`, consulte o código na caixa de testes do Mailtrap. As mensagens ficam nessa caixa, inclusive as destinadas a outros endereços. Use um banco separado e identidades fictícias. Para receber códigos nas caixas reais, configure o serviço de envio do seu provedor.
+
+1. Digite seu e-mail e toque em **Receber código**. Se estiver vendo uma liga como visitante, toque em **Entrar com e-mail** primeiro. No primeiro acesso, você pode informar seu nome ou apelido. O código de seis dígitos vale por 10 minutos, admite até cinco tentativas e pode ser usado uma vez. Após 60 segundos, você pode pedir outro.
+2. Como administrador, abra **Perfil → Autorizar criadores** para conceder ou revogar a permissão por e-mail. A revogação preserva a gestão das ligas já criadas.
+3. Em **Criar campeonato**, escolha o orçamento, a duração da janela e o clube. Compartilhe o convite e inicie a disputa quando houver de 2 a 16 participantes. Cada conta escolhe um clube disponível.
+4. Em **Clubes**, confira elencos e saldos. O convite abre a liga para acompanhamento. Os nomes de exibição, as escalações, os caixas e as negociações são públicos.
+
+## Escalar e negociar
+
+Em **Meu elenco**, toque em um titular e escolha um reserva ou **Trocar posições**. Selecione uma das dez formações e um dos cinco estilos de jogo. Confirme em **Salvar escalação**. Só goleiros podem ocupar o gol. Jogar fora do setor de origem reduz a nota em 6 pontos nas trocas com o meio-campo e em 13 entre defesa e ataque. O botão de câmera gera um PNG de 1080 × 1350 para compartilhar.
+
+Todos começam com a mesma quantia, entre € 1 mi e € 1.000 mi. Os campos de dinheiro usam **milhões de euros**. Digitar `12,5` equivale a € 12,5 mi. O servidor registra euros inteiros e aceita até seis casas decimais nos campos em milhões.
+
+- Em **Mercado → Propostas**, todos podem acompanhar ofertas e negociações. Cada lado pode incluir até três jogadores, com ou sem dinheiro.
+- Toda proposta abre uma contagem de **2 minutos** por padrão. Ao criar o campeonato, você pode escolher de 1 a 15 minutos. Uma cobertura ou contraproposta inicia uma nova contagem completa. Na virada do relógio, o servidor encerra os lances e libera o aceite manual. Não é preciso recarregar a página.
+- Quando superam sua oferta, o jogo mostra um aviso e registra o lance no **sino** da liga. Abra o sino para ver os jogadores, o novo clube e o valor. Se ainda houver tempo, toque em **Cobrir oferta**. Os avisos ficam salvos mesmo com o jogo fechado e a leitura é individual.
+- No fim da janela, o servidor recusa novas propostas que não teriam tempo para ser aceitas. Ofertas já liberadas continuam disponíveis até o fechamento do mercado.
+- Um terceiro clube pode tocar em **Cobrir oferta** e disputar o mesmo grupo de atletas. O valor líquido para o vendedor soma o dinheiro e a avaliação dos jogadores recebidos, descontando o dinheiro que ele paga. O lance precisa superar o atual. Por exemplo, € 40 milhões mais um jogador de € 20 milhões valem € 60 milhões. Para cobrir, ofereça mais de € 60 milhões.
+- Quem cobre a oferta pode combinar dinheiro com jogadores. A sugestão inicial é acrescentar € 1 mi se houver saldo. Qualquer valor superior ao lance atual é válido. Se dois clubes cobrirem a mesma oferta ao mesmo tempo, o primeiro lance válido registrado assume a liderança. O outro precisa conferir a nova oferta antes de tentar novamente.
+- A proposta anterior fica marcada como **Superada** e permanece encerrada mesmo que o novo líder desista. Quem enviou uma proposta pendente pode retirá-la. Quem recebeu pode aceitar, recusar ou negociar. A venda só ocorre com o aceite. O servidor confere os saldos e os elencos antes de registrar a transferência em uma única operação no MongoDB.
+
+## Acompanhar os jogos
+
+A janela dura de 1 a 168 horas. Quando fecha, as propostas pendentes expiram e as escalações ficam bloqueadas. São **duas rodadas consecutivas de 5 minutos**, com todos os jogos de cada rodada simultâneos. Se restar apenas a final, haverá uma partida de 5 minutos. O mercado reabre automaticamente após a segunda rodada, salvo no fim do torneio.
+
+Cada clube joga até oito partidas na fase de liga. Com número ímpar de clubes, há folgas. Avançam oito equipes, quatro quando há de quatro a sete participantes e duas quando há até três. O mata-mata tem ida e volta, final única e pênaltis em caso de empate no confronto.
+
+A simulação considera titulares, setores, formação, estilos e mando de campo fora da final. Em **Competição → Resultados → Ver lances**, o replay reproduz os eventos registrados pelo servidor. A movimentação em campo é ilustrativa. Rever ou avançar os lances preserva o resultado.
+
+**O replay dura 2 minutos em velocidade 1×**, com um minuto por tempo. Toque no campo para pausar ou continuar. Arraste a barra para procurar um lance, use os atalhos para ir a um gol ou mude a velocidade para 2× ou 4×. O botão de expansão amplia o campo no próprio navegador. Partidas antigas mantêm os gols registrados e usam jogadas intermediárias ilustrativas.
+
+## Publicar e operar
+
+Configure HTTPS, MongoDB e SMTP de envio real. Execute em um servidor Node.js que suporte conexões persistentes.
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+- Agende `GET /api/cron` a cada minuto com o cabeçalho `Authorization: Bearer <CRON_SECRET>`. Sem agendador, o servidor aplica os prazos vencidos na próxima consulta.
+- A rota `/api/live` transmite eventos por SSE. Desative o cache e o armazenamento em buffer do proxy nessa rota. Permita conexões longas para que os lances cheguem assim que ocorrerem.
+- Use `npm run typecheck` e `npm test` para verificar o projeto. Para incluir os testes de integração, aponte `ARENA_TEST_MONGODB_URI` para uma instância de testes que permita criar e remover bancos temporários. Os testes de envio usam SMTP fictício local.
+
+## Elencos, avaliações e imagens
+
+O catálogo da temporada 2026/27 tem 424 jogadores de 16 clubes, com referência em **19/11/2026**. A ficha exibe a data da avaliação de cada atleta. O cálculo da nota combina 80% do valor da edição e 20% do pico histórico, com ajustes por posição.
+
+Em **Clubes → Elencos reais**, a consulta opcional usa `API_FOOTBALL_KEY` no servidor e guarda o resultado por clube por 24 horas. Sem chave, aparece a base local. Essa consulta mantém os preços, os saldos e as transferências do campeonato. Atualize o catálogo jogável entre temporadas, em uma cópia separada do projeto e do banco.
+
+Consulte [API.md](API.md) para a integração, [DADOS.md](DADOS.md) para as fontes, a atualização do catálogo e os direitos das fotos e escudos, e [ARTE.md](ARTE.md) para as imagens de fundo. O jogo é independente da UEFA e da EA Sports.

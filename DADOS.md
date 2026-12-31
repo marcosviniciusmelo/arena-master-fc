@@ -1,0 +1,41 @@
+# Elencos da temporada 2026/27
+
+O catálogo inicial inclui 424 jogadores de 16 clubes da Alemanha, Espanha, França, Inglaterra e Itália. A referência dos elencos é **19 de novembro de 2026**. Cada jogador tem uma data de avaliação própria em `valueDate`. O valor em euros é uma estimativa de mercado. A negociação no campeonato pode terminar em outro preço.
+
+## Fonte e adaptações
+
+Os dados vêm de [Transfermarkt Player Market Values, Top 5 Leagues, novembro de 2026](https://huggingface.co/datasets/minmaxxxer/transfermarkt-player-market-values-2026-11), por minmaxxxer, com valores do Transfermarkt. O autor publicou a base sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A [edição no Kaggle](https://www.kaggle.com/datasets/minmaxer/transfermarkt-player-market-values-2026-11) também está disponível.
+
+O jogo seleciona 16 clubes, adapta nomes de exibição e agrupa posições em GOL, DEF, MEI e ATA. A escala de força é própria do jogo. Usa 80% do valor atual, 20% do pico histórico e fatores de posição para equilibrar a diferença de preços entre setores. Os jogadores sem valor ou camisa ficam fora do catálogo. Na edição inicial, faltava a avaliação de Dermot Mee e o número de Warren Bondo e Ndjicoura Bomba.
+
+## Fotos e escudos
+
+O cache de desenvolvimento em `public/players` e `public/clubs` permite gerar imagens de compartilhamento sem buscar arquivos durante a partida. A lista de origens por arquivo está em `data/media.json`. Os escudos e parte dos retratos vêm da [API TheSportsDB](https://www.thesportsdb.com/API.php). Os demais retratos vêm do [365Scores](https://www.365scores.com/) e a foto de Claudio Pugliese vem do [SSC Napoli](https://sscnapoli.it/en/stagione/rosa/claudio-pugliese). O campo `cutout` permite exibir a foto sobre um fundo colorido quando o PNG tem transparência.
+
+A licença do conjunto de dados cobre os dados tabulares. Fotos, escudos e marcas têm direitos próprios. Antes de publicar, confira os direitos de uso com cada fornecedor ou substitua os arquivos por materiais autorizados. Consulte os [termos do TheSportsDB](https://www.thesportsdb.com/docs_terms_of_use.php) para o cache de desenvolvimento e os [termos do 365Scores](https://365scores.info/pages/terms).
+
+## Elenco de referência
+
+A página de referência da API-Football pode exibir atletas que não entraram na edição jogável. Para exibir um retrato local, o sistema busca no catálogo do clube um nome completo único ou uma abreviação com número e posição correspondentes. Nomes alternativos verificados ficam em `lib/roster-links.ts`. Os identificadores numéricos da API-Football e do Transfermarkt são independentes.
+
+Os retratos de reserva em `public/roster-photos` pertencem apenas ao elenco de referência. O arquivo `548685.png` vem do [TheSportsDB, Alexis Ciria](https://r2.thesportsdb.com/images/media/player/cutout/hqgol61788531504.png/small). O arquivo `568002.png` vem do [365Scores, Orian Goren](https://imagecache.365scores.com/image/upload/f_png,w_150,h_150,c_limit,q_auto:eco,dpr_2,d_Athletes:default.png/Athletes/225040). Para os atletas sem correspondência, a interface pode exibir o escudo do clube. Novas fotos de referência não alteram o mercado do campeonato.
+
+A interface também possui links de reserva para 17 atletas das categorias de base de Real Madrid e Barcelona. Os endereços em `lib/roster-links.ts` apontam para o [365Scores](https://www.365scores.com/), o [TheSportsDB](https://www.thesportsdb.com/) e a [UEFA](https://www.uefa.com/uefachampionsleague/). Para exibir cada retrato, a interface confere clube, nome e identificador da API-Football. Essas imagens dependem da conexão com a internet e da disponibilidade de cada fonte.
+
+## Atualizar elencos
+
+Use uma cópia separada do projeto e do banco para uma temporada nova. Campeonatos em curso dependem dos identificadores, preços e notas da edição anterior. Trocar o catálogo enquanto eles estão em uso pode remover referências das escalações. Guarde a edição antiga junto com o banco antigo.
+
+Para reconstruir a edição inicial, execute na raiz do projeto com Node.js 22 ou superior.
+
+```sh
+node scripts/sync.mjs
+```
+
+Para adotar uma edição mais recente, obtenha um CSV UTF-8 autorizado com as mesmas colunas da base. Coloque o retrato de cada atleta novo em `public/players/ID.png` usando o identificador numérico do Transfermarkt e registre a origem em `data/media.json`. Informe o arquivo, a data de coleta e o crédito da fonte.
+
+```sh
+node scripts/sync.mjs elenco.csv AAAA-MM-DD "Autor e URL da fonte"
+```
+
+O script valida posições, quantidade mínima por setor, atletas duplicados, números repetidos, valores e arquivos de imagem antes da gravação. Ele atualiza `data/clubs.json` e `data/sync.json`. Confira os registros descartados em `ignored`, execute os testes do projeto e gere uma nova compilação. O comando sem parâmetros sempre busca a edição de referência. Não há atualização automática durante o jogo.

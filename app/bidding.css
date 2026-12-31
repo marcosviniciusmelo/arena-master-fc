@@ -1,0 +1,131 @@
+.bid-config {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bid-config select {
+  width: 98px;
+  flex: none;
+}
+.bell-count {
+  position: absolute;
+  top: 0;
+  right: -6px;
+  border-radius: 20px;
+  background: var(--lime);
+  min-width: 18px;
+  padding: 2px 5px;
+  text-align: center;
+  color: #0b1321;
+  font: 900 11px/14px var(--sans);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.bid-clock {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  min-height: 44px;
+  background: #24365385;
+  color: #ddedff;
+  border-radius: 10px;
+  position: relative;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  --clock-color: #80b9ff;
+}
+.bid-clock i {
+  position: absolute;
+  height: 3px;
+  left: 0;
+  bottom: 0;
+  background: var(--clock-color);
+  border-radius: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion='on'] .bid-clock i {
+    transition: width 1s linear;
+  }
+}
+.bid-clock.compact {
+  padding: 7px 10px;
+  min-height: 35px;
+  font-size: 12px;
+}
+.bid-clock strong {
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  margin-left: auto;
+  color: var(--clock-color);
+}
+.bid-clock svg {
+  color: var(--clock-color);
+}
+.bid-clock[data-phase='last'] {
+  --clock-color: #ffca74;
+  background: #ffc36912;
+}
+.bid-clock[data-phase='ready'] {
+  --clock-color: var(--lime);
+  color: var(--lime);
+  background: #baff390d;
+}
+.bid-notice,
+.alert-received {
+  border-radius: 14px;
+  background: linear-gradient(140deg, #152842, #0d1524);
+  padding: 15px;
+  border: 1px solid #334667;
+  text-align: left;
+  font-size: 14px;
+}
+.bid-notice {
+  display: grid;
+  gap: 13px;
+  --photo-size: 43px;
+}
+.bid-notice[data-read='false'] {
+  border-color: #85bfff;
+}
+.bid-notice time {
+  color: #bcc8dd;
+  font-size: 11px;
+}
+.bid-notice strong {
+  color: #ffce7e;
+  gap: 6px;
+}
+.bid-notice .club-link {
+  font-weight: 800;
+}
+.bid-notice .grow small {
+  display: block;
+  margin-top: 3px;
+}
+.bid-notice .row.between {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.bid-notice > .text-btn {
+  justify-self: start;
+}
+.trade .bid-clock + .row.wrap {
+  gap: 9px;
+}
+@media (max-width: 420px) {
+  .trade .row.wrap > button {
+    font-size: 12px;
+    padding-inline: 10px;
+    min-height: 42px;
+  }
+  .trade .row.wrap {
+    gap: 8px;
+  }
+  .bid-notice {
+    font-size: 13px;
+  }
+}

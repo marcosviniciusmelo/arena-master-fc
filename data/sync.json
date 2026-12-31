@@ -1,0 +1,13 @@
+{
+  "snapshotDate": "2026-11-19",
+  "syncedAt": "2026-12-31T17:41:22.548Z",
+  "source": "https://huggingface.co/datasets/minmaxxxer/transfermarkt-player-market-values-2026-11",
+  "season": "2026/27",
+  "clubs": 16,
+  "players": 424,
+  "ignored": [
+    "Dermot Mee",
+    "Warren Bondo",
+    "Ndjicoura Bomba"
+  ]
+}

@@ -1,0 +1,453 @@
+/* Escalação */
+.lu .lu-club {
+  text-align: left;
+  min-width: 0;
+  max-width: 100%;
+  gap: 15px;
+}
+.lu-club-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 italic clamp(26px, 3vw, 35px)/1 var(--cond);
+  text-transform: uppercase;
+  margin-bottom: 5px;
+  text-shadow: 0 1px 8px #0004;
+}
+.lu-club-name svg {
+  color: #d2e4ff;
+}
+.lu .club-stats > div {
+  min-width: 0;
+}
+.lu .club-stats b {
+  font-variant-numeric: tabular-nums;
+}
+.lu .roster {
+  grid-template-columns: minmax(365px, 0.91fr) minmax(0, 1.09fr);
+}
+.lu .lu-board {
+  gap: 14px;
+  padding: 18px;
+  background: linear-gradient(145deg, #192437, #111823 50%);
+}
+.lu-strength {
+  color: #c7d2e5;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  gap: 7px;
+}
+.lu-strength b {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 27px;
+  background: #baff391a;
+  border-radius: 6px;
+  color: var(--lime);
+  font: 700 italic 21px/1 var(--cond);
+}
+.lu-controls {
+  display: grid;
+  grid-template-columns: 0.87fr 1.13fr;
+  gap: 9px;
+}
+.lu-controls button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #0b111e99;
+  border: 1px solid #354158;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.lu-controls button:disabled {
+  opacity: 1;
+  color: #dbe4f4;
+}
+.lu-controls button:not(:disabled):hover {
+  border-color: var(--lime);
+}
+.lu-controls button svg:first-child {
+  color: var(--lime);
+}
+.lu-controls button svg:nth-child(3) {
+  margin-left: auto;
+  color: #b7c5dd;
+}
+.lu-pitch {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  border-radius: 13px;
+  background:
+    radial-gradient(ellipse at 50% 22%, #5bc8a229, transparent 68%),
+    linear-gradient(to bottom, #092b4530 52%, #041f34a8),
+    repeating-linear-gradient(0deg, #125844 0 8.33%, #15604d 8.33% 16.66%);
+  border: 1px solid #65caa064;
+  box-shadow: inset 0 0 35px #011f30a3;
+  gap: clamp(10px, 1.4vw, 18px);
+  padding: 17px 4px;
+}
+.lu-pitch[data-lines='5'] {
+  gap: 8px;
+  padding-block: 13px;
+}
+.lu-grass {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: #c9fbe54f;
+  pointer-events: none;
+  z-index: -1;
+}
+.lu-line {
+  --lu-size: clamp(38px, 13.7cqw, 63px);
+  display: flex;
+  justify-content: space-evenly;
+  align-items: center;
+}
+.lu-pitch[data-lines='5'] .lu-line {
+  --lu-size: clamp(37px, 12.5cqw, 54px);
+}
+.lu-line[data-size='5'] {
+  --lu-size: clamp(34px, 12.1cqw, 55px);
+}
+.lu-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  flex: 0 1 27%;
+  min-width: 0;
+  gap: 5px;
+  position: relative;
+  border-radius: 8px;
+  text-align: center;
+  --lu-mark: var(--lime);
+}
+.lu-line[data-size='2'] .lu-slot {
+  flex-basis: 30%;
+}
+.lu-slot[data-mismatch] {
+  --lu-mark: #ffc369;
+}
+.lu-slot .lu-portrait {
+  position: relative;
+  display: grid;
+  width: var(--lu-size);
+  transform: translateX(3%);
+  transition: translate 0.16s ease;
+}
+.lu-slot .badge-portrait {
+  --photo-size: var(--lu-size);
+  box-shadow: 0 4px 11px #041b2877;
+  border-radius: 50%;
+  margin: 0;
+}
+.lu-slot .badge-portrait .face {
+  border: 1.5px solid #d9ebfa;
+}
+.lu-slot .badge-icon {
+  width: 43%;
+  right: -9%;
+  bottom: -2%;
+  box-shadow:
+    0 0 0 1px #08233a,
+    0 1px 3px #0006;
+}
+.lu-grade,
+.lu-role {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  left: -21%;
+  min-width: 46%;
+  padding: 1px 3px;
+  font: 700 clamp(13px, 3.65cqw, 17px)/1.08 var(--cond);
+  background: var(--lu-mark);
+  color: #0c1712;
+  border-radius: 4px;
+  line-height: 1.12;
+  box-shadow: 0 1px 4px #0417205c;
+}
+.lu-grade {
+  top: 0;
+  transform: skewX(-6deg);
+}
+.lu-role {
+  bottom: 0;
+  background: #0a1a2e;
+  color: #fff;
+  font-size: clamp(10px, 2.85cqw, 13px);
+  font-weight: 700;
+}
+.lu-name {
+  max-width: calc(100% - 3px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: clamp(10px, 2.9cqw, 12px);
+  line-height: 1.4;
+  font-weight: 800;
+  letter-spacing: -0.15px;
+  color: white;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #071524e6;
+  box-shadow: 0 2px 5px #04172030;
+}
+.lu-slot[data-mismatch] .lu-name {
+  color: var(--lu-mark);
+}
+.lu-slot[data-mismatch] .face,
+.lu-slot:is(:focus-visible, :hover) .face {
+  box-shadow: 0 0 0 2px var(--lu-mark);
+}
+.lu-slot:is(:focus-visible, :hover) .lu-name {
+  background: var(--lu-mark);
+  color: #0a171b;
+}
+.lu-slot:is(:focus-visible, :hover) .lu-portrait {
+  translate: 0 -2px;
+}
+.lu-actions {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 9px;
+}
+.lu-actions button {
+  width: 100%;
+}
+.lu-auto {
+  align-self: center;
+}
+.lu .lu-amber,
+.lu-substitutes .lu-amber {
+  color: #ffc369;
+}
+.lu-amber.row {
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.lu-shapes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.lu-shapes button,
+.lu-list button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-radius: 10px;
+  padding: 13px;
+  background: #0b1320;
+  border: 1px solid #2b384e;
+}
+.lu-shapes button {
+  font: 700 24px/1 var(--cond);
+  color: #dae8fd;
+  padding-block: 9px;
+  justify-content: center;
+}
+.lu-list {
+  display: grid;
+  gap: 8px;
+}
+.lu-list button small {
+  line-height: 1.45;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.lu-list button strong {
+  color: var(--lime);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.lu-list button:hover,
+.lu-shapes button:hover {
+  border-color: #a0b2ce;
+}
+.lu-list button[aria-pressed='true'],
+.lu-shapes button[aria-pressed='true'] {
+  color: var(--lime);
+  border-color: #baff3999;
+  background: #baff390d;
+}
+.lu-out {
+  background: linear-gradient(115deg, #223f70, #0c192e);
+  border: 1px solid #375480;
+  border-radius: 13px;
+  padding: 13px;
+  --photo-size: 55px;
+  gap: 13px;
+}
+.lu-out b {
+  font-size: 16px;
+  line-height: 1.2;
+}
+.lu-out small {
+  font-size: 12px;
+  color: #c5d6ec;
+}
+.lu-out .text-btn {
+  gap: 2px;
+  white-space: nowrap;
+}
+.lu-substitutes .prow:first-child {
+  border-top: 0;
+}
+.lu-substitutes .prow {
+  gap: 12px;
+  --photo-size: 44px;
+}
+.lu-substitutes .prow b {
+  font-size: 14px;
+}
+.lu-substitutes .prow small {
+  font-size: 12px;
+}
+.lu .roster section .search {
+  flex: 1 1 170px;
+}
+.lu .roster section .tabs {
+  flex-grow: 1;
+}
+@media (min-width: 851px) and (max-height: 760px) {
+  .lu .roster aside {
+    position: static;
+  }
+}
+@media (max-width: 850px) {
+  .lu .roster {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lu .lu-board {
+    padding: 15px;
+    gap: 12px;
+  }
+}
+@media (max-width: 580px) {
+  .lu .lu-club {
+    width: 100%;
+  }
+  .lu .club-title {
+    padding: 10px 15px;
+    gap: 8px;
+  }
+  .lu .club-title > .primary {
+    width: 100%;
+  }
+  .lu .club-stats small {
+    font-size: 12px;
+  }
+  .lu .club-stats b {
+    font-size: clamp(15px, 4.4vw, 19px);
+  }
+  .lu .lu-board {
+    padding: 10px 13px;
+    gap: 8px;
+  }
+  .lu .roster section .search {
+    flex-basis: 100%;
+  }
+  .lu-controls button {
+    min-height: 41px;
+    font-size: 12px;
+    gap: 7px;
+    padding: 8px 9px;
+  }
+  .lu-pitch {
+    gap: 12px;
+    padding-block: 14px;
+  }
+  .lu-pitch[data-lines='5'] {
+    gap: 6px;
+    padding-block: 9px;
+  }
+  .lu-slot {
+    gap: 3px;
+  }
+  .lu-pitch[data-lines='5'] .lu-line {
+    --lu-size: clamp(36px, 11.7cqw, 48px);
+  }
+  .lu-shapes button {
+    font-size: 21px;
+    gap: 9px;
+    padding: 7px;
+  }
+  .lu-out {
+    padding: 10px;
+    --photo-size: 44px;
+    gap: 10px;
+  }
+  .lu-out b {
+    font-size: 14px;
+  }
+  .lu-out small {
+    font-size: 11px;
+  }
+  .lu-substitutes .prow {
+    gap: 9px;
+    --photo-size: 39px;
+  }
+  .lu-substitutes .prow b {
+    font-size: 13px;
+  }
+  .lu-substitutes .prow small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 365px) {
+  .lu .lu-board {
+    padding: 10px;
+  }
+  .lu .club-title {
+    padding: 12px;
+  }
+  .lu .club-title .club-stats {
+    gap: 6px;
+  }
+  .lu-controls {
+    gap: 6px;
+  }
+  .lu-controls button {
+    font-size: 11px;
+    gap: 6px;
+    padding-inline: 7px;
+  }
+  .lu-list button {
+    padding: 11px 8px;
+    gap: 9px;
+  }
+  .lu-actions button {
+    padding-inline: 8px;
+  }
+  .lu-shapes button {
+    font-size: 19px;
+  }
+  .lu-shapes button svg {
+    width: 46px;
+  }
+  .lu-name {
+    padding-inline: 3px;
+    font-size: 9px;
+  }
+  .lu-out .text-btn {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lu .lu-portrait {
+    transition: none;
+  }
+}

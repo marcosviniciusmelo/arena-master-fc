@@ -1,0 +1,147 @@
+export type Position = 'GOL' | 'DEF' | 'MEI' | 'ATA'
+export type Player = {
+  id: string
+  name: string
+  shortName: string
+  position: Position
+  number: number
+  value: number
+  photo: string
+  rating: number
+  valueDate?: string | null
+  cutout?: boolean
+}
+export type Club = {
+  id: string
+  name: string
+  code: string
+  country: string
+  logo: string
+  players: Player[]
+}
+export type Manager = { id: string; name: string }
+export type User = Manager & { email: string; picture?: string; admin: boolean; canCreate: boolean }
+export type Style = 'balanced' | 'attack' | 'defense' | 'counter' | 'press'
+export type Team = {
+  clubId: string
+  manager: Manager
+  cash: number
+  players: string[]
+  lineup: string[]
+  formation?: string
+  style?: Style
+}
+export type Goal = { team: string; player: string; minute: number }
+export type MatchEvent = Goal & {
+  type:
+    | 'goal'
+    | 'save'
+    | 'miss'
+    | 'corner'
+    | 'tackle'
+    | 'chance'
+    | 'pass'
+    | 'through'
+    | 'longshot'
+    | 'cross'
+    | 'shot'
+  target?: string
+  assist?: string
+}
+export type MatchSide = { lineup: string[]; formation: string; style: Style }
+export type Match = {
+  home: string
+  away: string
+  hg?: number
+  ag?: number
+  goals?: Goal[]
+  events?: MatchEvent[]
+  homeXI?: MatchSide
+  awayXI?: MatchSide
+  winner?: string
+  penalties?: [number, number]
+}
+export type Round = {
+  number: number
+  label: string
+  stage: 'league' | 'knockout' | 'final'
+  matches: Match[]
+  playedAt?: number
+}
+export type LivePulse = {
+  version: number
+  serverNow: number
+  round?: number
+  games?: Pick<Match, 'home' | 'goals' | 'events'>[]
+}
+export type Offer = {
+  id: string
+  from: string
+  to: string
+  give: string[]
+  want: string[]
+  money: number
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled' | 'expired' | 'countered' | 'outbid'
+  createdAt: number
+  updatedAt?: number
+  parentId?: string
+  bidId?: string
+  outbidBy?: string
+  seenBy?: string[]
+  seller?: string
+}
+// team references use club IDs. money > 0 means sender pays. Timestamps are epoch ms.
+export type League = {
+  id: string
+  name: string
+  ownerId: string
+  budget: number
+  windowHours: number
+  bidMinutes?: number
+  createdAt: number
+  status: 'lobby' | 'open' | 'closed' | 'finished'
+  deadline: number | null
+  teams: Team[]
+  rounds: Round[]
+  live?: { round: number; startsAt: number; endsAt: number; remaining: 1 | 2 }
+  offers: Offer[]
+  champion?: string
+  version: number
+}
+export type Action =
+  | { type: 'join'; clubId: string }
+  | { type: 'switch'; clubId: string }
+  | { type: 'leave' | 'start' | 'close' | 'reopen' }
+  | { type: 'lineup'; players: string[]; formation?: string; style?: Style }
+  | {
+      type: 'offer'
+      to: string
+      give: string[]
+      want: string[]
+      money: number
+      parentId?: string
+      bidId?: string
+    }
+  | { type: 'accept' | 'decline' | 'cancel'; offerId: string }
+export type Create = {
+  type: 'create'
+  name: string
+  budget: number
+  windowHours: number
+  bidMinutes?: number
+  clubId: string
+}
+export type RequestAction =
+  Action | Create | { type: 'grant' | 'revoke'; email: string } | { type: 'readAlerts'; offerIds: string[] }
+export type Summary = Pick<League, 'id' | 'name' | 'status'> & { count: number; joined: boolean }
+export type State = {
+  serverNow?: number
+  user: User | null
+  league: League | null
+  leagues: Summary[]
+  demo: boolean
+  personas?: Manager[]
+  creators?: string[]
+  emailAuth: boolean
+  mailtrap?: boolean
+}

@@ -1,0 +1,1002 @@
+/* All colours and badges follow the club in the current competition. */
+[data-club] {
+  --kit: #215ac4;
+  --trim: #9bbfff;
+}
+[data-club='barcelona'] {
+  --kit: #872161;
+  --trim: #ffa1b3;
+}
+[data-club='man-city'],
+[data-club='napoli'] {
+  --kit: #137da6;
+  --trim: #92eeff;
+}
+[data-club='arsenal'],
+[data-club='bayern'],
+[data-club='atletico'] {
+  --kit: #aa2242;
+  --trim: #ff9eae;
+}
+[data-club='psg'] {
+  --kit: #133e9c;
+  --trim: #fa4a72;
+}
+[data-club='liverpool'],
+[data-club='man-united'],
+[data-club='milan'],
+[data-club='leverkusen'] {
+  --kit: #952138;
+  --trim: #ff796d;
+}
+[data-club='inter'],
+[data-club='chelsea'] {
+  --kit: #14348d;
+  --trim: #82a9ff;
+}
+[data-club='dortmund'] {
+  --kit: #856300;
+  --trim: #ffe712;
+}
+[data-club='juventus'] {
+  --kit: #50596b;
+  --trim: #dbe1fa;
+}
+.crest {
+  object-fit: contain;
+  filter: drop-shadow(0 1px 3px #01060f44);
+}
+.crest-text {
+  display: grid;
+  place-items: center;
+  font: 700 12px var(--cond);
+  color: white;
+  background: #1d3056;
+  border-radius: 5px;
+  padding: 3px;
+}
+.silhouette {
+  background: #2a3d57;
+  display: grid;
+  place-items: center;
+  color: #c6d8ee;
+}
+.silhouette svg {
+  width: 64%;
+  height: 64%;
+}
+.badge-portrait {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  isolation: isolate;
+  width: var(--photo-size, 49px);
+  aspect-ratio: 1;
+  margin-right: 3px;
+  vertical-align: middle;
+}
+.badge-portrait .face {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #f5f9ff, #c1d2e4);
+  border: 1px solid #ffffff70;
+}
+.badge-portrait .face .portrait {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  border-radius: 0;
+  background: none;
+}
+.badge-portrait .zoom-portrait img {
+  transform: scale(1.38);
+  transform-origin: 50% 4%;
+}
+.badge-portrait .face .silhouette {
+  background: linear-gradient(140deg, var(--kit), #08132a);
+  color: #f3f7ff;
+  container-type: inline-size;
+}
+.silhouette svg,
+.silhouette b {
+  grid-area: 1/1;
+}
+.badge-portrait .silhouette b {
+  color: #122241;
+  font: 700 28cqw/1 var(--cond);
+  z-index: 1;
+  margin-top: 8%;
+}
+.badge-icon {
+  position: absolute;
+  bottom: -4%;
+  right: -9%;
+  width: 48%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, #fafcff 60%, #d4e2f8);
+  box-shadow:
+    0 0 0 1.5px var(--panel),
+    0 2px 5px #0008;
+  padding: 4%;
+}
+.badge-icon .crest {
+  width: 100%;
+  height: 100%;
+  filter: none;
+}
+.prow {
+  padding-block: 12px;
+}
+.prow .grow b {
+  font-size: 15px;
+}
+.prow .grow small {
+  margin-top: 3px;
+}
+.prow .rating {
+  height: 34px;
+}
+.picker-list .badge-portrait {
+  --photo-size: 37px;
+}
+.personas .badge-portrait,
+.chooser .badge-portrait {
+  --photo-size: 38px;
+}
+.chooser .badge-icon .crest {
+  width: 100%;
+  height: 100%;
+}
+.bio {
+  background:
+    linear-gradient(115deg, color-mix(in srgb, var(--kit) 74%, #0b1b35), #0a152bd1),
+    url('/stadium.webp') center / cover;
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
+  gap: 25px;
+  padding: 21px;
+}
+.bio:before,
+.tile-art:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    128deg,
+    transparent 12%,
+    #ffffff10 12.1%,
+    #ffffff0a 32%,
+    transparent 32.1%,
+    transparent 68%,
+    var(--kit) 68.1%,
+    transparent 95%
+  );
+  opacity: 0.5;
+}
+.bio .badge-portrait {
+  --photo-size: 112px;
+}
+.bio .badge-icon {
+  width: 37%;
+  bottom: 0;
+  right: -2%;
+}
+.bio .rating {
+  background: #0b121cd9;
+  color: var(--lime);
+}
+.bio h2 {
+  font-size: 32px;
+}
+.bio p {
+  color: #e6edff;
+}
+.bio > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.badge-portrait .portrait[src^='/players/'] {
+  object-fit: cover;
+}
+.backup-star {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  --photo-size: min(22vw, 190px);
+}
+.duo .backup-star img {
+  position: static;
+  z-index: auto;
+}
+.offer-faces {
+  display: flex;
+  padding: 3px 0;
+}
+.offer-faces .badge-portrait + .badge-portrait {
+  margin-left: -10px;
+}
+.origin {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.3;
+}
+.inbox small {
+  margin-top: 3px;
+}
+.inbox .offer-faces {
+  --photo-size: 53px;
+}
+.fixture.scheduled {
+  background:
+    linear-gradient(180deg, #14203ab8, #10244a17 56%, #101a30fa 88%),
+    url('/stadium.webp') center / cover;
+}
+.versus {
+  gap: 4px;
+  padding: 6px 0 16px;
+}
+.duel {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.duel-player {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  width: clamp(105px, 10vw, 137px);
+  aspect-ratio: 1;
+}
+.duel-player:before {
+  content: '';
+  position: absolute;
+  inset: 4% 0 0;
+  border-radius: 50%;
+  z-index: -1;
+  background: radial-gradient(ellipse at center, var(--kit) 8%, transparent 70%);
+  filter: blur(12px);
+}
+.duel-player .portrait {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 3px 11px #01091299);
+  mask-image: linear-gradient(#000 64%, transparent 100%);
+}
+.duel-player.inset-face .portrait {
+  width: 77%;
+  height: 77%;
+  border-radius: 50%;
+  mask-image: none;
+}
+.duel-player .crest {
+  width: 38%;
+  height: 38%;
+  border-radius: 50%;
+  padding: 3.5%;
+  background: #f4f7ff;
+  box-shadow:
+    0 0 0 1px #132241,
+    0 2px 5px #04112799;
+  position: absolute;
+  bottom: 4%;
+  right: 0;
+  filter: drop-shadow(0 0 3px #050d1a) drop-shadow(0 0 1px #ffffffbb);
+}
+.duel:last-child .crest {
+  right: auto;
+  left: 0;
+}
+.duel[data-club='liverpool'] .portrait {
+  transform: scale(1.15);
+  transform-origin: center 15%;
+  mask-image: linear-gradient(#000 54%, transparent 88%);
+}
+.player-card[data-club='liverpool'] .card-top .crest,
+.player-card[data-club='juventus'] .card-top .crest {
+  border-radius: 50%;
+  padding: 1.3cqw;
+  background-color: #fff;
+}
+.duel b {
+  font-weight: 800;
+  font-size: 15px;
+  text-shadow: 0 2px 6px #000;
+  line-height: 1.1;
+}
+.versus em {
+  padding-bottom: 16px;
+  color: white;
+  font-size: 34px;
+  text-shadow: 0 2px 6px #082449;
+}
+.versus + button {
+  margin-top: 2px;
+}
+.card-top .card-club {
+  align-items: center;
+  gap: 6px;
+  font: 600 14px var(--cond);
+  color: #f0f5ff;
+}
+.player-card {
+  background: linear-gradient(140deg, #142239 2%, var(--kit) 55%, #0f1931);
+  border-color: color-mix(in srgb, var(--trim) 46%, #101929);
+}
+.player-card:before {
+  opacity: 0.62;
+  background:
+    linear-gradient(
+      124deg,
+      #01153444 0 36%,
+      #ffffff2a 36.2%,
+      transparent 58%,
+      #ffffff2b 58.1%,
+      #ffffff08 67%,
+      transparent 67.1%
+    ),
+    url('/stadium.webp') center / cover;
+}
+.card-top .crest {
+  filter: drop-shadow(0 1px 3px #0613299c) drop-shadow(0 0 1px #fff9);
+}
+.card-top div {
+  align-items: center;
+}
+.card-bottom span {
+  font-variant-numeric: tabular-nums;
+}
+.card-grid .player-card,
+.market-cards .player-card,
+.squad-cards .player-card {
+  container-type: inline-size;
+}
+.player-card .card-bottom b {
+  font-size: clamp(17px, 14cqw, 30px);
+}
+.player-card .card-bottom b.long-name {
+  font-size: clamp(13px, 11cqw, 22px);
+}
+.card-top .card-club span {
+  font-size: clamp(12px, 8cqw, 16px);
+}
+.player-card .card-top b {
+  font-size: clamp(25px, 18cqw, 38px);
+}
+.player-card .card-top .crest {
+  width: clamp(22px, 16.5cqw, 35px);
+  height: clamp(22px, 16.5cqw, 35px);
+}
+.market-cards,
+.squad-cards {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 15px;
+}
+.squad-cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.squad-cards .player-card,
+.market-cards .player-card {
+  min-height: 0;
+  aspect-ratio: 0.755;
+}
+:is(.market-cards, .squad-cards) .card-photo {
+  top: 16%;
+}
+:is(.market-cards, .squad-cards) .card-photo .portrait {
+  width: 126%;
+}
+:is(.market-cards, .squad-cards) .round-portrait {
+  top: 21%;
+}
+:is(.market-cards, .squad-cards) .round-portrait .portrait {
+  width: 66%;
+  border: 2px solid #ffffffbb;
+  box-shadow: 0 0 0 5px #ffffff17;
+}
+:is(.market-cards, .squad-cards) .card-bottom {
+  bottom: 7%;
+}
+:is(.market-cards, .squad-cards) .card-top {
+  left: 7%;
+  right: 7%;
+  top: 6%;
+}
+.player-grid.panel {
+  display: grid;
+}
+.market-player-section .filters {
+  grid-template-columns: minmax(160px, 1fr) minmax(180px, 0.8fr) auto auto;
+  padding: 14px;
+}
+.view-choice {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 10px;
+  width: fit-content;
+  background: #0a101a;
+  border: 1px solid var(--line);
+  padding: 4px;
+}
+.view-choice button {
+  display: grid;
+  place-content: center;
+  width: 36px;
+  color: #a8b5cc;
+  border-radius: 7px;
+  height: 35px;
+}
+.view-choice button[aria-pressed='true'] {
+  background: #253042;
+  color: var(--lime);
+}
+.club-select {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+}
+span.club-select {
+  margin-top: 7px;
+}
+.club-select img {
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+}
+.club-select img + select {
+  padding-left: 44px;
+}
+.club-select select {
+  margin: 0;
+  height: 100%;
+}
+.club-title {
+  background:
+    linear-gradient(110deg, color-mix(in srgb, var(--kit) 70%, #0b162e), #0c1528e3 66%),
+    url('/stadium.webp') center / cover;
+}
+.club-title small {
+  color: #cdd8ed;
+}
+.club-title h2 {
+  text-shadow: 0 1px 7px #0003;
+}
+.roster aside {
+  top: 14px;
+}
+.pitch {
+  padding: 18px 5px;
+  gap: 20px;
+  grid-template-rows: repeat(4, 82px);
+  background:
+    radial-gradient(ellipse 95% 78% at 50% 33%, transparent 12%, #021f2c99),
+    repeating-linear-gradient(0deg, #125344 0 8.333%, #16604f 8.333% 16.666%);
+  border: 1px solid #308070;
+  box-shadow: inset 0 3px 30px #0613294d;
+}
+.line {
+  gap: 3px;
+}
+.line button {
+  flex: 0 1 23%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.line .badge-portrait {
+  --photo-size: clamp(42px, 4.4vw, 57px);
+  filter: drop-shadow(0 3px 4px #002421a6);
+}
+.line .badge-icon {
+  width: 44%;
+  box-shadow:
+    0 0 0 1.5px #04283c,
+    0 2px 5px #0008;
+}
+.line button > span + span {
+  font-size: 11px;
+  line-height: 16px;
+  background: #051222d9;
+  padding: 1px 5px;
+  border-radius: 6px;
+}
+.line button:hover > span + span {
+  color: var(--lime);
+}
+.scorer {
+  margin: 6px auto 0;
+  --photo-size: 30px;
+  font-size: 13px;
+  padding: 6px 12px;
+  background: #0b131f;
+  border-radius: 9px;
+  min-width: 0;
+  max-width: 100%;
+}
+.scorer b {
+  color: var(--lime);
+  width: 25px;
+}
+.scorer small {
+  font-size: 11px;
+}
+.picker .tag {
+  padding: 5px 9px 5px 5px;
+  --photo-size: 30px;
+  border-radius: 24px;
+}
+.picker .row.between b {
+  text-align: left;
+  flex: 1;
+}
+.terms {
+  display: grid;
+  gap: 9px;
+  --photo-size: 41px;
+  padding: 12px 0;
+  border-top: 1px solid #ffffff18;
+}
+.terms:first-child {
+  padding-top: 0;
+  border: 0;
+}
+.terms:last-child {
+  padding-bottom: 0;
+}
+.terms > div > b {
+  color: #c7d5ec;
+  font-size: 13px;
+  font-weight: 700;
+}
+.terms > button {
+  background: #080f1a72;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-weight: 800;
+}
+.terms > button:disabled {
+  opacity: 1;
+  color: white;
+}
+.terms strong {
+  font-size: 19px;
+}
+.summary {
+  padding: 16px;
+}
+.summary .terms {
+  --photo-size: 32px;
+}
+.summary .terms > button {
+  padding: 1px;
+  background: none;
+}
+.summary .terms small {
+  margin: 0;
+  font-size: 11px;
+}
+.summary .terms strong {
+  font-size: 15px;
+}
+.tile-art {
+  position: relative;
+  min-height: 156px;
+  padding: 19px 20px;
+  display: flex;
+  align-items: center;
+  isolation: isolate;
+  background:
+    linear-gradient(98deg, #081324e8 5%, color-mix(in srgb, var(--kit) 64%, #0c1729) 85%, #111932cf),
+    url('/stadium.webp') center / cover;
+  overflow: hidden;
+}
+.tile-art:before {
+  opacity: 0.95;
+}
+.tile-info {
+  max-width: 61%;
+  text-align: left;
+  text-shadow: 0 1px 5px #040b1799;
+}
+.tile-info h3 {
+  font: 700 italic 25px/1.08 var(--cond);
+  text-transform: uppercase;
+  margin-top: 10px;
+  text-wrap: balance;
+}
+.tile-info small {
+  margin-top: 4px;
+  color: #d8e0f3;
+  overflow-wrap: anywhere;
+}
+.tile-duo {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: -1;
+  width: 50%;
+  height: 100%;
+  mask-image: linear-gradient(to right, transparent 0%, #000 22%);
+  pointer-events: none;
+}
+.tile-duo > .portrait {
+  position: absolute;
+  width: 85%;
+  max-height: 83%;
+  max-width: 145px;
+  object-fit: contain;
+  bottom: 0;
+  right: -19%;
+  object-position: bottom;
+  filter: drop-shadow(0 0 8px #0006);
+}
+.tile-duo > .portrait + .portrait {
+  right: 11%;
+  width: 94%;
+  max-width: 164px;
+  max-height: 97%;
+}
+.tile-duo > .portrait:only-child {
+  right: 1%;
+  max-height: 97%;
+}
+.tile-duo > .badge-portrait {
+  --photo-size: 96px;
+  margin-top: 23px;
+}
+.club-tile {
+  display: flex;
+  flex-direction: column;
+}
+.club-tile .tile-art {
+  flex: 1;
+  width: 100%;
+}
+.tile-numbers {
+  width: 100%;
+  text-align: left;
+  padding: 15px 19px;
+  gap: 12px;
+}
+.tile-numbers b {
+  font-size: 17px;
+}
+.club-tile:hover {
+  border-color: var(--trim);
+  transform: translateY(-2px);
+}
+.club-ribbon {
+  display: flex;
+  gap: 8px;
+  overflow: auto;
+  padding: 0 0 8px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.club-ribbon button {
+  scroll-snap-align: start;
+  flex: 1 0 65px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  background: var(--panel);
+  font-weight: 800;
+  font-size: 11px;
+  color: var(--muted);
+}
+.club-ribbon button[aria-pressed='true'] {
+  background: #baff390e;
+  border-color: var(--lime);
+  color: var(--lime);
+}
+.club-ribbon button:hover {
+  color: white;
+}
+.source-label {
+  color: #bbcae2;
+  font-size: 12px;
+}
+.official-squad .prow:not(button):hover {
+  background: none;
+}
+@media (max-width: 1180px) {
+  .market-cards {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .squad-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .market-player-section .filters {
+    gap: 9px;
+  }
+  .tile-info h3 {
+    font-size: 22px;
+  }
+  .tile-info small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 1020px) {
+  .market-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .market-player-section .filters {
+    grid-template-columns: 1fr 1fr auto;
+  }
+  .market-player-section .filters .tabs {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .duel-player {
+    width: 102px;
+  }
+  .duel b {
+    font-size: 13px;
+  }
+  .versus em {
+    font-size: 27px;
+  }
+  .terms button {
+    padding: 7px;
+  }
+  .squad-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .line button > span + span {
+    font-size: 10px;
+  }
+}
+@media (max-width: 850px) {
+  .squad-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .duel-player {
+    width: 112px;
+  }
+  .roster aside {
+    position: static;
+  }
+  .player-grid.panel {
+    padding-block: 8px;
+  }
+  .line .badge-portrait {
+    --photo-size: 54px;
+  }
+}
+@media (max-width: 690px) {
+  .market-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .tile-info h3 {
+    font-size: 21px;
+  }
+  .tile-numbers {
+    padding: 12px;
+    gap: 5px;
+  }
+  .tile-numbers b {
+    font-size: 15px;
+  }
+  .tile-numbers small {
+    font-size: 11px;
+  }
+  .tile-art {
+    padding: 15px;
+  }
+}
+@media (max-width: 590px) {
+  .versus {
+    padding: 0 0 3px;
+    gap: 2px;
+  }
+  .duel-player {
+    width: 86px;
+  }
+  .duel b {
+    font-size: 12px;
+  }
+  .duel {
+    gap: 1px;
+  }
+  .versus em {
+    font-size: 24px;
+  }
+  .fixture.scheduled {
+    gap: 2px;
+    padding: 10px 14px;
+  }
+  .fixture.scheduled .versus {
+    margin-top: -4px;
+  }
+  .market-cards,
+  .squad-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .market-player-section .filters {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 10px;
+    gap: 9px;
+  }
+  .market-player-section .filters .search {
+    grid-column: 1;
+  }
+  .market-player-section .filters .view-choice {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .market-player-section .filters .club-select {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .market-player-section .filters .tabs {
+    grid-row: 3;
+  }
+  .market-player-section .filters select,
+  .market-player-section .filters input {
+    font-size: 14px;
+  }
+  .market-player-section .filters .tabs button {
+    padding: 6px 7px;
+    min-height: 30px;
+  }
+  .market-player-section .filters .tabs {
+    padding: 3px;
+  }
+  .view-choice button {
+    width: 32px;
+  }
+  .market-player-section {
+    gap: 12px;
+  }
+  .view-choice {
+    gap: 1px;
+  }
+  .tile-art {
+    padding: 15px 18px;
+    min-height: 134px;
+  }
+  .tile-info h3 {
+    font-size: 23px;
+  }
+  .tile-numbers {
+    padding: 12px 18px;
+  }
+  .tile-info .crest {
+    width: 41px;
+    height: 41px;
+  }
+  .tile-numbers small {
+    font-size: 12px;
+  }
+  .tile-numbers b {
+    font-size: 16px;
+  }
+  .line .badge-portrait {
+    --photo-size: 43px;
+  }
+  .line button > span + span {
+    font-size: 10px;
+    line-height: 14px;
+    padding: 1px 3px;
+  }
+  .pitch {
+    gap: 11px;
+    grid-template-rows: repeat(4, 69px);
+    padding: 15px 4px;
+  }
+  .prow {
+    gap: 9px;
+    --photo-size: 41px;
+  }
+  .prow .grow b {
+    font-size: 13px;
+  }
+  .prow .grow small {
+    font-size: 11px;
+  }
+  .bio {
+    gap: 16px;
+    padding: 15px;
+  }
+  .bio .badge-portrait {
+    --photo-size: 87px;
+  }
+  .bio h2 {
+    font-size: 26px;
+  }
+  .bio p {
+    font-size: 12px;
+  }
+  .picker .prow {
+    --photo-size: 33px;
+  }
+  .terms {
+    font-size: 13px;
+  }
+  .terms .row small {
+    font-size: 11px;
+  }
+  .picker > button > b {
+    font-size: 13px;
+  }
+  .picker-list .prow {
+    gap: 7px;
+  }
+  .picker-list .badge-portrait {
+    --photo-size: 34px;
+  }
+  .inbox {
+    gap: 10px;
+  }
+  .inbox .offer-faces {
+    --photo-size: 39px;
+  }
+  .inbox .offer-faces .badge-portrait + .badge-portrait {
+    margin-left: -20px;
+  }
+  .chooser .badge-portrait {
+    --photo-size: 30px;
+  }
+  .club-ribbon button {
+    flex-basis: 56px;
+    font-size: 10px;
+  }
+  .club-ribbon .crest {
+    width: 29px;
+    height: 29px;
+  }
+  .source-label {
+    font-size: 11px;
+  }
+  .official-squad .prow {
+    padding-block: 10px;
+  }
+  .profile .crest {
+    width: 30px;
+    height: 30px;
+  }
+  .scorer {
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  .line .badge-portrait {
+    --photo-size: 36px;
+  }
+  .line button > span + span {
+    font-size: 9px;
+  }
+  .prow {
+    gap: 6px;
+    --photo-size: 35px;
+  }
+  .prow .grow b {
+    font-size: 12px;
+  }
+  .chooser .badge-portrait {
+    --photo-size: 27px;
+  }
+  .terms .row small {
+    font-size: 10px;
+  }
+  .card-top .card-club span {
+    font-size: 11px;
+  }
+}
