@@ -34,6 +34,7 @@ import {
 } from './common'
 import { PlayerInfo, OfferForm, IncomingOffers } from './market'
 import { PrintPreview } from './print'
+import { PlayGame } from './play-game'
 import { MatchReplay } from './replay'
 import { RoundShowcase } from './broadcast'
 import { fromMillions } from '@/lib/money'
@@ -565,6 +566,7 @@ function Invite() {
 }
 export function Modals({ modal, message }: { modal: Modal; message: string }) {
   const { show, mine, league } = useGame()
+  if (modal.kind === 'play') return <PlayGame modal={modal} />
   if (modal.kind === 'replay')
     return (
       <MatchReplay

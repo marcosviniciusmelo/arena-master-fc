@@ -1,0 +1,501 @@
+import type { Arcade, Side } from '@/lib/arcade'
+
+type Ink = CanvasRenderingContext2D
+type Point = { x: number; y: number }
+type Screen = Point & { s: number }
+type Project = (x: number, y: number, z?: number) => Screen
+type Runner = Arcade['players'][number]
+const tau = Math.PI * 2
+const lime = '#c1ff3d'
+const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
+const blend = (a: number, b: number, t: number) => a + (b - a) * t
+
+function segment(c: Ink, a: Point, b: Point, color: string, width: number) {
+  c.strokeStyle = color
+  c.lineWidth = width
+  c.beginPath()
+  c.moveTo(a.x, a.y)
+  c.lineTo(b.x, b.y)
+  c.stroke()
+}
+
+function spot(c: Ink, x: number, y: number, w: number, h: number, color: string) {
+  c.fillStyle = color
+  c.beginPath()
+  c.ellipse(x, y, w, h, 0, 0, tau)
+  c.fill()
+}
+
+function shape(c: Ink, color: string, ...points: Point[]) {
+  c.fillStyle = color
+  c.beginPath()
+  for (const p of points) c.lineTo(p.x, p.y)
+  c.closePath()
+  c.fill()
+}
+
+// Small reusable tiles. No network or image decoding in the render loop.
+function stadium(c: Ink) {
+  function tile(w: number, h: number, draw: (p: Ink) => void) {
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    draw(canvas.getContext('2d')!)
+    return canvas
+  }
+  let seed = 737
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  const grass = tile(192, 192, (p) => {
+    for (let i = 0; i < 5100; i++) {
+      p.fillStyle = i % 2 ? '#d3ffba15' : '#00162c15'
+      p.fillRect(random() * 192, random() * 192, random() * 2.6 + 0.5, random() * 1.2 + 0.5)
+    }
+  })
+  const crowd = tile(256, 96, (p) => {
+    p.fillStyle = '#101a30'
+    p.fillRect(0, 0, 256, 96)
+    const colors = ['#385273', '#1d2e4e', '#a8cbdd', '#19b3df', '#ee6c5c', '#ddd6bd', '#46698a']
+    for (let y = 0; y < 96; y += 8) {
+      p.fillStyle = '#070e1c'
+      p.fillRect(0, y + 6, 256, 2)
+      for (let x = 0; x < 244; x += 6) {
+        p.globalAlpha = 0.1 + random() * 0.32
+        p.fillStyle = colors[Math.floor(random() * colors.length)]
+        p.fillRect(x, y + random() * 2, 5, 5)
+        p.fillStyle = '#dfefff'
+        p.fillRect(x + 1, y, 2, 1.4)
+      }
+    }
+  })
+  const board = tile(690, 48, (p) => {
+    p.fillStyle = '#0a1732'
+    p.fillRect(0, 0, 690, 48)
+    p.fillStyle = lime
+    p.fillRect(0, 0, 174, 48)
+    p.font = 'italic 900 32px Arial, sans-serif'
+    p.fillStyle = '#102033'
+    p.fillText('ARENA', 28, 35)
+    p.fillStyle = '#f5faf2'
+    p.font = 'italic 800 24px Arial, sans-serif'
+    p.fillText('MASTER FC', 186, 33)
+    for (let i = 0; i < 12; i++) {
+      p.fillStyle = i > 7 ? lime : '#2963b0'
+      const x = 348 + i * 28
+      shape(p, p.fillStyle, { x, y: 48 }, { x: x + 16, y: 0 }, { x: x + 28, y: 0 }, { x: x + 12, y: 48 })
+    }
+    p.fillStyle = '#ffffff66'
+    p.fillRect(0, 0, 690, 3)
+  })
+  return { grass: c.createPattern(grass, 'repeat')!, crowd: c.createPattern(crowd, 'repeat')!, board }
+}
+
+function pitch(c: Ink, P: Project, w: number, h: number, art: ReturnType<typeof stadium>) {
+  const center = P(52.5, 34)
+  const far = P(0, -5),
+    near = P(105, 73)
+  c.fillStyle = art.crowd
+  c.save()
+  c.translate(Math.floor(center.x * 0.94) % 256, Math.floor(center.y * 0.9) % 96)
+  c.fillRect(-256, -96, w + 512, h + 192)
+  c.restore()
+  c.save()
+  c.beginPath()
+  for (const p of [P(-5, -5), P(110, -5), P(110, 73), P(-5, 73)]) c.lineTo(p.x, p.y)
+  c.closePath()
+  c.clip()
+  const turf = c.createLinearGradient(0, far.y, 0, near.y)
+  turf.addColorStop(0, '#104539')
+  turf.addColorStop(0.16, '#187545')
+  turf.addColorStop(0.47, '#16834c')
+  turf.addColorStop(0.76, '#167745')
+  turf.addColorStop(1, '#104337')
+  c.fillStyle = turf
+  c.fillRect(0, 0, w, h)
+  for (let stripe = -1; stripe < 14; stripe += 2) {
+    const left = stripe * 7.5
+    const right = left + 7.5
+    shape(c, '#b7fa9b1a', P(left, -5), P(right, -5), P(right, 73), P(left, 73))
+  }
+  for (let y = 0; y < 68; y += 17) {
+    const top = P(0, y).y
+    c.fillStyle = '#d1ff9c09'
+    c.fillRect(0, top, w, P(0, y + 8.5).y - top)
+  }
+  c.save()
+  c.translate(Math.round(center.x) % 192, Math.round(center.y) % 192)
+  c.fillStyle = art.grass
+  c.fillRect(-192, -192, w + 384, h + 384)
+  c.restore()
+  c.restore()
+
+  // Project stadium ribbons along all four boundaries, including the goal ends.
+  function ads(a: Screen, b: Screen) {
+    const length = Math.hypot(b.y - a.y, b.x - a.x)
+    const height = a.s * 1.74
+    const count = Math.max(1, Math.round(length / height / 14))
+    c.save()
+    c.translate(a.x, a.y)
+    c.rotate(Math.atan2(b.y - a.y, b.x - a.x))
+    c.fillStyle = '#020e20ac'
+    c.fillRect(0, -height * 0.76, length, height * 1.8)
+    for (let i = 0; i < count; i++)
+      c.drawImage(art.board, (i * length) / count, -height / 2, length / count + 0.6, height)
+    c.restore()
+  }
+  ads(P(-5, -5), P(110, -5))
+  ads(P(-5, 73), P(110, 73))
+  ads(P(-5, 73), P(-5, -5))
+  ads(P(110, -5), P(110, 73))
+
+  c.lineWidth = clamp(center.s * 0.13, 1, 2.8)
+  c.strokeStyle = '#f4ffe3ce'
+  c.beginPath()
+  function trace(...points: Screen[]) {
+    c.moveTo(points[0].x, points[0].y)
+    for (let i = 1; i < points.length; i++) c.lineTo(points[i].x, points[i].y)
+  }
+  function arc(x: number, y: number, r: number, start: number, end: number) {
+    const count = Math.ceil((end - start) * 10)
+    for (let i = 0; i <= count; i++) {
+      const a = blend(start, end, i / count)
+      const p = P(x + r * Math.cos(a), y + r * Math.sin(a))
+      if (i === 0) c.moveTo(p.x, p.y)
+      else c.lineTo(p.x, p.y)
+    }
+  }
+  trace(P(0, 0), P(105, 0), P(105, 68), P(0, 68), P(0, 0))
+  trace(P(52.5, 0), P(52.5, 68))
+  arc(52.5, 34, 9.15, 0, tau)
+  for (const x of [0, 105]) {
+    const dir = x ? -1 : 1
+    for (const [d, r] of [
+      [16.5, 20.16],
+      [5.5, 9.16],
+    ]) {
+      const edge = x + d * dir
+      trace(P(x, 34 - r), P(edge, 34 - r), P(edge, 34 + r), P(x, 34 + r))
+    }
+    const angle = x ? Math.PI : 0
+    const cut = Math.acos(5.5 / 9.15)
+    arc(x + dir * 11, 34, 9.15, angle - cut, angle + cut)
+    arc(x, 0, 1, x ? tau / 4 : 0, x ? tau / 2 : tau / 4)
+    arc(x, 68, 1, x ? tau / 2 : -tau / 4, x ? (3 * tau) / 4 : 0)
+  }
+  c.stroke()
+  for (const x of [11, 52.5, 94]) {
+    const p = P(x, 34)
+    spot(c, p.x, p.y, p.s * 0.21, p.s * 0.16, '#f4ffea')
+  }
+  for (const x of [0, 105])
+    for (const y of [0, 68]) {
+      const p = P(x, y, 1.6)
+      segment(c, P(x, y), p, '#fff', 1.35)
+      shape(c, '#ff8b35', p, P(x - 0.78, y, 1.3), P(x, y, 1.02))
+    }
+}
+
+function goal(c: Ink, P: Project, x: number) {
+  const dir = x ? 1 : -1
+  const inner = x + dir * 2.2
+  const p = (y: number, z: number) => P(x, y, z)
+  const rear = (y: number, z: number) => P(inner, y, z)
+  const top = 30.34,
+    bottom = 37.66,
+    height = 2.9
+  const postWidth = clamp(p(34, 0).s * 0.25, 2.6, 5)
+  const net = '#f4fff68a'
+  shape(c, '#10233370', p(top, 0), p(bottom, 0), rear(bottom + 1.8, 0), rear(top + 1.8, 0))
+  shape(c, '#dbfdff33', p(top, height), p(bottom, height), rear(bottom, height), rear(top, height))
+  for (let i = 0; i <= 14; i++) {
+    const y = blend(top, bottom, i / 14)
+    segment(c, rear(y, 0), rear(y, height), net, 0.8)
+    segment(c, p(y, height), rear(y, height), net, 0.8)
+  }
+  for (let i = 0; i <= 6; i++) {
+    const z = (height * i) / 6
+    segment(c, rear(top, z), rear(bottom, z), net, 0.8)
+    for (const y of [top, bottom]) segment(c, p(y, z), rear(y, z), net, 0.8)
+  }
+  for (let i = 0; i <= 4; i++) {
+    const xx = blend(x, inner, i / 4)
+    segment(c, P(xx, top, height), P(xx, bottom, height), net, 0.8)
+    for (const y of [top, bottom]) segment(c, P(xx, y, 0), P(xx, y, height), net, 0.8)
+  }
+  for (const color of ['#1233419c', '#ffffff']) {
+    const sw = postWidth + (color === '#ffffff' ? 0 : 2)
+    for (const y of [top, bottom]) segment(c, p(y, 0), p(y, height), color, sw)
+    segment(c, p(top, height), p(bottom, height), color, sw)
+  }
+}
+
+// Stylized figures, with no dependency on photos or the player identity.
+const kits = [
+  { shirt: '#43deff', trim: '#b9f7ff', shade: '#087dd6', shorts: '#112848', ink: '#102b48' },
+  { shirt: '#ff534b', trim: '#ffb592', shade: '#ba1940', shorts: '#fffbf0', ink: '#ffffff' },
+  { shirt: '#ffbd29', trim: '#fff2a0', shade: '#eb6910', shorts: '#12223b', ink: '#172239' },
+  { shirt: '#b58bff', trim: '#f4d9ff', shade: '#6d43ba', shorts: '#3c2869', ink: '#211338' },
+]
+const skin = ['#c88a64', '#fac598', '#8a513f', '#efac7c', '#714737', '#cb875c']
+const hair = ['#28191c', '#4c302a', '#291d22', '#d4a363', '#1c1620']
+type Pose = Point & { heading: number; stride: number; kick: number; dive: number }
+function player(c: Ink, p: Screen, a: Pose, r: Runner, index: number, mirrored: boolean) {
+  const kit = kits[r.side + (index % 11 === 0 ? 2 : 0)]
+  const tone = skin[index % skin.length]
+  const s = clamp(p.s * 1.06, 9.5, 21)
+  const direction = a.heading + (mirrored ? Math.PI : 0)
+  const fx = Math.sin(direction),
+    fy = Math.cos(direction)
+  const speed = clamp(Math.hypot(r.vx, r.vy) / 6.2, 0, 1)
+  const kick = a.kick
+  const swing = Math.sin(a.stride) * speed
+  const dive = mirrored ? -a.dive : a.dive
+  const bob = 0.068 * Math.abs(swing) + 0.17 * Math.abs(dive)
+  const lean = 0.17 * speed - 0.1 * kick
+  function joint(f: number, l: number, h: number) {
+    const x = f * fx + l * fy
+    const y = f * fy - l * fx + dive * h * 0.81
+    return { x: p.x + x * s, y: p.y + (0.58 * y - h * (1 - Math.abs(dive) * 0.48) - bob) * s }
+  }
+  const pelvis = joint(0, 0, 1.02),
+    shoulder = joint(lean, 0, 1.71)
+  const leg = (side: number) => {
+    const reach = side > 0 ? kick * 0.91 : 0
+    // Stagger the boots at rest so a side-on silhouette still reads as two feet.
+    const swingOut = (swing + (1 - speed) * 0.38) * side
+    const lift = speed * 0.49 * Math.max(0, -Math.cos(a.stride) * side)
+    const hip = joint(0, 0.155 * side, 1)
+    const knee = joint(0.12 + 0.3 * swingOut + reach * 0.27, side * 0.17, 0.56 + 0.18 * lift + 0.23 * reach)
+    const ankle = joint(0.53 * swingOut - 0.32 * lift + reach, 0.17 * side, 0.1 + lift + 0.59 * reach)
+    const toe = joint(0.53 * swingOut - 0.32 * lift + 0.16 + reach, 0.17 * side, 0.055 + lift + 0.71 * reach)
+    segment(c, knee, ankle, '#132038', s * 0.245)
+    segment(c, knee, ankle, kit.shirt, s * 0.185)
+    segment(c, hip, knee, tone, s * 0.268)
+    segment(c, hip, joint(0.075 + 0.16 * swingOut, 0.16 * side, 0.79), kit.shorts, s * 0.34)
+    segment(c, ankle, toe, index % 3 ? '#10152a' : '#fff5dc', s * 0.19)
+  }
+  const arm = (side: number) => {
+    const top = joint(lean, 0.31 * side, 1.7)
+    const elbow = joint(lean - 0.14 - 0.26 * swing * side, 0.45 * side, 1.39 + 0.14 * speed + 0.25 * kick)
+    const wrist = joint(
+      lean + 0.1 - 0.45 * swing * side,
+      (0.48 + 0.23 * kick) * side,
+      1.14 + 0.42 * speed + 0.22 * kick + 0.66 * Math.abs(dive),
+    )
+    segment(c, elbow, wrist, tone, s * 0.172)
+    segment(c, top, elbow, kit.shade, s * 0.26)
+    segment(c, top, elbow, kit.shirt, s * 0.18)
+    if (index % 11 === 0) spot(c, wrist.x, wrist.y, s * 0.134, s * 0.134, '#fff')
+  }
+  const back = fx >= 0 ? 1 : -1
+  arm(back)
+  leg(back)
+  leg(-back)
+  segment(c, pelvis, shoulder, '#0a193198', s * 0.79)
+  segment(c, pelvis, shoulder, kit.shade, s * 0.69)
+  segment(c, joint(0.02, 0, 1.22), shoulder, kit.shirt, s * 0.69)
+  segment(c, joint(lean, -0.27, 1.76), joint(lean, 0.27, 1.76), kit.trim, s * 0.19)
+  arm(-back)
+  if (s >= 11.5 && Math.abs(fy) > 0.4) {
+    const badge = joint(lean * 0.6, 0, 1.29)
+    c.fillStyle = kit.ink
+    c.font = '900 ' + Math.round(s * 0.46) + 'px Arial, sans-serif'
+    c.textAlign = 'center'
+    c.fillText(String((index % 11) + 1), badge.x, badge.y + s * 0.13)
+  }
+  const head = joint(lean + 0.045, 0, 2.14)
+  spot(c, head.x, head.y, s * 0.317, s * 0.34, '#20183196')
+  spot(c, head.x, head.y, s * 0.275, s * 0.3, tone)
+  spot(
+    c,
+    head.x - fx * 0.051 * s,
+    head.y - (0.112 + fy * 0.07) * s,
+    s * 0.26,
+    s * (0.197 - fy * 0.046),
+    hair[index % hair.length],
+  )
+}
+
+function marker(c: Ink, p: Screen, top: boolean) {
+  const s = clamp(p.s * 1.06, 9.5, 21)
+  if (top) {
+    c.beginPath()
+    c.ellipse(p.x, p.y, s * 1.04, s * 0.58, 0, 0.26, Math.PI - 0.26)
+    c.strokeStyle = lime
+    c.lineWidth = clamp(s * 0.15, 1.75, 3)
+    c.stroke()
+    const y = p.y - s * 2.82
+    shape(
+      c,
+      '#101c24e3',
+      { x: p.x - s * 0.78, y: y - 0.99 * s },
+      { x: p.x + 0.78 * s, y: y - 0.99 * s },
+      { x: p.x, y },
+    )
+    shape(
+      c,
+      lime,
+      { x: p.x - s * 0.58, y: y - 0.88 * s },
+      { x: p.x + 0.58 * s, y: y - 0.88 * s },
+      { x: p.x, y: y - 0.21 * s },
+    )
+  } else {
+    spot(c, p.x, p.y, s * 1.04, s * 0.58, '#1422268c')
+    c.strokeStyle = lime
+    c.lineWidth = clamp(s * 0.15, 1.75, 3)
+    c.stroke()
+    shape(
+      c,
+      lime,
+      { x: p.x + 1.7 * s, y: p.y },
+      { x: p.x + 1.19 * s, y: p.y - 0.29 * s },
+      { x: p.x + 1.19 * s, y: p.y + 0.29 * s },
+    )
+  }
+}
+
+// A long pass can switch control before the camera reaches its receiver.
+function indicator(c: Ink, p: Screen, w: number, h: number) {
+  const x = clamp(p.x, 18, w - 18)
+  const y = clamp(p.y, h > 250 ? 74 : 38, h - 24)
+  if (p.x === x && p.y === y) return marker(c, p, true)
+  c.save()
+  c.translate(x, y)
+  c.rotate(Math.atan2(p.y - y, p.x - x))
+  spot(c, 0, 0, 12, 12, '#0b2038df')
+  shape(c, lime, { x: 7, y: 0 }, { x: -5, y: -7 }, { x: -3, y: 0 }, { x: -5, y: 7 })
+  c.restore()
+}
+
+function football(c: Ink, P: Project, b: Point & { z: number }, v: Arcade['ball'], turn: number) {
+  const base = P(b.x, b.y)
+  const p = P(b.x, b.y, b.z + 0.33)
+  const radius = clamp(p.s * 0.43, 4.8, 8.6)
+  spot(c, base.x + radius * 0.4, base.y + radius * 0.28, radius * 1.08, radius * 0.57, '#02172998')
+  const speed = Math.hypot(v.vx, v.vy)
+  if (speed > 10) {
+    const tail = P(b.x - v.vx * 0.11, b.y - v.vy * 0.11, b.z + 0.33)
+    segment(c, tail, p, '#fffde254', radius * 0.95)
+  }
+  spot(c, p.x, p.y, radius + 1.1, radius + 1.1, '#17283b')
+  spot(c, p.x, p.y, radius, radius, '#f9ffff')
+  spot(c, p.x, p.y, radius * 0.33, radius * 0.33, '#182638')
+  for (let i = 0; i < 5; i++) {
+    const a = (i * tau) / 5 + turn
+    spot(
+      c,
+      p.x + Math.cos(a) * radius * 0.82,
+      p.y + Math.sin(a) * radius * 0.82,
+      radius * 0.2,
+      radius * 0.2,
+      '#1c3045',
+    )
+  }
+}
+
+/** Presentation smoothing is independent of the 20 Hz authoritative game. */
+export function createPitchRenderer(c: Ink, side: Side) {
+  const art = stadium(c)
+  const poses: Pose[] = []
+  const ball = { x: 52.5, y: 34, z: 0 }
+  let camX = 52.5,
+    camY = 34,
+    view = 50,
+    spin = 0,
+    lastTick = -1
+  return (game: Arcade, w: number, h: number, dt: number) => {
+    const b = game.ball
+    const snap =
+      dt > 0.2 ||
+      lastTick < 0 ||
+      game.tick < lastTick - 5 ||
+      game.tick - lastTick > 24 ||
+      Math.hypot(b.x - ball.x, b.y - ball.y) > 23
+    const t = snap ? 1 : 1 - Math.exp(-dt * 27)
+    const follow = snap ? 1 : 1 - Math.exp(-dt * 7.5)
+    lastTick = game.tick
+    spin += Math.hypot(ball.x - b.x, ball.y - b.y) * t * 1.15
+    ball.x = blend(ball.x, b.x, t)
+    ball.y = blend(ball.y, b.y, t)
+    ball.z = blend(ball.z, b.z, t)
+    const order: number[] = []
+    game.players.forEach((r, i) => {
+      const p = (poses[i] ??= { x: r.x, y: r.y, stride: r.stride, heading: r.heading, kick: 0, dive: 0 })
+      p.x = blend(p.x, r.x, t)
+      p.y = blend(p.y, r.y, t)
+      p.stride = blend(p.stride, r.stride, t)
+      const angle = r.heading - p.heading
+      p.heading += Math.atan2(Math.sin(angle), Math.cos(angle)) * t
+      p.kick = blend(p.kick, r.kick, t)
+      p.dive = blend(p.dive, r.dive, t)
+      order.push(i)
+    })
+    const sel = game.selected[side]
+    const active = poses[sel] ?? ball
+    const sign = side ? -1 : 1
+    const ratio = w / h
+    const portrait = ratio < 1.06
+    const squash = portrait ? 0.8 : 0.69
+    const normal = clamp(41 + (ratio - 0.75) * 23, 36, 80)
+    const spread = Math.max(Math.abs(ball.x - active.x), Math.abs(ball.y - active.y) * ratio * squash)
+    view = blend(view, clamp((spread + 8) * 1.8, normal, Math.min(normal * 1.25, 96)), follow)
+    const scale = Math.max(w / view, h / 65)
+    const halfX = (w * 0.5) / scale,
+      halfY = (h * 0.5) / (scale * squash)
+    const x =
+      ball.x +
+      clamp(b.vx * 0.16, -5, 5) +
+      sign * (game.possession === side ? 1.7 : -0.7) +
+      clamp((active.x - ball.x) * 0.26, -halfX * 0.46, halfX * 0.46)
+    const y =
+      ball.y + clamp(b.vy * 0.11, -3, 3) + clamp((active.y - ball.y) * 0.26, -halfY * 0.36, halfY * 0.36)
+    const aim = (v: number, half: number, size: number, padding: number) =>
+      half > size / 2 + padding ? size / 2 : clamp(v, half - padding, size + padding - half)
+    // Keep the ball clear of the joystick and buttons when dribbling into a corner.
+    const corner =
+      !portrait && h < 540
+        ? clamp(((ball.y - 34) * sign - 10) / 12, 0, 1) * clamp((Math.abs(ball.x - 52.5) - 22) / 16, 0, 1)
+        : 0
+    camX = blend(camX, aim(x, halfX, 105, blend(7, Math.max(7, halfX * 0.57), corner)), follow)
+    camY = blend(camY, aim(y, halfY, 68, 10), follow)
+    const P: Project = (x, y, z = 0) => {
+      const depth = (y - camY) * sign
+      const s = scale / (1 - depth / 275)
+      return {
+        x: w * 0.5 + (x - camX) * sign * s,
+        y: h * (portrait ? 0.51 : 0.465) + (depth * squash - z) * s,
+        s,
+      }
+    }
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    // Reverse play for visitors while keeping stadium signage upright.
+    pitch(c, side ? (x, y, z) => P(105 - x, 68 - y, z) : P, w, h, art)
+    for (const x of [0, 105]) {
+      const { x: goalX } = P(x, 34)
+      if (goalX > -80 && goalX < w + 80) goal(c, P, x)
+    }
+    order.sort((i, j) => (poses[i].y - poses[j].y) * sign)
+    const points = poses.map((p) => P(p.x, p.y))
+    for (const i of order) {
+      const p = points[i]
+      if (p.x < -40 || p.x > w + 40 || p.y < -24 || p.y > h + 72) continue
+      const s = clamp(p.s * 1.05, 9, 21)
+      spot(c, p.x + s * 0.42, p.y + 0.2 * s, s * 0.95, s * 0.37, '#06281f51')
+      spot(c, p.x, p.y, s * 0.55, s * 0.23, '#00151e64')
+      if (i === sel) marker(c, p, false)
+      else if (i === game.receiver && game.players[i].side === side) {
+        spot(c, p.x, p.y, s * 0.89, s * 0.48, '#baff3942')
+        c.strokeStyle = '#e2ffbbef'
+        c.lineWidth = 1.5
+        c.stroke()
+      }
+    }
+    for (const i of order) {
+      const p = points[i]
+      if (p.x < -40 || p.x > w + 40 || p.y < -24 || p.y > h + 72) continue
+      player(c, p, poses[i], game.players[i], i, !!side)
+    }
+    if (points[sel]) indicator(c, points[sel], w, h)
+    football(c, P, ball, b, spin)
+  }
+}

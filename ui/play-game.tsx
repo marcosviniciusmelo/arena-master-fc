@@ -1,0 +1,322 @@
+'use client'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import {
+  ArrowRight,
+  CircleHelp,
+  Gamepad2,
+  Maximize,
+  Minimize,
+  Pause,
+  Play,
+  Radio,
+  RefreshCw,
+  X,
+} from 'lucide-react'
+import type { Arcade, Side } from '@/lib/arcade'
+import { ArcadeField } from './arcade-field'
+import { PlayPad } from './play-pad'
+import { usePlaySession } from './play-session'
+import { club, players, Crest, useGame, type Modal } from './common'
+import type { League, Match } from '@/lib/types'
+import { useVideoFullscreen } from './video-fullscreen'
+import { LAST_TICK } from '@/lib/play-room'
+
+type PlayModal = Extract<Modal, { kind: 'play' }>
+
+export function WatchPlay({ match, live }: { match: Match; live: NonNullable<League['live']> }) {
+  const { league } = useGame()
+  const video = useVideoFullscreen()
+  const { game, warning } = usePlaySession({ match, live, leagueId: league.id, side: 0, watch: true })
+  return (
+    <div
+      className="pg-watch"
+      ref={video.pitch}
+      data-full-video={video.active || undefined}
+      tabIndex={0}
+      onPointerMove={video.active ? video.reveal : undefined}
+      onClick={video.active ? video.reveal : undefined}
+      onKeyDown={(e) => {
+        if (video.active && (e.key === 'Enter' || e.key === ' ')) video.reveal()
+      }}
+    >
+      <ArcadeField game={game} side={0} />
+      {warning && <small>{warning}</small>}
+      <button
+        style={{ opacity: video.active && !video.visible ? 0 : 1 }}
+        onFocus={video.reveal}
+        type="button"
+        data-exit-video={video.active || undefined}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (video.active) video.leave()
+          else video.enter()
+        }}
+        aria-label={video.active ? 'Sair da tela cheia' : 'Tela cheia'}
+      >
+        {video.active ? (
+          <Minimize size={17} />
+        ) : (
+          <>
+            <Maximize size={16} /> Tela cheia
+          </>
+        )}
+      </button>
+    </div>
+  )
+}
+
+// Compact overview for choosing a pass even when the camera is zoomed in on a phone.
+function MiniPitch({ game, side }: { game: RefObject<Arcade | null>; side: Side }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const ctx = ref.current?.getContext('2d')
+    if (!ctx) return
+    function draw() {
+      const state = game.current
+      if (!state || !ctx || document.hidden) return
+      ctx.clearRect(0, 0, 230, 148)
+      ctx.strokeStyle = '#ffffff54'
+      ctx.lineWidth = 1.5
+      ctx.strokeRect(8, 6, 214, 136)
+      ctx.beginPath()
+      ctx.moveTo(115, 6)
+      ctx.lineTo(115, 142)
+      ctx.moveTo(133, 74)
+      ctx.arc(115, 74, 18, 0, 2 * Math.PI)
+      ctx.stroke()
+      ctx.strokeRect(8, 34, 31, 80)
+      ctx.strokeRect(191, 34, 31, 80)
+      function mark(x: number, y: number, color: string, r: number) {
+        ctx!.beginPath()
+        ctx!.fillStyle = color
+        ctx!.arc(8 + (214 * (side ? 105 - x : x)) / 105, 6 + 2 * (side ? 68 - y : y), r, 0, 2 * Math.PI)
+        ctx!.fill()
+      }
+      state.players.forEach((p, i) => {
+        const active = i === state.selected[side]
+        mark(p.x, p.y, active ? '#baff39' : p.side === 0 ? '#43deff' : '#ff675e', active ? 7 : 4.5)
+      })
+      mark(state.ball.x, state.ball.y, 'white', 3.5)
+    }
+    draw()
+    const timer = setInterval(draw, 120)
+    return () => clearInterval(timer)
+  }, [game, side])
+  return (
+    <canvas className="pg-overview" ref={ref} width={230} height={148} aria-label="Posições dos dois times" />
+  )
+}
+
+function Guide() {
+  return (
+    <div className="pg-guide">
+      <div>
+        <strong className="pg-touch">Joystick</strong>
+        <strong className="pg-keys">WASD / Setas</strong>
+        <span>Mova o jogador com a seta verde.</span>
+      </div>
+      <div>
+        <strong>
+          <i className="pg-keys">J · </i>Passe
+        </strong>
+        <span>Aponte para um colega. Na defesa, troca o jogador.</span>
+      </div>
+      <div>
+        <strong>
+          <i className="pg-keys">K · </i>Chute
+        </strong>
+        <span>Segure e solte para chutar forte. Na defesa, tente o desarme.</span>
+      </div>
+      <div>
+        <strong className="pg-keys">Shift</strong>
+        <strong className="pg-touch">Correr</strong>
+        <span>Segure para acelerar. Solte para recuperar fôlego.</span>
+      </div>
+    </div>
+  )
+}
+
+function Session({ modal, close, restart }: { modal: PlayModal; close: () => void; restart: () => void }) {
+  const { league, mine } = useGame()
+  const { match, clubId, live } = modal
+  const side = match.home === clubId ? 0 : 1
+  const [menu, pause] = useState(false)
+  const { game, input, hud, started, warning, ended } = usePlaySession({
+    match,
+    live,
+    side,
+    leagueId: league.id,
+    paused: menu,
+  })
+  const dialog = useRef<HTMLDialogElement>(null)
+  const finalRound = live && league.rounds.find((r) => r.number === live.round)
+  const finalMatch = finalRound?.playedAt ? finalRound.matches.find((m) => m.home === match.home) : undefined
+  const finished = ended || !!finalMatch || (live && live.startsAt !== league.live?.startsAt)
+  const attack = hud?.possession === side
+  const runner = hud && players[hud.runner]
+  const score = finalMatch ? [finalMatch.hg!, finalMatch.ag!] : (hud?.score ?? [0, 0])
+  const minute = Math.floor(((hud?.tick ?? 0) * 90) / LAST_TICK)
+  const right = side === 0 ? 1 : 0
+  const ids = [match.home, match.away]
+  const goal = hud?.goal && players[hud.goal]
+  useEffect(() => {
+    const node = dialog.current!
+    node.showModal()
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      node.close()
+      document.body.style.overflow = previous
+    }
+  }, [])
+  const result = finalMatch?.winner
+    ? finalRound?.stage === 'final'
+      ? finalMatch.winner === clubId
+        ? 'Campeão'
+        : 'Vice-campeão'
+      : finalMatch.winner === clubId
+        ? 'Classificado'
+        : 'Eliminado'
+    : score[0] === score[1]
+      ? 'Empate'
+      : score[side] > score[right]
+        ? 'Vitória'
+        : 'Derrota'
+  const yours = mine?.clubId === clubId
+  return (
+    <dialog
+      className="pg-game"
+      ref={dialog}
+      aria-label="Jogar partida"
+      data-live={!!live}
+      onCancel={(e) => {
+        e.preventDefault()
+        if (finished) close()
+        else pause((v) => !v)
+      }}
+    >
+      <div className="pg-scene">
+        <div className="pg-pitch">
+          <ArcadeField game={game} side={side} />
+        </div>
+        <div className="pg-hud">
+          <button
+            aria-label={live ? 'Controles e menu' : 'Pausar e ver controles'}
+            onClick={() => pause(true)}
+          >
+            {live ? <CircleHelp /> : <Pause />}
+          </button>
+          <div className="pg-board">
+            <span data-side={side}>
+              <Crest id={clubId} size={24} />
+              {club[clubId].code}
+            </span>
+            <b>
+              {score[side]} <i>–</i> {score[right]}
+            </b>
+            <span data-side={right}>
+              {club[ids[right]].code}
+              <Crest id={ids[right]} size={24} />
+            </span>
+          </div>
+          <button aria-label={live ? 'Voltar para a simulação' : 'Sair do treino'} onClick={close}>
+            <X />
+          </button>
+        </div>
+        <div className="pg-clock">
+          <b>{finished ? '90' : minute}′</b>
+          <span>{live ? (hud?.rival ? '1 x 1 online' : 'Ao vivo · IA') : 'Treino · IA'}</span>
+        </div>
+        {hud && <MiniPitch game={game} side={side} />}
+        {hud && (
+          <div className="pg-player">
+            <b data-side={side}>{runner?.number}</b>
+            <strong>
+              {runner?.shortName}
+              <i>
+                <em style={{ width: 100 * hud.stamina + '%' }} />
+              </i>
+            </strong>
+            <ArrowRight size={14} />
+          </div>
+        )}
+        {!started && !live && !menu && (
+          <div className="pg-hint">
+            <span className="pg-touch">Mova o joystick para começar</span>
+            <span className="pg-keys">Use WASD ou as setas para começar</span>
+            <ArrowRight size={16} />
+          </div>
+        )}
+        {goal && !finished && (
+          <div className="pg-goal" role="status">
+            <b>GOL!</b>
+            <span>{goal.shortName}</span>
+          </div>
+        )}
+        {(warning || (!hud && !finished)) && (
+          <div className="pg-warning" role="status">
+            {warning || 'Entrando em campo…'}
+          </div>
+        )}
+        <PlayPad input={input} attack={attack} disabled={!!(menu || finished || !hud || !yours)} />
+        {(menu || finished) && (
+          <div className="pg-shade">
+            <section className="pg-menu">
+              <div className="pg-caption">
+                {live ? (
+                  <>
+                    <Radio size={15} />
+                    {finished ? 'Fim de jogo' : 'A IA joga por você enquanto lê'}
+                  </>
+                ) : (
+                  <>
+                    <Gamepad2 size={17} />
+                    Treino · sem pontos
+                  </>
+                )}
+              </div>
+              <h2>{finished ? (live && !finalMatch ? 'Fim de jogo' : result) : 'Como jogar'}</h2>
+              {finished ? (
+                <div className="pg-result">
+                  <Crest id={clubId} size={44} />
+                  <b>
+                    {score[side]} – {score[right]}
+                  </b>
+                  <Crest id={ids[right]} size={44} />
+                </div>
+              ) : (
+                <Guide />
+              )}
+              {finalMatch?.penalties && (
+                <p>
+                  Pênaltis · {finalMatch.penalties[side]} – {finalMatch.penalties[right]}
+                </p>
+              )}
+              {!finished && (
+                <button className="primary full" onClick={() => pause(false)}>
+                  <Play size={18} />
+                  Voltar ao jogo
+                </button>
+              )}
+              {finished && !live && (
+                <button className="primary full" onClick={restart}>
+                  <RefreshCw size={17} />
+                  Jogar de novo
+                </button>
+              )}
+              <button className={finished && live ? 'primary full' : 'secondary full'} onClick={close}>
+                {live ? (finished ? 'Voltar à liga' : 'Continuar na simulação') : 'Sair do treino'}
+              </button>
+            </section>
+          </div>
+        )}
+      </div>
+    </dialog>
+  )
+}
+
+export function PlayGame({ modal }: { modal: PlayModal }) {
+  const { show } = useGame()
+  const [attempt, next] = useState(0)
+  return <Session key={attempt} modal={modal} close={() => show(null)} restart={() => next((n) => n + 1)} />
+}

@@ -67,6 +67,31 @@ Cada nova proposta, contraproposta ou lance gera um aviso para o participante do
 
 Na publicação, instale as dependências do arquivo de lock com `npm ci`, gere o build e reinicie a aplicação. Use a origem HTTPS pública em `APP_URL`. O servidor deve servir `/sw.js` na raiz sem redirecionamento, expor `/manifest.webmanifest` e permitir conexões HTTPS de saída para os serviços push dos navegadores. As chaves VAPID são geradas no primeiro uso e persistidas em `push_config` no MongoDB, compartilhadas entre instâncias. Proteja essa coleção e `push_devices` nos backups e preserve-as nos próximos deploys. Nunca publique a chave privada ou os dados das inscrições.
 
+## Jogar ou simular
+
+- **Treino** fica em **Início → Próximo jogo**. Toque em **Jogar** para treinar contra a IA ou **Simular** para assistir. Para testar uma escalação sem salvá-la, abra **Meu elenco** e use **Jogar treino com esta escalação**. O treino não altera pontos, caixa ou calendário.
+- **Partida oficial** começa em simulação automática. Enquanto a bola estiver rolando, abra a partida do seu clube e toque em **Jogar ao vivo**. Na primeira entrada o jogo recomeça no meio-campo com o tempo, os gols e os lances já publicados. O resultado futuro passa a depender do jogo em campo. Se o outro participante entrar, cada um controla seu clube. O visitante vê o campo invertido para também atacar para a direita.
+- **Sair ou perder a conexão** entrega o time à IA. É possível retornar até o apito final. A partida oficial de cinco minutos continua enquanto você consulta a ajuda. Apenas o treino permite pausa.
+- **Acompanhar** mostra o campo jogável em 2,5D quando alguém assume o controle. A simulação automática e o replay em 3D continuam disponíveis. O replay reconstrói os principais lances a partir dos eventos registrados.
+
+| Ação | Celular | Teclado |
+| --- | --- | --- |
+| Mover e mirar | Arraste o joystick esquerdo | WASD ou setas |
+| Correr | Segure Correr | Segure Shift |
+| Passar / trocar o marcador | Passe / Trocar | J |
+| Finalizar / desarmar | Chute / Desarme | K |
+| Ver os controles | Botão no canto superior esquerdo | Esc |
+
+A seta verde marca o jogador controlado. Aponte antes de passar. Segure o chute e solte para definir a força. A barra sob o nome indica o fôlego. Use o minimapa para encontrar colegas fora da câmera.
+
+### Referências de controles mobile
+
+[FC Mobile](https://fcm-labo.com/fc-mobile/beginner-guide/best-control-settings/) oferece ajustes para o joystick e o tamanho dos botões. O [manual do eFootball](https://www.konami.com/efootball/en-us/page/mobile_controller) separa as ações com e sem posse, incluindo troca de marcador. No [Dream League Soccer](https://nextgendls.com/tips-tricks.html), três botões à direita acumulam ações de ataque e defesa. O ARENA usa três botões com o nome da ação disponível e mantém a corrida no mesmo lugar. Em retrato os comandos ocupam uma faixa própria. Em paisagem ficam nos cantos do campo.
+
+### Funcionamento das partidas oficiais
+
+O servidor calcula o jogo em passos de 50 ms com os titulares e o esquema congelados no início da rodada. O navegador envia direções e ações a `POST /api/play` e interpola o movimento localmente. O MongoDB salva o estado e valida alterações simultâneas dos dois lados. O placar, os pênaltis, a classificação e os prêmios são confirmados no servidor. Uma conexão sem comandos por um segundo devolve o controle à IA.
+
 ## Acompanhar os jogos
 
 Toque em **Tela cheia** no campo para assistir só ao vídeo do jogo ao vivo, treino ou replay. Toque no vídeo para revelar os controles e sair. Também é possível voltar com Esc ou o botão Voltar do celular. Quando o navegador não oferece tela cheia nativa, o campo ocupa a área disponível da página.

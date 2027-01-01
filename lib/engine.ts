@@ -1,4 +1,11 @@
-import { bestLineup, drawLeague, finishRound, simulateRound, validLineup } from './simulation'
+import {
+  bestLineup,
+  drawLeague,
+  finishPlayedMatches,
+  finishRound,
+  simulateRound,
+  validLineup,
+} from './simulation'
 import { arrange, effectiveRating, formationOf, formations, styles, validTactics } from './tactics'
 import { bidDeadline, DEFAULT_BID_MINUTES, lotOf } from './auction'
 import { marketPaused, canEditFormat, DEFAULT_DRAW_PRIZE, DEFAULT_WIN_PRIZE, MAX_PRIZE } from './formats'
@@ -198,6 +205,7 @@ function fullTime(league: League, clubs: Club[], now: number, rng: () => number)
   // Older seasons already recorded both rounds before the ten-minute break.
   const current = league.live
   if (!current) return open(league, now)
+  finishPlayedMatches(league, clubs, rng)
   finishRound(league, now)
   delete league.live
   if (league.champion) {

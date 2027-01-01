@@ -1,3 +1,4 @@
+import { advance, LAST_TICK, report } from './play-room'
 import { settleFormat } from './tournament'
 import { arrange, effectiveRating, formationOf, formations, rolePosition, styles } from './tactics'
 import type {
@@ -492,6 +493,41 @@ export function simulateRound(league: League, clubs: Club[], rng: Random): void 
       decideTie(match, firstLeg, rng, penaltyChance)
     }
   }
+}
+
+// Keep the same aggregate/penalty rules and prize pipeline as simulated fixtures.
+export function finishPlayedMatches(league: League, clubs: Club[], rng: Random) {
+  if (!league.plays) return
+  const round = league.rounds.find((r) => r.number === league.live?.round)
+  if (!round) throw Error('Rodada interativa ausente.')
+  const catalog = new Map(clubs.flatMap((c) => c.players.map((p) => [p.id, p] as const)))
+  for (const match of round.matches) {
+    const room = league.plays[match.home]
+    if (!room) continue
+    const game = advance(room, LAST_TICK)
+    Object.assign(match, report(game), { hg: game.score[0], ag: game.score[1] })
+    delete match.winner
+    delete match.penalties
+    if (round === league.rounds.at(-1) && round.stage !== 'league') {
+      const previous = league.rounds[round.number - 2]
+      const first =
+        round.stage === 'final'
+          ? undefined
+          : previous?.matches.find((m) => m.home === match.away && m.away === match.home)
+      const finishing = (clubId: string) =>
+        profile(
+          league.teams.find((t) => t.clubId === clubId)!,
+          catalog,
+        ).finishing
+      decideTie(
+        match,
+        first,
+        rng,
+        0.5 + clamp((finishing(match.home) - finishing(match.away)) * 0.004, -0.12, 0.12),
+      )
+    }
+  }
+  delete league.plays
 }
 
 /** Make the frozen result official. Only the final whistle can publish a new draw or a champion. */

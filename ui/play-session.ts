@@ -1,0 +1,216 @@
+'use client'
+import { useEffect, useRef, useState } from 'react'
+import type { League, Match } from '@/lib/types'
+import { startArcade, stepArcade, type Arcade, type Pad, type Side } from '@/lib/arcade'
+import { STEP_MS, LAST_TICK } from '@/lib/play-room'
+import { players } from './common'
+
+const catalog = new Map(Object.entries(players))
+const neutral = (): Pad => ({ x: 0, y: 0, sprint: false })
+type Session = {
+  match: Match
+  side: Side
+  live?: League['live']
+  leagueId: string
+  watch?: boolean
+  paused?: boolean
+}
+type Frame = {
+  tick: number
+  score: number[]
+  possession: Side
+  runner: string
+  stamina: number
+  goal?: string
+  rival: boolean
+}
+type Snapshot = { game: Arcade; human: boolean[]; now: number }
+
+function frame(g: Arcade, side: Side, rival: boolean): Frame {
+  const actor = g.players[g.selected[side]]
+  return {
+    tick: g.tick,
+    score: [...g.score],
+    possession: g.possession,
+    runner: actor.id,
+    stamina: actor.stamina,
+    goal: g.restart > 0 ? g.events.findLast((e) => e.type === 'goal')?.player : undefined,
+    rival,
+  }
+}
+function oriented(input: Pad, side: Side): Pad {
+  return side === 0 ? { ...input } : { ...input, x: -input.x, y: -input.y }
+}
+
+// A local friendly runs the same fixed-step engine as the league. In official games
+// draw a short prediction between server snapshots, never submit a position or score.
+export function usePlaySession({ match, side, live, leagueId, watch = false, paused = false }: Session) {
+  const input = useRef<Pad>(neutral())
+  const game = useRef<Arcade | null>(null)
+  const [hud, setHud] = useState<Frame>()
+  const [warning, warn] = useState('')
+  const [started, start] = useState(false)
+  const [ended, finish] = useState(false)
+  const status = useRef({ paused })
+  useEffect(() => {
+    status.current = { paused }
+  }, [paused])
+  const initial = useRef(match)
+  const { home } = match
+  const round = live?.round,
+    startsAt = live?.startsAt
+  useEffect(() => {
+    const device = Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-')
+    const official = round !== undefined
+    const info = { leagueId, round, home, startsAt, device, compact: true }
+    const rival = side === 1 ? 0 : 1
+    let closed = false,
+      last = performance.now(),
+      lastFrame = 0,
+      accumulated = 0,
+      raf = 0
+    let lastSend = -Infinity,
+      sending = false,
+      hadControl = false,
+      remote = false,
+      queued: Pad | undefined
+    let controlled = [false, false]
+    let serverTick = 0,
+      running = official
+    let controller: AbortController | undefined
+    const publish = (state: Arcade) => {
+      setHud(frame(state, side, remote))
+      if (state.tick >= LAST_TICK) finish(true)
+    }
+    game.current = null
+    if (!official) {
+      const { home, away, homeXI, awayXI } = initial.current
+      game.current = startArcade(
+        { home, away, homeXI, awayXI },
+        catalog,
+        Math.floor(Math.random() * 2147483646) + 1,
+      )
+      publish(game.current)
+    }
+    const post = (command: string, pad?: Pad, signal?: AbortSignal) =>
+      fetch('/api/play', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...info, command, input: pad }),
+        keepalive: command === 'release',
+        signal,
+      })
+    function release() {
+      if (!hadControl) return
+      hadControl = false
+      queued = undefined
+      void post('release').catch(() => {})
+    }
+    async function sync() {
+      if (closed || sending || document.hidden || !running) return
+      sending = true
+      lastSend = performance.now()
+      const passive = watch || status.current.paused
+      const pad = queued ?? oriented(input.current, side)
+      queued = undefined
+      if (!passive) hadControl = true
+      controller = new AbortController()
+      const abort = controller
+      const timeout = setTimeout(() => abort.abort(), 2400)
+      try {
+        const response = await post(passive ? 'watch' : 'drive', passive ? undefined : pad, controller.signal)
+        if (closed) return
+        if (response.status === 409) {
+          running = false
+          finish(true)
+          return
+        }
+        if (response.status === 401 || response.status === 403) {
+          running = false
+          warn('Você não está mais no comando deste clube.')
+          return
+        }
+        if (!response.ok) throw Error()
+        const snap: Snapshot = await response.json()
+        if (closed || !snap.game) return
+        warn('')
+        controlled = snap.human
+        remote = controlled[rival]
+        serverTick = snap.game.tick
+        publish(snap.game)
+        // Predict only a few frames, so even a stalled request cannot invent a result.
+        const latency = Math.min(4, Math.round((performance.now() - lastSend) / (2 * STEP_MS)))
+        game.current = snap.game
+        accumulated = latency * STEP_MS
+      } catch {
+        if (!closed) warn('Reconectando… A IA assume se a conexão cair.')
+      } finally {
+        clearTimeout(timeout)
+        sending = false
+      }
+    }
+    function update(now: number) {
+      if (closed) return
+      raf = requestAnimationFrame(update)
+      const dt = Math.min(150, now - last)
+      last = now
+      if (document.hidden || (watch && document.querySelector('dialog.pg-game[open]'))) return
+      const passive = status.current.paused || watch
+      if (passive && hadControl) release()
+      const pad = oriented(input.current, side)
+      if (!official && !running && !passive && (pad.x || pad.y || pad.action || pad.sprint)) {
+        running = true
+        start(true)
+      }
+      if (!running) return
+      if (official) {
+        if (!passive && pad.action) queued = { ...pad }
+        if (!sending && (queued || now - lastSend >= (passive ? 300 : 105))) void sync()
+      } else if (passive) return
+      const g = game.current
+      if (!g) return
+      accumulated += dt
+      let stepped = false
+      while (accumulated >= STEP_MS && g.tick < LAST_TICK && (!official || g.tick < serverTick + 7)) {
+        const pads: [Pad | null, Pad | null] = [null, null]
+        if (!passive) pads[side] = pad
+        for (const other of [0, 1] as const) {
+          if (!controlled[other] || pads[other]) continue
+          const runner = g.players[g.selected[other]]
+          pads[other] = { x: runner.vx / 9, y: runner.vy / 9, sprint: false }
+        }
+        stepArcade(g, pads)
+        delete pad.action
+        delete pad.power
+        accumulated -= STEP_MS
+        stepped = true
+      }
+      if (stepped || (official && pad.action)) {
+        delete input.current.action
+        delete input.current.power
+      }
+      if (!official && stepped && (now - lastFrame >= 80 || g.tick >= LAST_TICK || g.restart)) {
+        publish(g)
+        lastFrame = now
+        if (g.tick >= LAST_TICK) running = false
+      }
+    }
+    const visibility = () => {
+      last = performance.now()
+      lastSend = -Infinity
+      if (document.hidden) release()
+    }
+    document.addEventListener('visibilitychange', visibility)
+    window.addEventListener('pagehide', release)
+    raf = requestAnimationFrame(update)
+    return () => {
+      closed = true
+      controller?.abort()
+      cancelAnimationFrame(raf)
+      release()
+      document.removeEventListener('visibilitychange', visibility)
+      window.removeEventListener('pagehide', release)
+    }
+  }, [leagueId, round, startsAt, home, side, watch])
+  return { game, input, hud, warning, started, ended }
+}

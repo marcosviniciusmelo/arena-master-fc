@@ -77,7 +77,9 @@ export function useLeagueFeed(
                   ...r,
                   matches: r.matches.map((m) => {
                     const update = pulse.games?.find((g) => g.home === m.home)
-                    return update ? { ...m, events: update.events, goals: update.goals } : m
+                    return update
+                      ? { ...m, events: update.events, goals: update.goals, interactive: update.interactive }
+                      : m
                   }),
                 },
           )

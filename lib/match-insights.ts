@@ -4,6 +4,8 @@ import type { Match, MatchEvent } from './types'
 // The feed reveals the outcome at the start of the minute. Keep the field's raw events
 // for the ball trajectory, but wait for contact before updating any spectator readout.
 export function liveSnapshot(match: Match, minute: number): Match {
+  // In a played match the server records an outcome only after ball contact.
+  if (match.interactive && match.hg === undefined) return match
   const current = Math.floor(minute)
   const prior = match.events?.find((e) => e.minute === current - 1)
   const pending = minute < current + impactTime(prior?.type === 'shot' || prior?.type === 'longshot')

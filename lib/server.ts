@@ -5,6 +5,7 @@ import type { Action, Club, League, Offer, RequestAction, Round, State, User } f
 import { applyAction, createLeague, GameError, tick, ROUND_MS } from './engine'
 import { offerPush } from './push-offer'
 import { receivesDealNotice } from './deal-notices'
+import { advance, elapsedTick, liveReport } from './play-room'
 import { standings } from './simulation'
 import {
   adminEmails,
@@ -162,12 +163,15 @@ export function visibleLeague(league: League, user: User | null, now = Date.now(
                   awayXI,
                   goals: goals?.filter(occurred) ?? [],
                   events: events?.filter(occurred) ?? [],
+                  ...liveReport(league, home, now),
                 }
               : { home, away },
           ),
         }
       }),
   }
+  delete safe.plays
+  delete safe.playRevision
   delete safe.removedManagerIds
   if (user && league.removedManagerIds?.includes(user.id)) safe.joinBlocked = true
   else delete safe.joinBlocked
@@ -192,14 +196,31 @@ function spectator(): State {
 
 // Tick independently of the command that triggered this call. Even if an
 // offer arrives one second too late, the simulation must remain persisted.
-type LeagueStore = Pick<Store, 'get' | 'replace'>
+type LeagueStore = Pick<Store, 'get' | 'replace'> & Partial<Pick<Store, 'savePlay'>>
 
 export async function refresh(store: LeagueStore, id: string, now?: number) {
   for (let attempt = 0; attempt < 5; attempt++) {
     const current = await store.get(id)
     if (!current) throw new RequestError('Campeonato não encontrado.', 404)
     const next = tick(current, clubs, now ?? Date.now())
-    if (next === current || (await store.replace(current.version, next))) return next
+    if (next === current) {
+      // Save an idle CPU game every few seconds while it has spectators. Resuming a
+      // live broadcast then requires only a few steps, not the whole match.
+      if (current.live && current.plays && store.savePlay) {
+        const target = elapsedTick(current.live.startsAt, now ?? Date.now())
+        for (const [home, room] of Object.entries(current.plays)) {
+          if (target - room.game.tick < 100) continue
+          const updated = structuredClone(room)
+          advance(updated, target)
+          if (await store.savePlay(id, current.version, current.live.round, home, updated)) {
+            current.plays[home] = { ...updated, revision: room.revision + 1 }
+            current.playRevision = (current.playRevision ?? 0) + 1
+          }
+        }
+      }
+      return current
+    }
+    if (await store.replace(current.version, next)) return next
   }
   throw conflict()
 }

@@ -1,3 +1,4 @@
+import type { PlayRoom } from './play-room'
 export type Position = 'GOL' | 'DEF' | 'MEI' | 'ATA'
 export type Player = {
   id: string
@@ -55,6 +56,7 @@ export type MatchSide = { lineup: string[]; formation: string; style: Style }
 export type Match = {
   home: string
   away: string
+  interactive?: boolean
   hg?: number
   ag?: number
   goals?: Goal[]
@@ -78,7 +80,7 @@ export type LivePulse = {
   version: number
   serverNow: number
   round?: number
-  games?: Pick<Match, 'home' | 'goals' | 'events'>[]
+  games?: Pick<Match, 'home' | 'goals' | 'events' | 'interactive'>[]
 }
 export type Offer = {
   id: string
@@ -121,6 +123,9 @@ export type League = {
   rounds: Round[]
   live?: { round: number; startsAt: number; endsAt: number; remaining: 1 | 2 }
   offers: Offer[]
+  // Server-only state for the current round. Never sent in the league feed.
+  plays?: Record<string, PlayRoom>
+  playRevision?: number
   champion?: string
   version: number
 }
