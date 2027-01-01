@@ -86,6 +86,18 @@ test('permissão, orçamento igual, privacidade, inscrição exclusiva e control
   assert.throws(() => action(open, { type: 'close' }, 1), GameError)
 })
 
+test('organizador ou administrador pode transferir a posse para participante', () => {
+  const league = setup(4)
+  assert.throws(() => action(league, { type: 'transfer', userId: 'u2' }, 1), GameError)
+  assert.throws(() => action(league, { type: 'transfer', userId: 'u9' }), GameError)
+  const transferred = action(league, { type: 'transfer', userId: 'u2' })
+  assert.equal(transferred.ownerId, 'u2')
+  assert.throws(() => action(transferred, { type: 'start' }), GameError)
+  const admin = { ...user(9), admin: true }
+  const restored = applyAction(transferred, { type: 'transfer', userId: 'u1' }, admin, clubs, now)
+  assert.equal(restored.ownerId, 'u1')
+})
+
 test('troca atômica de clube na sala sem perder a vaga do organizador', () => {
   const league = setup(2)
   const change = { type: 'switch', clubId: 'c3' } as const

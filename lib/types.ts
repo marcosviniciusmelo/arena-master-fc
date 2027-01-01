@@ -123,6 +123,7 @@ export type Action =
   | { type: 'edit'; format: LeagueFormat; winPrize?: number; drawPrize?: number }
   | { type: 'join'; clubId: string }
   | { type: 'switch'; clubId: string }
+  | { type: 'transfer'; userId: string }
   | { type: 'leave' | 'start' | 'close' | 'closeMarket' | 'startGames' | 'reopen' }
   | { type: 'lineup'; players: string[]; formation?: string; style?: Style }
   | {
@@ -147,7 +148,11 @@ export type Create = {
   clubId: string
 }
 export type RequestAction =
-  Action | Create | { type: 'grant' | 'revoke'; email: string } | { type: 'readAlerts'; offerIds: string[] }
+  | Action
+  | Create
+  | { type: 'grant' | 'revoke'; email: string }
+  | { type: 'transfer'; email: string }
+  | { type: 'readAlerts'; offerIds: string[] }
 export type Summary = Pick<League, 'id' | 'name' | 'status'> & { count: number; joined: boolean }
 export type State = {
   serverNow?: number

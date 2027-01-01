@@ -427,6 +427,16 @@ export function applyAction(
   const team = next.teams.find((t) => t.manager.id === user.id)
   const owner = next.ownerId === user.id
   switch (action.type) {
+    case 'transfer':
+      check(owner || user.admin, 'Só o organizador ou um administrador pode passar a posse.', 403)
+      check(action.userId !== next.ownerId, 'Esta pessoa já é a responsável pelo campeonato.', 409)
+      check(
+        next.teams.some((candidate) => candidate.manager.id === action.userId),
+        'A pessoa precisa participar do campeonato.',
+        409,
+      )
+      next.ownerId = action.userId
+      break
     case 'join':
     case 'switch':
       selectClub(next, user, action.clubId, clubs, action.type === 'switch')

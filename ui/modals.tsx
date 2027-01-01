@@ -420,10 +420,13 @@ function MarketControls() {
 function Control() {
   const { league, act, busy, show, go, state } = useGame()
   const [editing, setEditing] = useState(false)
+  const [transferEmail, setTransferEmail] = useState('')
   const editable = league.ownerId === state.user?.id && canEditFormat(league)
+  const owner = league.ownerId === state.user?.id
+  const canManage = owner || state.user?.admin
   if (editing && editable) return <FormatEditor cancel={() => setEditing(false)} />
   const status = league.status
-  if (league.ownerId !== state.user?.id) return null
+  if (!canManage) return null
   const minimum = league.format === 'groups' ? 4 : 2
   const enough = league.teams.length >= minimum
   return (
@@ -441,41 +444,71 @@ function Control() {
           <PencilLine size={17} /> Editar campeonato
         </button>
       )}
-      {league.live ? (
-        <button className="primary full" onClick={() => go('live')}>
-          Assistir ao vivo
-        </button>
-      ) : status === 'lobby' ? (
-        <>
-          <p>
-            {enough
-              ? 'Ao iniciar, as inscrições terminam, os jogos são sorteados e o mercado abre.'
-              : `Convide mais participantes. São necessários pelo menos ${minimum} clubes para começar.`}
-          </p>
+      {owner &&
+        (league.live ? (
+          <button className="primary full" onClick={() => go('live')}>
+            Assistir ao vivo
+          </button>
+        ) : status === 'lobby' ? (
+          <>
+            <p>
+              {enough
+                ? 'Ao iniciar, as inscrições terminam, os jogos são sorteados e o mercado abre.'
+                : `Convide mais participantes. São necessários pelo menos ${minimum} clubes para começar.`}
+            </p>
+            <button
+              className="primary full"
+              disabled={busy || !enough}
+              onClick={() => void act({ type: 'start' }, 'Campeonato iniciado')}
+            >
+              Confirmar início <ArrowRight size={17} />
+            </button>
+          </>
+        ) : status === 'open' || marketPaused(league) ? (
+          <MarketControls key={status} />
+        ) : status === 'closed' ? (
           <button
             className="primary full"
-            disabled={busy || !enough}
-            onClick={() => void act({ type: 'start' }, 'Campeonato iniciado')}
+            disabled={busy}
+            onClick={() => void act({ type: 'reopen' }, 'Mercado aberto')}
           >
-            Confirmar início <ArrowRight size={17} />
+            Abrir mercado
           </button>
-        </>
-      ) : status === 'open' || marketPaused(league) ? (
-        <MarketControls key={status} />
-      ) : status === 'closed' ? (
-        <button
-          className="primary full"
-          disabled={busy}
-          onClick={() => void act({ type: 'reopen' }, 'Mercado aberto')}
-        >
-          Abrir mercado
-        </button>
-      ) : (
-        <p>Campeonato encerrado.</p>
-      )}
+        ) : (
+          <p>Campeonato encerrado.</p>
+        ))}
       <button className="secondary full" onClick={() => show({ kind: 'invite' })}>
         Compartilhar campeonato
       </button>
+      {canManage && (
+        <form
+          className="stack"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (await act({ type: 'transfer', email: transferEmail }, 'Posse do campeonato transferida')) {
+              setTransferEmail('')
+            }
+          }}
+        >
+          <label>
+            Passar a responsabilidade para
+            <input
+              type="email"
+              required
+              placeholder={state.demo ? 'ana@demo.local' : 'participante@exemplo.com'}
+              value={transferEmail}
+              onChange={(e) => setTransferEmail(e.target.value)}
+            />
+          </label>
+          <button
+            type="submit"
+            className="secondary full"
+            disabled={busy}
+          >
+            <ShieldCheck size={17} /> Transferir posse
+          </button>
+        </form>
+      )}
       <button className="text-btn" onClick={() => show({ kind: 'rules' })}>
         Regras do jogo
       </button>

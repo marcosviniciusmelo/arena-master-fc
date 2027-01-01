@@ -6,6 +6,7 @@ import { applyAction, createLeague, GameError, tick, ROUND_MS } from './engine'
 import { standings } from './simulation'
 import {
   adminEmails,
+  accountByEmail,
   currentUser,
   demoProfile,
   mode,
@@ -264,6 +265,16 @@ export async function game(req: NextRequest) {
         league = createLeague(randomUUID(), body, user, clubs)
         if (!(await store.add(league))) throw conflict()
         id = league.id
+        } else if (body.type === 'transfer') {
+          if (!id) throw new RequestError('Escolha o campeonato.')
+          const email = normalizedEmail((body as { email?: unknown }).email)
+          let userId: string | undefined
+          if (demo) userId = personas.find((persona) => persona.id.slice(5) + '@demo.local' === email)?.id
+          else userId = (await accountByEmail(email))?.id
+          if (!userId) throw new RequestError('Não encontramos uma conta cadastrada com este e-mail.', 404)
+          const current = await refresh(store, id)
+          league = applyAction(current, { type: 'transfer', userId }, user, clubs)
+          if (!(await store.replace(current.version, league))) throw conflict()
       } else if (body.type === 'readAlerts') {
         if (!id) throw new RequestError('Escolha o campeonato.')
         league = await readAlerts(store, id, user, body.offerIds)
