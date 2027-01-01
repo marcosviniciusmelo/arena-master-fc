@@ -559,12 +559,6 @@ nav button[aria-current]:after {
     linear-gradient(180deg, #141f35bf, #10244a42 53%, #111826e6 93%),
     url('/stadium.webp') center / cover;
 }
-.fixture .kicker {
-  font-size: 11px;
-  letter-spacing: 1px;
-  max-width: 48%;
-  text-align: right;
-}
 .versus {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -738,9 +732,6 @@ footer .row {
 }
 footer button.row {
   gap: 5px;
-}
-.calendar-link {
-  display: none;
 }
 .round-portrait {
   top: 22%;

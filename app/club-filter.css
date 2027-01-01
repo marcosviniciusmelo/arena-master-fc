@@ -1,0 +1,79 @@
+.club-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 35%);
+  gap: 8px;
+  align-items: center;
+}
+.club-filter .search {
+  display: flex;
+  flex-direction: row;
+  padding-inline: 10px;
+  gap: 6px;
+  margin: 0;
+}
+.club-filter .search svg {
+  flex-shrink: 0;
+}
+.club-filter input {
+  min-width: 0;
+  width: 100%;
+}
+.club-filter select {
+  min-width: 0;
+  font-size: 13px;
+  padding-inline: 8px;
+  text-overflow: ellipsis;
+  margin: 0;
+}
+.club-filter [role='status'] {
+  grid-column: 1/-1;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+.club-filter [role='status'] button {
+  color: var(--lime);
+  font-weight: 800;
+  min-height: 44px;
+}
+.club-filter + .chooser:empty,
+.club-filter + .club-ribbon:empty {
+  display: none;
+}
+.club-filter + .chooser button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.club-filter + .chooser .selected {
+  background: #baff3910;
+  box-shadow: inset 0 0 0 1px var(--lime);
+}
+.club-filter + .club-ribbon button {
+  max-width: 88px;
+}
+@media (max-width: 480px) {
+  .club-filter {
+    grid-template-columns: minmax(0, 1fr) 128px;
+  }
+  .club-filter input {
+    font-size: 16px;
+  }
+  .club-filter input::placeholder {
+    font-size: 13px;
+  }
+  .club-filter + .chooser button {
+    padding: 9px 6px;
+    gap: 6px;
+  }
+}
+@media (max-width: 375px) {
+  .club-filter {
+    grid-template-columns: minmax(0, 1fr) 112px;
+  }
+  .club-filter .search svg {
+    display: none;
+  }
+  .club-filter + .chooser {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

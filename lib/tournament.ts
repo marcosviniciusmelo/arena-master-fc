@@ -3,6 +3,7 @@ import {
   DEFAULT_DRAW_PRIZE,
   DEFAULT_WIN_PRIZE,
   GROUP_PRIZES,
+  GROUP_SIZE,
   GROUP_SPOTS,
   legacyGroupDraw,
   RUNNER_UP,
@@ -37,7 +38,7 @@ export function drawFormat(league: League, rng: () => number) {
     ;[ids[i], ids[j]] = [ids[j], ids[i]]
   }
   const groups = league.format === 'groups'
-  const count = groups ? Math.ceil(ids.length / 4) : 1
+  const count = groups ? Math.ceil(ids.length / GROUP_SIZE) : 1
   const pools = Array.from({ length: count }, (_, i) => ids.filter((_, k) => k % count === i))
   if (groups) league.groups = pools
   else delete league.groups

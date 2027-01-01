@@ -1,0 +1,254 @@
+.play-pad {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  color: var(--main);
+}
+.play-pad-touch {
+  display: none;
+}
+.play-pad-keys {
+  position: absolute;
+  inset: auto 0 0;
+  height: 65px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(18px, 4vw, 64px);
+  font: 700 13px/1.2 var(--sans);
+}
+.play-pad-keys span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.play-pad-keys small {
+  font-size: 11px;
+}
+.play-pad kbd {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid #ffffff3b;
+  border-radius: 7px;
+  background: linear-gradient(#273343, #1a2231);
+  box-shadow:
+    0 3px #0d1118,
+    0 4px #ffffff40;
+  font: 800 13px/1 var(--sans);
+}
+.play-pad kbd + kbd {
+  margin-left: -3px;
+}
+.play-pad kbd.is-held {
+  background: var(--lime);
+  color: var(--bg);
+  transform: translateY(2px);
+  box-shadow: 0 1px #ffffff30;
+}
+.play-pad[data-charging] kbd[data-control='strike']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -7px;
+  height: 3px;
+  background: var(--lime);
+  transform-origin: left;
+  animation: pad-key-power var(--pad-charge) linear both;
+}
+@keyframes pad-key-power {
+  from {
+    transform: scaleX(0.33);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 760px) {
+  .play-pad-keys {
+    display: none;
+  }
+  .play-pad-touch {
+    --base: var(--pad-height, clamp(166px, 25dvh, 216px));
+    --key-size: min(19.8vw, calc(var(--base) * 0.43));
+    --stick-size: min(35vw, calc(var(--base) * 0.76));
+    --pad-edge: clamp(12px, 5vw, 64px);
+    position: absolute;
+    inset: auto max(env(safe-area-inset-right), var(--pad-edge)) env(safe-area-inset-bottom)
+      max(env(safe-area-inset-left), var(--pad-edge));
+    height: var(--base);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .play-pad-touch button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+    pointer-events: auto;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid #ffffff65;
+    box-shadow:
+      inset 0 1px 1px #ffffff35,
+      inset 0 -4px 4px #0002,
+      0 0 0 3px #060d1a65,
+      0 5px 16px #0005;
+    transition: transform 70ms ease-out;
+  }
+  .play-pad[aria-disabled='true'] button {
+    pointer-events: none;
+  }
+  .play-pad-touch .play-pad-stick {
+    width: var(--stick-size);
+    background: radial-gradient(closest-side, #071322b0 45%, #122031a8 75%, #3244598c 100%);
+    box-shadow:
+      inset 0 0 0 4px #0d15225c,
+      0 4px 20px #0004;
+  }
+  .play-pad-stick::before {
+    content: '';
+    position: absolute;
+    inset: 10%;
+    border-radius: 50%;
+    border: 1px dashed #ffffff37;
+  }
+  .play-pad-stick::after {
+    content: '';
+    position: absolute;
+    inset: 5%;
+    background: #ffffff94;
+    clip-path: polygon(
+      50% 0,
+      56% 7%,
+      44% 7%,
+      50% 0,
+      100% 50%,
+      93% 56%,
+      93% 44%,
+      100% 50%,
+      50% 100%,
+      44% 93%,
+      56% 93%,
+      50% 100%,
+      0 50%,
+      7% 44%,
+      7% 56%,
+      0 50%,
+      50% 0
+    );
+    /* Separate directional pips from the center of the stick. */
+    mask-image: radial-gradient(closest-side, transparent 85%, black 86%);
+  }
+  .play-pad-knob {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+    width: 45%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 2px solid #f1f7ffad;
+    background: radial-gradient(circle at 50% 28%, #617283, #263442 80%);
+    box-shadow:
+      inset 0 0 0 4px #17253799,
+      inset 0 0 7px #eaf3ff75,
+      0 4px 8px #0006;
+  }
+  .play-pad-stick.is-held .play-pad-knob {
+    border-color: var(--lime);
+    box-shadow:
+      inset 0 0 0 4px #17253799,
+      0 0 16px #baff3950;
+  }
+  .play-pad-cluster {
+    position: relative;
+    width: calc(2.05 * var(--key-size));
+    height: calc(2.11 * var(--key-size));
+  }
+  .play-pad-cluster button {
+    position: absolute;
+    width: var(--key-size);
+    background: linear-gradient(155deg, #354761ef, #101b2bdd 75%);
+    font: 700 max(13px, calc(var(--key-size) * 0.217))/1 var(--cond);
+    text-transform: uppercase;
+    color: white;
+  }
+  .play-pad-cluster svg {
+    pointer-events: none;
+  }
+  .play-pad-cluster button > svg:not(.play-pad-power) {
+    width: 39%;
+    height: 39%;
+    stroke-width: 2.4;
+    margin-bottom: 2px;
+  }
+  .play-pad-cluster [data-control='pass'] {
+    left: 0;
+    bottom: 12%;
+    background: linear-gradient(155deg, #3b6482ef, #11273edd 75%);
+    border-color: #91d6ffba;
+  }
+  .play-pad-cluster [data-control='strike'] {
+    top: 0;
+    right: 8%;
+    color: #101b0e;
+    width: calc(1.06 * var(--key-size));
+    background: linear-gradient(155deg, #ddff95, var(--lime) 65%, #91d129);
+    border-color: #e6ffb2;
+  }
+  .play-pad-cluster [data-control='run'] {
+    bottom: 0;
+    right: 0;
+    width: calc(var(--key-size) * 0.94);
+  }
+  .play-pad-cluster button.is-held {
+    transform: scale(0.94);
+    box-shadow:
+      inset 0 1px 7px #0005,
+      0 0 0 3px var(--lime),
+      0 0 16px #baff3970;
+  }
+  .play-pad-power {
+    display: none;
+    position: absolute;
+    width: 121%;
+    height: 121%;
+    fill: none;
+    stroke: white;
+    transform: rotate(-90deg);
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+  }
+  .play-pad[data-charging] .play-pad-power {
+    display: block;
+    animation: pad-shot-power var(--pad-charge) linear both;
+  }
+  @keyframes pad-shot-power {
+    from {
+      stroke-dashoffset: 0.67;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @media (orientation: landscape) {
+    .play-pad-touch {
+      --key-size: clamp(54px, 16.8dvh, 82px);
+      --stick-size: clamp(103px, 32dvh, 146px);
+      --pad-edge: clamp(16px, 4.5vw, 66px);
+      bottom: max(12px, env(safe-area-inset-bottom));
+      height: calc(2.11 * var(--key-size));
+      align-items: flex-end;
+    }
+  }
+}

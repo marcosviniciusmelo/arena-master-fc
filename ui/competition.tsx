@@ -1,6 +1,16 @@
 'use client'
 import { isOwner } from '@/lib/ownership'
-import { CalendarDays, ChevronRight, CircleHelp, Play, Settings2, Trophy, Users } from 'lucide-react'
+import { practiceFixture, simulatePractice } from '@/lib/practice'
+import {
+  Gamepad2,
+  CalendarDays,
+  ChevronRight,
+  CircleHelp,
+  Play,
+  Settings2,
+  Trophy,
+  Users,
+} from 'lucide-react'
 import { useState } from 'react'
 import { formatLabel, GROUP_SPOTS, legacyGroupDraw, STAGES } from '@/lib/formats'
 import { LeaguePrizes } from './prizes'
@@ -10,6 +20,7 @@ import {
   useGame,
   Head,
   club,
+  clubs,
   players,
   Tabs,
   Crest,
@@ -55,6 +66,13 @@ export function Upcoming() {
   const label = round && match ? fixtureLabel(league, round, match) : undefined
   const winner = league.champion
   const lobby = league.status === 'lobby'
+  const practice = mine && !league.live ? practiceFixture(league, mine.clubId) : undefined
+  function train(interactive: boolean) {
+    if (!practice || !mine) return
+    const match = simulatePractice(mine, practice, clubs)
+    if (interactive) show({ kind: 'play', match, clubId: mine.clubId })
+    else show({ kind: 'replay', match, label: 'Treino · sem pontos', practice: true })
+  }
   const lobbyAction = mine ? 'invite' : state.user ? 'join' : 'profile'
   return (
     <section className={'fixture panel ' + (round ? 'scheduled' : '')}>
@@ -71,18 +89,16 @@ export function Upcoming() {
                   : 'Próximo jogo'}
         </h2>
         {round && (
-          <>
-            <span className="kicker">{label}</span>
-            <button
-              className="calendar-link text-btn"
-              aria-label="Ver calendário"
-              onClick={() => go('league', 'games')}
-            >
-              <CalendarDays size={15} />
-              {label}
-              <ChevronRight size={15} />
-            </button>
-          </>
+          <button
+            className="calendar-link text-btn"
+            title="Ver calendário"
+            aria-label="Ver calendário"
+            onClick={() => go('league', 'games')}
+          >
+            <CalendarDays size={16} />
+            <span>{label}</span>
+            <ChevronRight size={14} />
+          </button>
         )}
       </div>
       {match ? (
@@ -107,7 +123,20 @@ export function Upcoming() {
           <b>{league.teams.length} na disputa</b>
         </div>
       )}
-      {!(lobby && league.joinBlocked) && (
+      {practice && (
+        <div className="pg-choice">
+          <small>
+            Treino <span>sem pontos</span>
+          </small>
+          <button className="primary" onClick={() => train(true)}>
+            <Gamepad2 size={21} /> Jogar
+          </button>
+          <button className="secondary" onClick={() => train(false)}>
+            <Play size={17} fill="currentColor" /> Simular
+          </button>
+        </div>
+      )}
+      {!round && !(lobby && league.joinBlocked) && (
         <button
           className="full glass row"
           onClick={() => (lobby ? show({ kind: lobbyAction }) : go('league', winner ? 'results' : 'games'))}

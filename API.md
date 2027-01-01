@@ -1,8 +1,8 @@
 # Elencos reais no ARENA MASTER FC
 
-Sem configuração adicional, a consulta usa os 16 elencos e as imagens do catálogo local. Ela não exige cadastro nem acessa a API externa.
+Sem configuração adicional, a consulta usa os 32 elencos e as imagens do catálogo local. Ela não exige cadastro nem acessa a API externa.
 
-Abra **Clubes → Elencos reais** e escolha o escudo de um clube. A fonte e a data aparecem ao lado do nome. A lista da liga continua disponível em **Clubes da liga**.
+Abra **Clubes → Elencos reais** e busque pelo nome ou sigla, filtre pelo país e escolha o escudo de um clube. A fonte e a data aparecem ao lado do nome. A lista da liga continua disponível em **Clubes da liga**.
 
 Para consultar o [elenco atual de cada clube na API-Football](https://www.api-football.com/news/post/football-players-squads), configure o MongoDB, defina `API_FOOTBALL_KEY` em `.env.local` ou nos segredos do servidor e reinicie a aplicação. Use a chave direta da API-Sports, sem o prefixo `NEXT_PUBLIC_`. A chave não é enviada ao navegador. Confira a cota, os custos e as permissões de uso de dados e imagens do seu plano antes de ativar.
 

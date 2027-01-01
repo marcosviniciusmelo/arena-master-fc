@@ -8,12 +8,16 @@
   --trim: #ffa1b3;
 }
 [data-club='man-city'],
+[data-club='marseille'],
 [data-club='napoli'] {
   --kit: #137da6;
   --trim: #92eeff;
 }
 [data-club='arsenal'],
 [data-club='bayern'],
+[data-club='leipzig'],
+[data-club='monaco'],
+[data-club='stuttgart'],
 [data-club='atletico'] {
   --kit: #aa2242;
   --trim: #ff9eae;
@@ -25,22 +29,49 @@
 [data-club='liverpool'],
 [data-club='man-united'],
 [data-club='milan'],
+[data-club='benfica'],
 [data-club='leverkusen'] {
   --kit: #952138;
   --trim: #ff796d;
 }
 [data-club='inter'],
+[data-club='atalanta'],
+[data-club='porto'],
+[data-club='real-sociedad'],
 [data-club='chelsea'] {
   --kit: #14348d;
   --trim: #82a9ff;
 }
+[data-club='villarreal'],
 [data-club='dortmund'] {
   --kit: #856300;
   --trim: #ffe712;
 }
+[data-club='newcastle'],
 [data-club='juventus'] {
   --kit: #50596b;
   --trim: #dbe1fa;
+}
+[data-club='tottenham'] {
+  --kit: #20305b;
+  --trim: #d7e0ff;
+}
+[data-club='aston-villa'] {
+  --kit: #811f44;
+  --trim: #93dffa;
+}
+[data-club='roma'],
+[data-club='galatasaray'] {
+  --kit: #a91c28;
+  --trim: #ffbd48;
+}
+[data-club='betis'],
+[data-club='sporting'] {
+  --kit: #08784c;
+  --trim: #7dffbf;
+}
+:where(.hero)[data-club] {
+  --color: var(--kit);
 }
 .crest {
   object-fit: contain;
@@ -109,6 +140,7 @@
 }
 .badge-icon {
   position: absolute;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   bottom: -4%;
   right: -9%;
   width: 48%;
@@ -123,6 +155,8 @@
   padding: 4%;
 }
 .badge-icon .crest {
+  min-height: 0;
+  min-width: 0;
   width: 100%;
   height: 100%;
   filter: none;
@@ -822,7 +856,7 @@ span.club-select {
     padding: 10px 14px;
   }
   .fixture.scheduled .versus {
-    margin-top: -4px;
+    margin-top: 4px;
   }
   .market-cards,
   .squad-cards {

@@ -57,21 +57,24 @@ type Ink = CanvasRenderingContext2D
 
 // Head and shirt batches always follow lineup order. Each instance addresses
 // one tile, so different faces, colours and numbers cost no extra draws.
-function atlas(size: number, individual = false) {
+function atlas(size: number, individual = false, fixedSlots = false) {
   const c = document.createElement('canvas')
   c.width = size * 4
   c.height = size * 3
   const g = c.getContext('2d')!
   const map = new T.CanvasTexture(c)
   map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 4
+  map.anisotropy = fixedSlots ? 1 : 4
   const material = new T.MeshLambertMaterial({ vertexColors: true, map })
+  const slot = fixedSlots ? 'int(arenaSlot)' : 'gl_InstanceID'
+  if (fixedSlots) material.customProgramCacheKey = () => 'arena-shirt-slot'
   material.onBeforeCompile = (shader) => {
+    if (fixedSlots) shader.vertexShader = 'attribute float arenaSlot;\n' + shader.vertexShader
     shader.vertexShader = shader.vertexShader.replace(
       '#include <uv_vertex>',
       `
       #include <uv_vertex>
-      vec2 tile = vec2(float(gl_InstanceID % 4), 5. - float(gl_InstanceID / 4));
+      vec2 tile = vec2(float(${slot} % 4), 5. - float(${slot} / 4));
       vMapUv = (tile + vec2(.008, .016) + vMapUv * vec2(.984, .968)) / vec2(4., 6.);
     `,
     )
@@ -120,13 +123,28 @@ function atlas(size: number, individual = false) {
   }
 }
 
-function jersey(g: Ink, kit: Kit, no: number) {
+function jersey(g: Ink, kit: Kit, no: number, compact = false) {
   g.fillStyle = kit.shirt
   g.fillRect(0, 0, 512, 256)
   if (kit.stripe) {
     g.fillStyle = kit.stripe
-    for (const x of [34, 96, 158, 220]) g.fillRect(x, 0, 32, 256)
-    for (const x of [280, 456]) g.fillRect(x, 0, 32, 256)
+    if (kit.pattern === 'hoops') {
+      for (let y = 24; y < 256; y += 64) g.fillRect(0, y, 512, 28)
+    } else if (kit.pattern === 'band') {
+      g.fillRect(0, 84, 256, 44)
+    } else if (kit.pattern === 'sash') {
+      g.beginPath()
+      g.moveTo(0, 0)
+      g.lineTo(256, 256)
+      g.lineTo(0, 256)
+      g.fill()
+    } else if (kit.pattern === 'halves') {
+      g.fillRect(0, 0, 128, 256)
+      g.fillRect(384, 0, 128, 256)
+    } else {
+      for (const x of [34, 96, 158, 220]) g.fillRect(x, 0, 32, 256)
+      for (const x of [280, 456]) g.fillRect(x, 0, 32, 256)
+    }
   }
   // Double seams down each side, shoulder panels, hem and tonal knit.
   g.fillStyle = kit.trim
@@ -178,6 +196,9 @@ function jersey(g: Ink, kit: Kit, no: number) {
   g.fillText(String(no), 82, 83, 40)
   g.fillStyle = kit.trim
   g.font = 'bold 17px Arial'
+  g.strokeStyle = kit.shirt
+  g.lineWidth = 3
+  g.strokeText('A R E N A', 384, 51, 93)
   g.fillText('A R E N A', 384, 51, 93)
   g.save()
   g.translate(384, 58)
@@ -190,6 +211,7 @@ function jersey(g: Ink, kit: Kit, no: number) {
   g.strokeText(String(no), 0, -6, 107)
   g.fillText(String(no), 0, -6, 107)
   g.restore()
+  if (compact) return
   g.fillStyle = '#00000012'
   for (let i = 0; i < 512; i += 4) g.fillRect(i, 0, 1, 256)
   for (let i = 0; i < 256; i += 4) g.fillRect(0, i, 512, 1)
@@ -520,9 +542,7 @@ function cutGeometry(style: Cut) {
 
 // Rigid pieces overlap across bending joints. Limb profiles run from the
 // proximal to the distal joint with Y along the bone and Z facing forwards.
-export function createAthleteModel(scene: T.Scene) {
-  const fabric = atlas(512),
-    faces = atlas(384, true)
+function rig(scene: T.Scene) {
   const cloth = new T.MeshLambertMaterial({ vertexColors: true })
   const batches: T.InstancedMesh[] = []
   function batch(name: string, geo: T.BufferGeometry, count = 1, material = cloth) {
@@ -535,6 +555,352 @@ export function createAthleteModel(scene: T.Scene) {
     scene.add(mesh)
     return mesh
   }
+
+  const shades = new Map<string, T.Color>()
+  const scale = new T.Vector3(),
+    axis = new T.Vector3(),
+    down = new T.Vector3(0, -1, 0)
+  const local = new T.Matrix4(),
+    segment = new T.Matrix4(),
+    foot = new T.Matrix4()
+  const swing = new T.Quaternion(),
+    flip = new T.Quaternion(0, 0, 1, 0)
+
+  function along(body: T.Matrix4, start: T.Vector3, end: T.Vector3, length: number) {
+    axis.subVectors(end, start)
+    const ratio = axis.length() / length
+    swing.setFromUnitVectors(down, axis.normalize()).multiply(flip)
+    segment.compose(start, swing, scale.set(1, ratio, 1)).premultiply(body)
+  }
+
+  function shade(tint: string) {
+    let color = shades.get(tint)
+    if (!color) {
+      color = new T.Color(tint)
+      shades.set(tint, color)
+    }
+
+    return color
+  }
+  function put(
+    mesh: T.InstancedMesh,
+    base: T.Matrix4,
+    tint: string,
+    x = 0,
+    y = 0,
+    z = 0,
+    w = 1,
+    h = 1,
+    d = 1,
+  ) {
+    const color = shade(tint)
+    local.makeScale(w, h, d).setPosition(x, y, z).premultiply(base)
+    mesh.setMatrixAt(mesh.count, local)
+    mesh.setColorAt(mesh.count++, color)
+  }
+
+  return {
+    batch,
+    along,
+    put,
+    segment,
+    scale,
+    foot,
+    shade,
+    begin() {
+      for (const mesh of batches) mesh.count = 0
+    },
+
+    end() {
+      for (const mesh of batches) {
+        if (!mesh.count) continue
+        mesh.instanceMatrix.needsUpdate = true
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      }
+    },
+    dispose() {
+      for (const mesh of batches) {
+        scene.remove(mesh)
+        mesh.geometry.dispose()
+        mesh.dispose()
+      }
+      shades.clear()
+      cloth.dispose()
+    },
+  }
+}
+
+// For a player a few dozen pixels high we keep the same pose and joints, but
+// model both the limb and its clothing in one profile. Each colour boundary
+// is a pair of close rings so the seam stays sharp without an extra draw.
+function mobileModel(scene: T.Scene) {
+  const { batch, begin, end, dispose, along, put, segment, scale, foot, shade } = rig(scene)
+  const fabric = atlas(128, false, true)
+  const stamps: string[] = []
+  const slots = new T.InstancedBufferAttribute(new Float32Array(22), 1).setUsage(T.DynamicDrawUsage)
+  const shirt = batch(
+    'shirt',
+    sculpt(
+      [
+        [0.018, 0.085, 0.08, 0, 0.54],
+        [0.027, 0.2, 0.14, -0.01, 0.83],
+        [0.108, 0.185, 0.124, -0.003, 0.9],
+        [0.207, 0.176, 0.12],
+        [0.393, 0.22, 0.141],
+        [0.503, 0.23, 0.122, -0.01],
+        [0.55, 0.211, 0.109, -0.011],
+        [0.596, 0.081, 0.085, -0.004, 0.7],
+      ],
+      12,
+    ),
+    1,
+    fabric.material,
+  )
+  shirt.geometry.setAttribute('arenaSlot', slots)
+  const waist = batch(
+    'waist',
+    sculpt(
+      [
+        [-0.108, 0.072, 0.07, -0.014, 0.66],
+        [-0.047, 0.185, 0.133, -0.016, 0.87],
+        [0.018, 0.193, 0.141, -0.013],
+        [0.076, 0.162, 0.116, 0, 0.78],
+      ],
+      8,
+    ),
+  )
+  const neck = batch(
+    'neck',
+    sculpt(
+      [
+        [0.55, 0.091, 0.085, 0, 0.64],
+        [0.637, 0.072, 0.069, 0.005, 0.78],
+        [0.709, 0.077, 0.075, 0.024, 0.63],
+      ],
+      8,
+    ),
+  )
+  const face = batch(
+    'head',
+    sculpt(
+      [
+        [-0.119, 0.013, 0.019, 0.051, 0.63],
+        [-0.092, 0.061, 0.074, 0.019, 0.84],
+        [-0.034, 0.081, 0.095],
+        [0.012, 0.084, 0.102, -0.003],
+        [0.063, 0.081, 0.102, -0.009],
+        [0.106, 0.054, 0.069, -0.012],
+        [0.126, 0.001, 0.001, -0.011],
+      ],
+      8,
+      (p, a, row) => {
+        const front = Math.max(0, Math.cos(a))
+        if (row === 2) p.z += 0.019 * front ** 8
+        return 1 - (row === 3 ? 0.24 * front : 0)
+      },
+    ),
+    2,
+  )
+  const hair = batch(
+    'hair',
+    sculpt(
+      [
+        [-0.015, 0.085, 0.108, -0.006, 0.6],
+        [0.052, 0.092, 0.117, -0.006, 0.82],
+        [0.089, 0.08, 0.1, -0.008],
+        [0.12, 0.051, 0.069, -0.007],
+        [0.134, 0.001, 0.001, -0.009],
+      ],
+      8,
+      (p, a, row) => {
+        const front = Math.cos(a)
+        p.y += Math.max(0, 1 - row / 2) * (front > 0 ? 0.08 : 0.034) * front
+        return 1
+      },
+    ),
+  )
+  const profiles: Partial<Record<Cut, [number, number, number]>> = {
+    buzz: [0.98, 0.98, 0.98],
+    shaved: [0.97, 0.96, 0.97],
+    quiff: [1.04, 1.24, 1.12],
+    curls: [1.15, 1.19, 1.08],
+    coils: [1.32, 1.37, 1.24],
+    locks: [1.21, 1.14, 1.16],
+    swept: [1.04, 1.13, 1.04],
+    bun: [1.04, 1.08, 1.08],
+  }
+
+  const twoTone = new T.MeshLambertMaterial({ vertexColors: true })
+  twoTone.customProgramCacheKey = () => 'arena-shirt-and-skin'
+  twoTone.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'attribute vec3 detailTint;\nattribute float detailMask;\n' +
+      shader.vertexShader.replace(
+        '#include <color_vertex>',
+        `
+        #include <color_vertex>
+        vColor.xyz = mix(vColor.xyz, detailTint * color.xyz, detailMask);
+      `,
+      )
+  }
+  const accents: T.InstancedBufferAttribute[] = []
+  function limb(name: string, rows: Ring[], sides: number, boundary: number) {
+    const mesh = batch(name, sculpt(rows, sides), 2, twoTone)
+    const mask = new Uint8Array(rows.length * (sides + 1))
+    mask.fill(1, boundary * (sides + 1))
+    const tint = new T.InstancedBufferAttribute(new Float32Array(44 * 3), 3).setUsage(T.DynamicDrawUsage)
+    mesh.geometry.setAttribute('detailMask', new T.BufferAttribute(mask, 1))
+    mesh.geometry.setAttribute('detailTint', tint)
+    accents.push(tint)
+    return (primary: string, secondary: string, width: number) => {
+      const color = shade(secondary)
+      tint.setXYZ(mesh.count, color.r, color.g, color.b)
+      put(mesh, segment, primary, 0, 0, 0, width, 1, width)
+    }
+  }
+  const thigh = limb(
+    'shorts and thighs',
+    [
+      [-0.029, 0.062, 0.079],
+      [0.067, 0.108, 0.128],
+      [0.195, 0.107, 0.117, 0.005, 0.92],
+      [0.248, 0.106, 0.115, 0.005],
+      [0.254, 0.086, 0.097, 0.005, 0.61],
+      [0.324, 0.078, 0.095, 0.008],
+      [0.401, 0.061, 0.068, 0.005],
+      [0.46, 0.063, 0.068, 0.006],
+      [0.507, 0.019, 0.022, 0.007, 0.82],
+    ],
+    8,
+    4,
+  )
+  const shin = limb(
+    'knees and socks',
+    [
+      [-0.023, 0.053, 0.06],
+      [0.065, 0.054, 0.06],
+      [0.083, 0.054, 0.059],
+      [0.086, 0.063, 0.069],
+      [0.155, 0.069, 0.08, -0.011],
+      [0.28, 0.05, 0.054, -0.008],
+      [0.381, 0.042, 0.046, 0, 0.93],
+      [0.46, 0.044, 0.044, 0, 0.71],
+    ],
+    8,
+    3,
+  )
+  const upperArm = limb(
+    'sleeves and arms',
+    [
+      [-0.04, 0.026, 0.031],
+      [0.028, 0.078, 0.091],
+      [0.16, 0.073, 0.079],
+      [0.171, 0.062, 0.068, 0, 0.72],
+      [0.22, 0.059, 0.062],
+      [0.31, 0.042, 0.047],
+      [0.35, 0.013, 0.015],
+    ],
+    6,
+    3,
+  )
+  const forearm = limb(
+    'forearms and hands',
+    [
+      [-0.012, 0.038, 0.041],
+      [0.054, 0.052, 0.05],
+      [0.227, 0.031, 0.032],
+      [0.262, 0.029, 0.033],
+      [0.267, 0.031, 0.035],
+      [0.315, 0.035, 0.05, 0.009],
+      [0.39, 0.023, 0.039, 0.024],
+      [0.423, 0.006, 0.012, 0.036],
+    ],
+    6,
+    4,
+  )
+  const boot = batch(
+    'boots',
+    sculpt(
+      [
+        [-0.078, 0.009, 0.028, 0.062, 0.35],
+        [-0.073, 0.055, 0.145, 0.07, 0.56],
+        [-0.043, 0.058, 0.149, 0.071],
+        [-0.018, 0.052, 0.114, 0.044],
+        [0.017, 0.049, 0.067, 0.008],
+        [0.032, 0.043, 0.048],
+      ],
+      8,
+    ),
+    2,
+  )
+
+  return {
+    begin,
+    draw(
+      pose: AthletePose,
+      kit: Kit,
+      shirtNo: number,
+      seed: number,
+      keeper: boolean,
+      look: PlayerLook,
+      build = 1,
+      fixedSlot = shirt.count,
+    ) {
+      const { body, torso, head } = pose
+      // Draw order may change every frame when the camera culls distant players.
+      // Only change the index attribute. Repainting the entire atlas here stalls mobile GPUs.
+      slots.setX(shirt.count, fixedSlot)
+      const stamp = shirtNo + kit.shirt + kit.trim + (kit.stripe ?? '') + (kit.pattern ?? '')
+      if (stamps[fixedSlot] !== stamp) {
+        stamps[fixedSlot] = stamp
+        fabric.paint(fixedSlot, (g) => jersey(g, kit, shirtNo, true))
+      }
+      const { skin, cut } = look
+      put(shirt, torso, '#fff')
+      put(waist, body, kit.shorts)
+      put(neck, torso, skin)
+      put(face, head, skin)
+      if (cut !== 'bald') {
+        const shape = profiles[cut]
+        put(hair, head, look.hair, 0, 0, 0, shape?.[0], shape?.[1], shape?.[2])
+        if (cut === 'bun') put(face, head, look.hair, 0, 0.082, -0.115, 0.6, 0.44, 0.55)
+        if (cut === 'locks') put(face, head, look.hair, 0, -0.02, -0.075, 1.15, 1.14, 0.58)
+      }
+      const bootsTint = boots[(seed >>> 3) % boots.length]
+      const muscle = Math.min(1.13, Math.max(0.89, build)) - 1
+      const sleeve = keeper ? kit.shirt : skin
+      for (const { hip, knee, ankle, shoulder, elbow, wrist, boot: orientation } of pose.limbs) {
+        along(body, hip, knee, 0.456)
+        thigh(kit.shorts, skin, 1 + 0.6 * muscle)
+        along(body, knee, ankle, 0.452)
+        shin(skin, kit.socks, 1 + 0.54 * muscle)
+        foot.compose(ankle, orientation, scale.setScalar(1)).premultiply(body)
+        put(boot, foot, bootsTint)
+        along(body, shoulder, elbow, 0.31)
+        upperArm(kit.sleeve ?? kit.shirt, sleeve, 1 + 0.64 * muscle)
+        along(body, elbow, wrist, 0.262)
+        forearm(sleeve, keeper ? '#fffce6' : skin, keeper ? 1.16 : 1 + 0.82 * muscle)
+      }
+    },
+    end() {
+      slots.needsUpdate = true
+      for (const accent of accents) accent.needsUpdate = true
+      end()
+    },
+    dispose() {
+      dispose()
+      fabric.dispose()
+      twoTone.dispose()
+    },
+  }
+}
+
+export function createAthleteModel(scene: T.Scene, mobile = false) {
+  if (mobile) return mobileModel(scene)
+  const { batch, begin, end, dispose, along, put, segment, scale, foot } = rig(scene)
+  const stamps: string[] = []
+  const fabric = atlas(512),
+    faces = atlas(384, true)
   const jerseyMesh = batch(
     'shirt',
     sculpt(
@@ -896,49 +1262,8 @@ export function createAthleteModel(scene: T.Scene) {
     2,
   )
 
-  const shades = new Map<string, T.Color>()
-  const stamps: string[] = []
-  const scale = new T.Vector3(),
-    axis = new T.Vector3(),
-    down = new T.Vector3(0, -1, 0)
-  const local = new T.Matrix4(),
-    segment = new T.Matrix4(),
-    foot = new T.Matrix4()
-  const swing = new T.Quaternion(),
-    flip = new T.Quaternion(0, 0, 1, 0)
-
-  function along(body: T.Matrix4, start: T.Vector3, end: T.Vector3, length: number) {
-    axis.subVectors(end, start)
-    const ratio = axis.length() / length
-    swing.setFromUnitVectors(down, axis.normalize()).multiply(flip)
-    segment.compose(start, swing, scale.set(1, ratio, 1)).premultiply(body)
-  }
-
-  function put(
-    mesh: T.InstancedMesh,
-    base: T.Matrix4,
-    tint: string,
-    x = 0,
-    y = 0,
-    z = 0,
-    w = 1,
-    h = 1,
-    d = 1,
-  ) {
-    let color = shades.get(tint)
-    if (!color) {
-      color = new T.Color(tint)
-      shades.set(tint, color)
-    }
-    local.makeScale(w, h, d).setPosition(x, y, z).premultiply(base)
-    mesh.setMatrixAt(mesh.count, local)
-    mesh.setColorAt(mesh.count++, color)
-  }
-
   return {
-    begin() {
-      for (const mesh of batches) mesh.count = 0
-    },
+    begin,
     draw(
       pose: AthletePose,
       kit: Kit,
@@ -952,7 +1277,18 @@ export function createAthleteModel(scene: T.Scene) {
       const slot = jerseyMesh.count
       const { skin, hair, cut: style } = look
       const shoes = boots[(seed >> 3) % boots.length]
-      const stamp = [seed, skin, hair, style, look.roots, shirtNo, kit.shirt, kit.trim, kit.stripe].join('/')
+      const stamp = [
+        seed,
+        skin,
+        hair,
+        style,
+        look.roots,
+        shirtNo,
+        kit.shirt,
+        kit.trim,
+        kit.stripe,
+        kit.pattern,
+      ].join('/')
       if (stamps[slot] !== stamp) {
         stamps[slot] = stamp
         fabric.paint(slot, (g) => jersey(g, kit, shirtNo))
@@ -1013,7 +1349,7 @@ export function createAthleteModel(scene: T.Scene) {
           )
         }
         along(body, shoulder, elbow, 0.31)
-        put(deltoid, segment, kit.shirt, 0, 0, 0, sleeve, 1, sleeve)
+        put(deltoid, segment, kit.sleeve ?? kit.shirt, 0, 0, 0, sleeve, 1, sleeve)
         put(cuff, segment, kit.trim, 0, 0, 0, sleeve, 1, sleeve)
         put(bicep, segment, keeper ? kit.shirt : skin, 0, 0, 0, arm, 1, arm)
         along(body, elbow, wrist, 0.262)
@@ -1025,21 +1361,10 @@ export function createAthleteModel(scene: T.Scene) {
         put(thumb, segment, handColor, 0, 0, 0, width, 1, width)
       }
     },
-    end() {
-      for (const mesh of batches) {
-        if (!mesh.count) continue
-        mesh.instanceMatrix.needsUpdate = true
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-      }
-    },
+
+    end,
     dispose() {
-      for (const mesh of batches) {
-        scene.remove(mesh)
-        mesh.geometry.dispose()
-        mesh.dispose()
-      }
-      shades.clear()
-      cloth.dispose()
+      dispose()
       fabric.dispose()
       faces.dispose()
     },

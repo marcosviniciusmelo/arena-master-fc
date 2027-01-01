@@ -123,7 +123,7 @@ function checkFixtures(league: League, pools: string[][]) {
 }
 
 test('pontos corridos cobrem turno e returno completos, folgas e título sem mata-mata', () => {
-  for (const n of [2, 3, 7, 16]) {
+  for (const n of [2, 3, 7, 16, 32]) {
     const league = tick(start(n, 'points'), clubs, afterSeason, random)
     checkFixtures(league, [league.teams.map((t) => t.clubId)])
     assert.equal(league.status, 'finished')
@@ -143,8 +143,8 @@ test('campeonatos sem formato mantêm regulamento e caixa da versão anterior', 
   assert.ok(league.teams.every((t) => t.cash === config.budget && total(league, t.clubId) === 0))
 })
 
-test('de 4 a 16 clubes só os dois primeiros de cada grupo disputam o mata-mata', () => {
-  for (let n = 4; n <= 16; n++) {
+test('de 4 a 32 clubes só os dois primeiros de cada grupo disputam o mata-mata', () => {
+  for (let n = 4; n <= 32; n++) {
     const league = tick(start(n, 'groups'), clubs, afterSeason, random)
     const groups = league.groups!
     const sizes = groups.map((g) => g.length)
@@ -159,8 +159,14 @@ test('de 4 a 16 clubes só os dois primeiros de cada grupo disputam o mata-mata'
     const bracket = league.rounds.filter((r) => r.stage !== 'league')
     const entrants = bracket.flatMap((r) => r.matches.flatMap((m) => [m.home, m.away]))
     assert.deepEqual(new Set(entrants), qualified, n + ' clubes')
-    const firstStage = groups.length === 1 ? 'Final' : groups.length === 2 ? 'Semifinal' : 'Quartas de final'
-    const firstPrize = groups.length === 1 ? 50e6 : groups.length === 2 ? 40e6 : 25e6
+    const [firstStage, firstPrize] =
+      groups.length === 1
+        ? ['Final', 50e6]
+        : groups.length === 2
+          ? ['Semifinal', 40e6]
+          : groups.length <= 4
+            ? ['Quartas de final', 25e6]
+            : ['Oitavas de final', 20e6]
     assert.equal(bracket[0].label, firstStage + (groups.length === 1 ? '' : ' · Ida'))
     const groupEnd = league.rounds.findLast((r) => r.stage === 'league')!
     const rewards = groupEnd.prizes ?? []
@@ -189,7 +195,9 @@ test('de 4 a 16 clubes só os dois primeiros de cada grupo disputam o mata-mata'
 })
 
 test('prêmios de grupo, avanço e decisão entram uma vez por fase e por clube', () => {
-  const opened = start(16, 'groups')
+  const opened = start(32, 'groups')
+  assert.equal(opened.groups!.length, 8)
+  assert.ok(opened.groups!.every((group) => group.length === 4))
   const finish = tick(opened, clubs, afterSeason, random)
   const rank = standings(finish).map((r) => r.clubId)
   const places = new Map<string, number>()
@@ -204,7 +212,7 @@ test('prêmios de grupo, avanço e decisão entram uma vez por fase e por clube'
     const ordered = rank.filter((id) => group.includes(id))
     ordered.forEach((id, i) => {
       places.set(id, i)
-      const prize = [25e6, 20e6, 15e6, 10e6][i] + (i < 2 ? 25e6 : 0)
+      const prize = [25e6, 20e6, 15e6, 10e6][i] + (i < 2 ? 20e6 : 0)
       expected.set(id, prize)
       assert.equal(cash(qualified, id), config.budget + prize)
     })
@@ -212,9 +220,9 @@ test('prêmios de grupo, avanço e decisão entram uma vez por fase e por clube'
   const rounds = finish.rounds.filter((r) => r.stage === 'knockout')
   assert.deepEqual(
     rounds.map((r) => r.matches.length),
-    [4, 4, 2, 2],
+    [8, 8, 4, 4, 2, 2],
   )
-  for (const [i, bonus] of [40e6, 50e6].entries()) {
+  for (const [i, bonus] of [25e6, 40e6, 50e6].entries()) {
     const firstLeg = rounds[2 * i]
     const secondLeg = rounds[2 * i + 1]
     assert.ok(!firstLeg.prizes?.length)

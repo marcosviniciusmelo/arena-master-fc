@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import {
+  Gamepad2,
   ArrowLeft,
   ArrowRight,
   ChevronRight,
@@ -31,6 +32,7 @@ import {
   Tabs,
 } from './common'
 import { liveSnapshot, matchInsights } from '@/lib/match-insights'
+import { WatchPlay } from './play-game'
 import { ActionField } from './action-field'
 
 type WindowInfo = NonNullable<League['live']>
@@ -424,7 +426,7 @@ function Stats({ match, minute }: { match: Match; minute: number }) {
 }
 
 export function LiveCenter() {
-  const { league, mine, tab, go, offset, reconnecting, motion } = useGame()
+  const { league, mine, tab, go, offset, reconnecting, motion, show } = useGame()
   const live = league.live!
   const round = league.rounds.find((r) => r.number === live.round)!
   const [panel, choose] = useState('events')
@@ -489,13 +491,31 @@ export function LiveCenter() {
             </div>
             <ClubSide id={away} xi={featured.awayXI!} />
           </div>
-          <Radar
-            match={featured}
-            live={live}
-            offset={offset}
-            animate={motion && !reconnecting}
-            reconnecting={reconnecting}
-          />
+          {mine && (mine.clubId === home || mine.clubId === away) && (
+            <div className="pg-live">
+              <span>
+                <b>{featured.interactive ? 'Seu time está com a IA' : 'Simulação ativa'}</b>
+                <small>Entre em campo quando quiser.</small>
+              </span>
+              <button
+                className="primary"
+                onClick={() => show({ kind: 'play', match: featured, clubId: mine.clubId, live })}
+              >
+                <Gamepad2 size={18} /> Jogar ao vivo
+              </button>
+            </div>
+          )}
+          {featured.interactive ? (
+            <WatchPlay key={featured.home} match={featured} live={live} />
+          ) : (
+            <Radar
+              match={featured}
+              live={live}
+              offset={offset}
+              animate={motion && !reconnecting}
+              reconnecting={reconnecting}
+            />
+          )}
           <div className="live-timeline">
             <span style={{ width: clock.pct + '%' }} />
             {visible.goals?.map((g, i) => (

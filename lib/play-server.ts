@@ -1,0 +1,98 @@
+import { randomInt } from 'node:crypto'
+import { type NextRequest, NextResponse } from 'next/server'
+import { currentUser, mode, readJson, RequestError, validId } from './auth'
+import { storeFor } from './db'
+import { advance, elapsedTick, takeField, control } from './play-room'
+import type { Pad } from './arcade'
+import type { Club } from './types'
+import data from '../data/clubs.json'
+
+const catalog = new Map((data as Club[]).flatMap((c) => c.players.map((p) => [p.id, p] as const)))
+const clubIds = new Set(data.map((c) => c.id))
+const respond = (data: object, status = 200) =>
+  NextResponse.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } })
+
+export function readPad(value: unknown): Pad {
+  const { x, y, sprint, action, power } = (value ?? {}) as Partial<Pad>
+  if (
+    typeof x !== 'number' ||
+    typeof y !== 'number' ||
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    Math.abs(x) > 1 ||
+    Math.abs(y) > 1 ||
+    typeof sprint !== 'boolean' ||
+    (action !== undefined && !['pass', 'shoot', 'switch', 'tackle'].includes(action)) ||
+    (power !== undefined && (!Number.isFinite(power) || power < 0 || power > 1))
+  )
+    throw new RequestError('Comando inválido.')
+  const length = Math.max(1, Math.hypot(x, y))
+  return {
+    x: x / length,
+    y: y / length,
+    sprint,
+    ...(action && { action }),
+    ...(power !== undefined && { power }),
+  }
+}
+
+export async function play(req: NextRequest) {
+  try {
+    const { demo, emailAuth } = mode(req)
+    const { leagueId, home, round, startsAt, command, device, input, compact } = await readJson(req, 1600)
+    const watch = command === 'watch'
+    if (!demo && !emailAuth) throw new RequestError('Entre para jogar.', 401)
+    if (
+      !validId(leagueId) ||
+      !validId(home) ||
+      !clubIds.has(home) ||
+      typeof round !== 'number' ||
+      !Number.isSafeInteger(round) ||
+      typeof startsAt !== 'number' ||
+      (!watch && ((command !== 'drive' && command !== 'release') || !validId(device)))
+    )
+      throw new RequestError('Partida inválida.')
+    const pad = command === 'drive' ? readPad(input) : null
+    const store = await storeFor(demo)
+    const user = watch ? null : await currentUser(req, store)
+    if (!watch && !user) throw new RequestError('Entre para jogar.', 401)
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const league = await store.forPlay(leagueId, round, home)
+      const live = league?.live
+      const match = league?.rounds.find((r) => r.number === round)?.matches.find((m) => m.home === home)
+      const now = Date.now()
+      if (
+        !league ||
+        !live ||
+        live.round !== round ||
+        startsAt !== live.startsAt ||
+        now < live.startsAt ||
+        now >= live.endsAt ||
+        !match?.homeXI ||
+        !match.awayXI
+      )
+        throw new RequestError('Esta partida já terminou.', 409)
+      const mine = user && league.teams.find((t) => t.manager.id === user.id)?.clubId
+      if (!watch && mine !== match.home && mine !== match.away)
+        throw new RequestError('Você só pode controlar o seu clube.', 403)
+      const tick = elapsedTick(live.startsAt, now)
+      const saved = league.plays?.[home]
+      if (!saved && !pad) return respond({ game: null, now })
+      const room = saved ?? takeField(match, catalog, randomInt(1, 2147483647), tick)
+      advance(room, tick)
+      if (!watch && typeof device === 'string') {
+        control(room, mine === match.home ? 0 : 1, device, pad)
+        if (!(await store.savePlay(leagueId, league.version, round, home, room))) continue
+      }
+      // No session identifiers, controller tokens, or future simulated events go to clients.
+      // The SSE channel already carries match history. A phone needs only the most
+      // recent plays for prediction, animations and the goal banner.
+      const game = compact === true ? { ...room.game, events: room.game.events.slice(-3) } : room.game
+      return respond({ game, now, human: room.controls.map((c) => !!c && c.until > tick) })
+    }
+    return respond({ error: 'Sincronizando controles.' }, 503)
+  } catch (error) {
+    if (error instanceof RequestError) return respond({ error: error.message }, error.status)
+    return respond({ error: 'Conexão com a partida interrompida.' }, 503)
+  }
+}

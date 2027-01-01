@@ -1,4 +1,5 @@
 'use client'
+import { useClubFilter } from './club-filter'
 import { PushSettings } from './push-settings'
 import { isOwner } from '@/lib/ownership'
 import { useState } from 'react'
@@ -20,7 +21,6 @@ import {
   Zap,
 } from 'lucide-react'
 import {
-  clubs,
   club,
   euros,
   Sheet,
@@ -34,6 +34,7 @@ import {
 } from './common'
 import { PlayerInfo, OfferForm, IncomingOffers } from './market'
 import { PrintPreview } from './print'
+import { PlayGame } from './play-game'
 import { MatchReplay } from './replay'
 import { RoundShowcase } from './broadcast'
 import { fromMillions } from '@/lib/money'
@@ -232,6 +233,7 @@ function Signup({ create }: { create: boolean }) {
     [windowHours, hours] = useState('48'),
     [bidMinutes, setBidMinutes] = useState(String(DEFAULT_BID_MINUTES))
   const [clubId, pick] = useState('')
+  const { filters, visible } = useClubFilter()
   const picker = useFormatPicker()
   if (!create && league.joinBlocked) return <p>Peça ao dono principal para adicionar você novamente.</p>
   if (!state.user)
@@ -327,8 +329,9 @@ function Signup({ create }: { create: boolean }) {
         </>
       )}
       <h3>{clubId ? club[clubId].name : 'Escolha seu clube'}</h3>
+      {filters}
       <div className="chooser">
-        {clubs.map((c) => {
+        {visible.map((c) => {
           const taken = !create && league.teams.find((t) => t.clubId === c.id)
           return (
             <button
@@ -565,6 +568,7 @@ function Invite() {
 }
 export function Modals({ modal, message }: { modal: Modal; message: string }) {
   const { show, mine, league } = useGame()
+  if (modal.kind === 'play') return <PlayGame modal={modal} />
   if (modal.kind === 'replay')
     return (
       <MatchReplay

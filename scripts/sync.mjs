@@ -28,10 +28,26 @@ const teams = [
   ['631', 'chelsea', 'Chelsea', 'CHE', 'Inglaterra'],
   ['13', 'atletico', 'Atlético de Madrid', 'ATM', 'Espanha'],
   ['16', 'dortmund', 'Borussia Dortmund', 'BVB', 'Alemanha'],
-  ['5', 'milan', 'Milan', 'MIL', 'Itália'],
+  ['5', 'milan', 'AC Milan', 'MIL', 'Itália'],
   ['506', 'juventus', 'Juventus', 'JUV', 'Itália'],
   ['6195', 'napoli', 'Napoli', 'NAP', 'Itália'],
   ['15', 'leverkusen', 'Bayer Leverkusen', 'B04', 'Alemanha'],
+  ['762', 'newcastle', 'Newcastle', 'NEW', 'Inglaterra'],
+  ['405', 'aston-villa', 'Aston Villa', 'AVL', 'Inglaterra'],
+  ['148', 'tottenham', 'Tottenham', 'TOT', 'Inglaterra'],
+  ['12', 'roma', 'Roma', 'ROM', 'Itália'],
+  ['800', 'atalanta', 'Atalanta', 'ATA', 'Itália'],
+  ['1050', 'villarreal', 'Villarreal', 'VIL', 'Espanha'],
+  ['150', 'betis', 'Real Betis', 'BET', 'Espanha'],
+  ['681', 'real-sociedad', 'Real Sociedad', 'RSO', 'Espanha'],
+  ['23826', 'leipzig', 'RB Leipzig', 'RBL', 'Alemanha'],
+  ['79', 'stuttgart', 'Stuttgart', 'VFB', 'Alemanha'],
+  ['244', 'marseille', 'Olympique de Marseille', 'OM', 'França'],
+  ['162', 'monaco', 'Monaco', 'ASM', 'França'],
+  ['336', 'sporting', 'Sporting CP', 'SCP', 'Portugal'],
+  ['294', 'benfica', 'Benfica', 'SLB', 'Portugal'],
+  ['720', 'porto', 'FC Porto', 'POR', 'Portugal'],
+  ['141', 'galatasaray', 'Galatasaray', 'GAL', 'Turquia'],
 ]
 const positions = new Map(
   Object.entries({ Goalkeeper: 'GOL', Defender: 'DEF', Midfielder: 'MEI', Striker: 'ATA' }),
@@ -124,6 +140,9 @@ function measurements(row) {
   }
 }
 const raw = parse(file ? await readFile(file, 'utf8') : await request(original))
+// A edição de referência das cinco grandes ligas não inclui Portugal e Turquia.
+// Um CSV informado pelo operador deve incluir todos os clubes da nova edição.
+if (!file) raw.push(...parse(await readFile(join(root, 'data', 'supplement.csv'), 'utf8')))
 const ignored = [],
   ids = new Set()
 const clubs = teams.map(([sourceId, id, name, code, country]) => {
@@ -162,11 +181,12 @@ const clubs = teams.map(([sourceId, id, name, code, country]) => {
       shortName,
       position,
       number,
-      ...measurements(row),
       value,
       valueDate: row.market_value_date || null,
       photo: '/players/' + playerId + '.png',
       rating: rating(position, value, peak),
+      cutout: false,
+      ...measurements(row),
     })
   }
   if (
@@ -189,6 +209,7 @@ const metadata = {
   snapshotDate,
   syncedAt: new Date().toISOString(),
   source: file ? credit || 'CSV local' : base,
+  ...(!file ? { supplement: 'Transfermarkt · Portugal e Turquia · data/supplement.csv' } : {}),
   season:
     season ||
     (Number(snapshotDate.slice(5, 7)) >= 7

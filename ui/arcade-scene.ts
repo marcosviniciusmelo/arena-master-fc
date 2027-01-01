@@ -1,0 +1,205 @@
+import * as T from 'three'
+import type { Arcade, Side } from '@/lib/arcade'
+import { createArcadeMotion } from '@/lib/arcade-motion'
+import { createPlayCamera } from '@/lib/play-camera'
+import { buildStands } from './stands3d'
+import { buildTurf } from './turf3d'
+import { createAthletes } from './athletes3d'
+import { uniforms, type Kit } from './footballer'
+import { ballMesh } from './match-view3d'
+import { players } from './common'
+
+type Angle = 'tv' | 'close'
+
+// A directional ring sits on the grass, while the screen-space selector stays
+// legible at every camera distance. Both use the same server-controlled index.
+function indicator(scene: T.Scene) {
+  const group = new T.Group()
+  const lime = new T.MeshBasicMaterial({
+    color: 0xc7ff36,
+    transparent: true,
+    opacity: 0.99,
+    depthWrite: false,
+  })
+  const border = new T.MeshBasicMaterial({
+    color: 0x052519,
+    transparent: true,
+    opacity: 0.74,
+    depthWrite: false,
+  })
+  const ring = new T.Mesh(new T.RingGeometry(0.63, 0.71, 48).rotateX(-Math.PI / 2), lime)
+  const outline = new T.Mesh(new T.RingGeometry(0.595, 0.75, 48).rotateX(-Math.PI / 2), border)
+  const tip = new T.Mesh(new T.ConeGeometry(0.22, 0.33, 3).rotateX(Math.PI / 2), lime)
+  tip.scale.y = 0.01
+  tip.position.z = 0.86
+  outline.renderOrder = 2
+  ring.renderOrder = tip.renderOrder = 3
+  group.add(outline, ring, tip)
+  scene.add(group)
+  return {
+    group,
+    dispose() {
+      scene.remove(group)
+      for (const mesh of [ring, outline, tip]) mesh.geometry.dispose()
+      lime.dispose()
+      border.dispose()
+    },
+  }
+}
+
+export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanElement, side: Side) {
+  const gl = canvas.getContext('webgl2', {
+    antialias: true,
+    alpha: false,
+    powerPreference: 'high-performance',
+  })
+  if (!gl) throw Error('WebGL 2 indisponível')
+  const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true, alpha: false })
+  renderer.setPixelRatio(1)
+  renderer.outputColorSpace = T.SRGBColorSpace
+  const scene = new T.Scene()
+  scene.background = new T.Color(0x213955)
+  scene.fog = new T.FogExp2(0x567890, 0.0046)
+  const camera = new T.PerspectiveCamera(35, 1, 0.12, 245)
+  const sky = new T.HemisphereLight(0xf2f8ff, 0x84a68b, 1.72)
+  const sun = new T.DirectionalLight(0xfff3d9, 2.56)
+  sun.position.set(20, 35, -12)
+  const rim = new T.DirectionalLight(0xd0e6ff, 1.38)
+  rim.position.set(-24, 11, 25)
+  scene.add(sky, sun, rim)
+  const turf = buildTurf(scene, true)
+  const stands = buildStands(scene)
+  const athletes = createAthletes(scene, true)
+  const ring = indicator(scene)
+  const ball = ballMesh(160)
+  const hint = new T.Mesh(
+    ball.geometry,
+    new T.MeshBasicMaterial({
+      color: 0xffffec,
+      depthTest: true,
+      depthWrite: false,
+      depthFunc: T.GreaterDepth,
+      transparent: true,
+      opacity: 0.52,
+    }),
+  )
+  // A translucent locator behind a player's boot during a close tackle.
+  hint.renderOrder = 4
+  scene.add(ball, hint)
+  const motion = createArcadeMotion()
+  const follow = createPlayCamera()
+  const frustum = new T.Frustum()
+  const projection = new T.Matrix4()
+  const point = new T.Vector3()
+  let kits: Kit[] | undefined
+  let w = 0,
+    h = 0
+  let density = 1,
+    scale = 1,
+    samples = 0,
+    total = 0
+  let lastX = 0,
+    lastZ = 0
+  function resize(width: number, height: number) {
+    if (!width || !height) return
+    w = width
+    h = height
+    density = Math.min(
+      2.25,
+      Math.max(1.15, window.devicePixelRatio || 1),
+      Math.sqrt(1540000 / (w * h)),
+      2048 / Math.max(w, h),
+    )
+    renderer.setSize(Math.round(w * density * scale), Math.round(h * density * scale), false)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+  }
+  function render(game: Arcade, mode: Angle, dt: number, watch: boolean) {
+    if (!w || !h || gl!.isContextLost()) return
+    // Adjust resolution in small steps only after a sustained change in frame time.
+    // No change to clock speed, collision rules, screen coordinates, or input rate.
+    if (dt > 0 && dt < 0.16) {
+      total += dt
+      if (++samples >= 48) {
+        const next =
+          total / samples > 0.041
+            ? Math.max(0.62, scale - 0.14)
+            : total / samples < 0.021
+              ? Math.min(1, scale + 0.07)
+              : scale
+        if (next !== scale) {
+          scale = next
+          resize(w, h)
+        }
+        total = 0
+        samples = 0
+      }
+    }
+    kits ??= uniforms(...game.teams)
+    const { frame, minute } = motion(game, side, dt)
+    const rig = follow(frame, side, camera.aspect, mode, dt)
+    if (Math.abs(camera.fov - rig.fov) > 0.012) {
+      camera.fov = rig.fov
+      camera.updateProjectionMatrix()
+    }
+    camera.position.set(...rig.eye)
+    camera.lookAt(...rig.aim)
+    camera.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(
+      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    )
+    const actor = frame.actors[frame.active]
+    ring.group.visible = !watch && !!actor && Math.abs(actor.dive) < 0.3
+    if (ring.group.visible) {
+      ring.group.position.set(actor.x, 0.035, actor.y)
+      ring.group.rotation.y = actor.heading
+      // Project the head into the same frame as the pitch. If the selected defender
+      // is out of shot, point to them from the nearest visible edge.
+      point.set(actor.x, 2.03, actor.y).project(camera)
+      const px = (point.x + 1) * w * 0.5,
+        py = (1 - point.y) * h * 0.5 - 12
+      const x = Math.max(16, Math.min(w - 16, px)),
+        y = Math.max(18, Math.min(h - 26, py))
+      const outside = Math.abs(x - px) > 1 || Math.abs(y - py) > 1
+      const angle = outside ? Math.atan2(py - y, px - x) - Math.PI / 2 : 0
+      marker.style.transform =
+        'translate3d(' +
+        x.toFixed(1) +
+        'px,' +
+        y.toFixed(1) +
+        'px,0) translate(-50%,-50%) rotate(' +
+        angle +
+        'rad)'
+    }
+    marker.hidden = !ring.group.visible
+    const b = frame.ball
+    const k = mode === 'close' ? 1.21 : 1.52
+    ball.scale.setScalar(k)
+    ball.position.set(b.x, b.z + 0.12 * k, b.y)
+    if (dt < 0.3) {
+      ball.rotation.x += (b.y - lastZ) * 6.2
+      ball.rotation.z -= (b.x - lastX) * 6.2
+    }
+    lastX = b.x
+    lastZ = b.y
+    hint.position.copy(ball.position)
+    hint.scale.setScalar(k * 1.02)
+    turf.update(frame, minute)
+    stands.update(minute)
+    athletes.update(frame, minute, kits, players, frustum)
+    renderer.render(scene, camera)
+  }
+  function dispose() {
+    ring.dispose()
+    athletes.dispose()
+    turf.dispose()
+    stands.dispose()
+    hint.material.dispose()
+    ball.material.map?.dispose()
+    ball.material.dispose()
+    ball.geometry.dispose()
+    renderer.dispose()
+    if (!gl!.isContextLost()) renderer.forceContextLoss()
+  }
+  return { render, resize, dispose }
+}

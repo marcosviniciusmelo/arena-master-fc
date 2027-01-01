@@ -19,6 +19,9 @@ import './groups.css'
 import './prizes.css'
 import './members.css'
 import './push.css'
+import './play-pad.css'
+import './play-game.css'
+import './club-filter.css'
 
 export const metadata: Metadata = {
   title: 'ARENA MASTER FC • Futebol europeu',

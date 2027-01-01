@@ -8,6 +8,8 @@ import {
   DEFAULT_WIN_PRIZE,
   GROUP_PRIZES,
   GROUP_SPOTS,
+  GROUP_SIZE,
+  MAX_GROUP_CLUBS,
   legacyGroupDraw,
   RUNNER_UP,
   STAGES,
@@ -36,7 +38,9 @@ export function PrizeRules({
       </div>
     )
   const legacy = league && legacyGroupDraw(league)
-  const entrants = legacy ? league.teams.length : (league?.groups?.length || 4) * GROUP_SPOTS
+  const entrants = legacy
+    ? league.teams.length
+    : (league?.groups?.length || MAX_GROUP_CLUBS / GROUP_SIZE) * GROUP_SPOTS
   return (
     <details className="payout-rules">
       <summary>
@@ -58,7 +62,11 @@ export function PrizeRules({
           {legacy
             ? 'Este mata-mata já foi sorteado com todos os clubes.'
             : 'Só o 1º e o 2º de cada grupo avançam.'}
-          {entrants === 6 && ' Os dois melhores líderes vão direto à semifinal.'}
+          {!legacy && entrants === 6 && ' Os dois melhores líderes vão direto à semifinal.'}
+          {!legacy &&
+            entrants > 8 &&
+            entrants < 16 &&
+            ' Os ' + (16 - entrants) + ' melhores classificados vão direto às quartas.'}
         </p>
         <b>Por fase alcançada</b>
         {STAGES.filter((s) => s.size / 2 < entrants).map((s) => (

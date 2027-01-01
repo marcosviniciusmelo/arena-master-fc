@@ -16,9 +16,9 @@ function paint(size: number, art: (ctx: CanvasRenderingContext2D) => void) {
   return tx
 }
 
-function ballMesh() {
+export function ballMesh(resolution = 512) {
   // Twelve pentagonal panels on the vertices of an icosahedron.
-  const map = paint(512, (g) => {
+  const map = paint(resolution, (g) => {
     const panels = new T.IcosahedronGeometry(1, 0)
     const v = panels.getAttribute('position')
     const points: T.Vector3[] = []
@@ -27,13 +27,13 @@ function ballMesh() {
       if (!points.some((p) => p.distanceTo(point) < 0.0001)) points.push(point)
     }
     g.fillStyle = '#f9fcff'
-    g.fillRect(0, 0, 512, 512)
+    g.fillRect(0, 0, resolution, resolution)
     g.fillStyle = '#0b1a34'
     const v3 = new T.Vector3()
-    for (let j = 0; j < 512; j++) {
-      const polar = ((j + 0.5) / 512) * Math.PI
-      for (let i = 0; i < 512; i++) {
-        const a = (i / 256) * Math.PI
+    for (let j = 0; j < resolution; j++) {
+      const polar = ((j + 0.5) / resolution) * Math.PI
+      for (let i = 0; i < resolution; i++) {
+        const a = ((2 * i) / resolution) * Math.PI
         v3.set(-Math.cos(a) * Math.sin(polar), Math.cos(polar), Math.sin(a) * Math.sin(polar))
         let best = -2,
           second = -2

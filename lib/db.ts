@@ -3,6 +3,7 @@ import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
+import type { PlayRoom } from './play-room'
 import { isOwner } from './ownership'
 import type { League, Summary } from './types'
 
@@ -137,12 +138,64 @@ export class Store {
   async replace(version: number, league: League) {
     if (!this.leagues)
       return writeLocal((data) => {
-        const index = data.leagues.findIndex((l) => l.id === league.id && l.version === version)
+        const index = data.leagues.findIndex(
+          (l) => l.id === league.id && l.version === version && l.playRevision === league.playRevision,
+        )
         if (index < 0) return false
         data.leagues[index] = league
         return true
       })
-    const result = await this.leagues.replaceOne({ _id: league.id, version }, league)
+    const result = await this.leagues.replaceOne(
+      { _id: league.id, version, playRevision: league.playRevision ?? { $exists: false } },
+      league,
+    )
+    return result.matchedCount === 1
+  }
+
+  // Only read the live fixture and one pitch on the hot path. Do not fetch league history or offers.
+  async forPlay(id: string, round: number, home: string) {
+    if (!this.leagues) return this.get(id)
+    return this.leagues.findOne<Pick<League, 'version' | 'live' | 'plays' | 'teams' | 'rounds'>>(
+      { _id: id },
+      {
+        projection: {
+          _id: 0,
+          version: 1,
+          live: 1,
+          'teams.clubId': 1,
+          'teams.manager.id': 1,
+          rounds: { $elemMatch: { number: round } },
+          ['plays.' + home]: 1,
+        },
+      },
+    )
+  }
+
+  // Other fixtures can progress concurrently. A final whistle or change of managers wins
+  // over stale input. Incrementing a private revision keeps pads out of the public SSE clock.
+  async savePlay(id: string, version: number, round: number, home: string, room: PlayRoom) {
+    const prior = room.revision
+    const next = { ...room, revision: prior + 1 }
+    if (!this.leagues)
+      return writeLocal((data) => {
+        const league = data.leagues.find(
+          (l) => l.id === id && l.version === version && l.live?.round === round,
+        )
+        if (!league || (league.plays?.[home]?.revision ?? 0) !== prior) return false
+        ;(league.plays ??= {})[home] = next
+        league.playRevision = (league.playRevision ?? 0) + 1
+        return true
+      })
+    const key = 'plays.' + home
+    const result = await this.leagues.updateOne(
+      {
+        _id: id,
+        version,
+        'live.round': round,
+        [key + '.revision']: prior || { $exists: false },
+      },
+      { $set: { [key]: next }, $inc: { playRevision: 1 } },
+    )
     return result.matchedCount === 1
   }
 

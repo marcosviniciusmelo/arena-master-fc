@@ -25,10 +25,16 @@ async function broadcast(key: string, room: Room, id: string, demo: boolean) {
       const { round, startsAt, endsAt } = league.live
       const current = visibleLeague(league, null, now).rounds.find((r) => r.number === round)
       pulse.round = round
-      pulse.games = current?.matches.map(({ home, goals, events }) => ({ home, goals, events }))
+      pulse.games = current?.matches.map(({ home, goals, events, interactive }) => ({
+        home,
+        goals,
+        events,
+        interactive,
+      }))
       const duration = endsAt - startsAt
       const minute = Math.floor(((now - startsAt) * 90) / duration)
       wait = Math.max(25, Math.min(endsAt, startsAt + Math.ceil(((minute + 1) * duration) / 90)) - now)
+      if (league.plays) wait = Math.min(wait, 900)
     } else if (league.deadline) {
       wait = Math.min(wait, Math.max(25, league.deadline - now))
     }
