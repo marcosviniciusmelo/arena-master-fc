@@ -28,6 +28,7 @@ import {
   Wait,
   Crest,
 } from '@/ui/common'
+import { MobileBack, replaceGameUrl } from '@/ui/mobile-back'
 import { Home } from '@/ui/home'
 import { Competition } from '@/ui/competition'
 import { Market } from '@/ui/market'
@@ -253,7 +254,7 @@ export default function Page() {
         const json = await response.json()
         if (!action && !background && id && response.status === 404 && token === ref.current) {
           lock.current = false
-          history.replaceState(null, '', '/')
+          replaceGameUrl('/')
           return await load()
         }
         if (!response.ok) throw Error(json.error || 'Falha ao carregar os dados.')
@@ -270,11 +271,7 @@ export default function Page() {
         )
         setFailure('')
         if (!background)
-          history.replaceState(
-            null,
-            '',
-            json.league ? '/?leagueId=' + encodeURIComponent(json.league.id) : '/',
-          )
+          replaceGameUrl(json.league ? '/?leagueId=' + encodeURIComponent(json.league.id) : '/')
         return true
       } catch (err) {
         if (token !== ref.current) return false
@@ -557,6 +554,7 @@ export default function Page() {
           message={info}
         />
       )}
+      <MobileBack />
       {preview && <ClubPreview id={preview} close={() => setPreview('')} />}
       {info && !modal && (
         <button className="toast row" role="status" onClick={() => setInfo('')}>

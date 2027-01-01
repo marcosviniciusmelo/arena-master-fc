@@ -42,13 +42,14 @@ export function MatchReplay({ practice = false, match, label, close }: Props) {
     [match, goals],
   )
   const { motion, show } = useGame()
+  const [ready, setReady] = useState(false)
   const [time, setTime] = useState(0)
   const [speed, setSpeed] = useState(1)
   const [paused, setPaused] = useState(!motion)
   const [expanded, expand] = useState(false)
   const [scrubbing, drag] = useState(false)
   const end = time >= duration
-  const stopped = paused || end || scrubbing
+  const stopped = !ready || paused || end || scrubbing
   const source = frameAt(clips, time)
   const speedLabel = String(speed).replace('.', ',') + '×'
   const switchMode = (value: boolean) => {
@@ -91,7 +92,11 @@ export function MatchReplay({ practice = false, match, label, close }: Props) {
     setTime(railTime(clips, seekGoal(at, source.time, paused)))
   }
   return (
-    <Sheet title={practice ? 'Treino' : 'Rever partida'} close={close}>
+    <Sheet
+      title={practice ? 'Treino' : 'Rever partida'}
+      close={close}
+      onBack={expanded ? () => expand(false) : undefined}
+    >
       <div className="arena-rp" data-expanded={expanded} data-paused={stopped}>
         {cuts.length > 0 && (
           <div role="group" className="rp-modes" aria-label="Modo do replay">
@@ -134,6 +139,7 @@ export function MatchReplay({ practice = false, match, label, close }: Props) {
             minute={playhead}
             motion={motion}
             paused={stopped}
+            onReady={setReady}
             replay
             onToggle={toggle}
           />

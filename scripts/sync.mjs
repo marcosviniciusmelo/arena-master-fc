@@ -110,6 +110,18 @@ async function request(url) {
   if (!response.ok) throw Error('Falha ao obter base de jogadores, HTTP ' + response.status)
   return response.text()
 }
+const physical = JSON.parse(await readFile(join(root, 'data', 'physical.json'), 'utf8'))
+function measurements(row) {
+  const bio = physical[row.player_id] ?? {}
+  const heightCm = Number(row.height_cm || bio.heightCm)
+  const foot = (row.foot || bio.foot || '').trim().toLowerCase()
+  const weightKg = Number(row.weight_kg || bio.weightKg)
+  return {
+    ...(Number.isInteger(heightCm) && heightCm >= 145 && heightCm <= 220 ? { heightCm } : {}),
+    ...(Number.isInteger(weightKg) && weightKg >= 45 && weightKg <= 125 ? { weightKg } : {}),
+    ...(['left', 'right', 'both'].includes(foot) ? { foot } : {}),
+  }
+}
 const raw = parse(file ? await readFile(file, 'utf8') : await request(original))
 const ignored = [],
   ids = new Set()
@@ -149,6 +161,7 @@ const clubs = teams.map(([sourceId, id, name, code, country]) => {
       shortName,
       position,
       number,
+      ...measurements(row),
       value,
       valueDate: row.market_value_date || null,
       photo: '/players/' + playerId + '.png',

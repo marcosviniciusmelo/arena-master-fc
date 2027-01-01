@@ -243,7 +243,7 @@ function Radar({
   match,
   live,
   offset,
-  animate,
+  animate: autoplay,
   reconnecting,
 }: {
   match: Match
@@ -253,6 +253,11 @@ function Radar({
   reconnecting: boolean
 }) {
   const [now, set] = useState(() => Date.now())
+  const [optIn, setOptIn] = useState(false)
+  const animate = !reconnecting && (autoplay || optIn)
+  useEffect(() => {
+    if (autoplay) setOptIn(false)
+  }, [autoplay])
   useEffect(() => {
     let last = 0,
       frame = 0
@@ -267,7 +272,17 @@ function Radar({
     return () => cancelAnimationFrame(frame)
   }, [animate])
   const minute = clamp((90 * (now + offset - live.startsAt)) / (live.endsAt - live.startsAt), 0, 90)
-  return <ActionField match={match} minute={minute} motion={animate} paused={reconnecting || minute >= 90} />
+  return (
+    <ActionField
+      match={match}
+      minute={minute}
+      motion={animate}
+      onLiveMotion={
+        autoplay || reconnecting || minute >= 90 ? undefined : () => setOptIn((enabled) => !enabled)
+      }
+      paused={reconnecting || minute >= 90}
+    />
+  )
 }
 
 function ClubSide({ id, xi }: { id: string; xi: MatchSide }) {
@@ -445,6 +460,7 @@ export function LiveCenter() {
               <Timer size={15} /> {clock.remaining}
               <button
                 className="match-expand"
+                data-back-minimize={expanded || undefined}
                 aria-label={expandTitle}
                 title={expandTitle}
                 aria-pressed={expanded}

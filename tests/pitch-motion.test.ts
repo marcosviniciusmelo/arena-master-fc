@@ -115,3 +115,87 @@ test('um jogo antigo com apenas gols preserva autor e horário até o último mi
   assert.ok(Math.abs(frame.ball.x) < 1e-6)
   assert.equal(pitch(89.8).illustration, true)
 })
+
+test('o pé que bate e o ponto de saída da bola coincidem nos passes e nas finalizações', () => {
+  const sample = load()
+  for (const t of [1.36, 2.54, 6.36, 7.66, 12.43]) {
+    const { actors, ball, source } = sample(t)
+    const a = actors[source]
+    const k = a.strike
+    assert.ok(k && Math.abs(k.time) < 1e-6, `contato em ${t}`)
+    assert.equal(Math.abs(k.foot), 1)
+    const dx = ball.x - a.x,
+      dy = ball.y - a.y
+    assert.ok(Math.abs(dx * Math.sin(k.yaw) + dy * Math.cos(k.yaw) - 0.62) < 1e-5)
+    assert.ok(Math.abs(dx * Math.cos(k.yaw) - dy * Math.sin(k.yaw) - k.foot * 0.15) < 1e-5)
+    assert.ok(ball.z < 0.0001)
+    assert.ok(sample(t - 0.08).actors[source].strike!.time < 0)
+    assert.ok(sample(t + 0.08).actors[source].strike!.time > 0)
+  }
+})
+test('drible com toques próximos, cadência limitada e giro contínuo mesmo na virada de minuto', () => {
+  const sample = load()
+  let prev = sample(0)
+  let shortest = 1,
+    longest = 0
+  for (let f = 1; f <= 13 * 40; f++) {
+    const time = f / 40
+    const frame = sample(time)
+    for (let i = 0; i < 22; i++) {
+      const a = frame.actors[i],
+        before = prev.actors[i]
+      assert.ok(Math.abs(a.turn) <= 1)
+      assert.ok(Math.abs(a.heading - before.heading) <= 0.3)
+      assert.ok(a.stride >= before.stride && a.stride - before.stride <= 0.53)
+      if (time >= 2.1 && time <= 2.38 && i === frame.source) {
+        const distance = Math.hypot(frame.ball.x - a.x, frame.ball.y - a.y)
+        assert.ok(a.control > 0.99)
+        shortest = Math.min(shortest, distance)
+        longest = Math.max(longest, distance)
+      }
+    }
+    prev = frame
+  }
+  assert.ok(shortest > 0.43 && longest < 0.85 && longest - shortest > 0.06)
+})
+test('as corridas cruzadas não atravessam adversários e a defesa termina perto da queda', () => {
+  const sample = load()
+  for (let f = 0; f < 13 * 30; f++) {
+    const { actors } = sample(f / 30)
+    for (let i = 1; i < 22; i++)
+      for (let j = 0; j < i; j++) {
+        const a = actors[i],
+          b = actors[j]
+        assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 0.62, `${i} e ${j} aos ${f / 30}`)
+      }
+  }
+  const keeper = sample(8.26).actors[0],
+    after = sample(8.73).actors[0]
+  assert.ok(Math.abs(after.dive) < 0.15)
+  assert.ok(Math.abs(keeper.y - after.y) < 1.4)
+})
+
+test('a passada acompanha a estatura sem alterar autor, placar ou relógio do lance', () => {
+  const variant = (heightCm: number, foot: 'right' | 'left') => {
+    const list = new Map(catalogue)
+    list.set('h9', { ...list.get('h9')!, heightCm, foot })
+    return makePitch(match, undefined, undefined, list, clubs)
+  }
+  const low = variant(166, 'right'),
+    high = variant(199, 'left')
+  const small = low(2.54),
+    tall = high(2.54)
+  assert.equal(small.actors[9].strike?.foot, -1)
+  assert.equal(tall.actors[9].strike?.foot, 1)
+  assert.equal(tall.actors[9].physique?.height, 199)
+  assert.ok(tall.actors[9].stride < small.actors[9].stride)
+  for (let step = 0; step < 105; step++) {
+    const t = step / 30
+    const a = low(t),
+      b = high(t)
+    assert.deepEqual(a.event, b.event)
+    assert.equal(a.active, b.active)
+    assert.equal(a.impact, b.impact)
+    assert.ok(a.actors.every((p) => Number.isFinite(p.acceleration) && Number.isFinite(p.metresPerRadian)))
+  }
+})

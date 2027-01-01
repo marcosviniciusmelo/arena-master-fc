@@ -347,7 +347,17 @@ export function Tabs({
     </div>
   )
 }
-export function Sheet({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
+export function Sheet({
+  title,
+  children,
+  close,
+  onBack,
+}: {
+  title: string
+  children: ReactNode
+  close: () => void
+  onBack?: () => void
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current!
@@ -361,7 +371,12 @@ export function Sheet({ title, children, close }: { title: string; children: Rea
   return (
     <dialog
       ref={ref}
-      onCancel={close}
+      onCancel={(event) => {
+        if (onBack && event.cancelable) {
+          event.preventDefault()
+          onBack()
+        } else close()
+      }}
       aria-label={title}
       onClick={(e) => {
         if (e.target === ref.current) close()

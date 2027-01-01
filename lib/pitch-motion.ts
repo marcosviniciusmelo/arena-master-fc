@@ -1,3 +1,4 @@
+import { athleteProfile, type AthleteProfile } from './athlete-profile'
 import { impactTime } from './playback'
 import { arrange, formationOf, formations } from './tactics'
 import type { Club, Match, MatchEvent, MatchSide, Player, Style, Team } from './types'
@@ -5,12 +6,19 @@ import type { Club, Match, MatchEvent, MatchSide, Player, Style, Team } from './
 type Point = { x: number; y: number }
 type Ball = Point & { z: number }
 type Shirt = { id: string; team: string; dir: number; slot: number }
-type Runner = Shirt & { depth: number; lane: number; style: Style }
+type Runner = Shirt & { physique: AthleteProfile; depth: number; lane: number; style: Style }
 export type PitchActor = Shirt &
   Point & {
+    physique?: AthleteProfile
+    acceleration?: number
+    metresPerRadian?: number
     vx: number
     vy: number
     stride: number
+    heading: number
+    turn: number
+    strike?: { time: number; yaw: number; foot: number; power: number; plant: Point }
+    control: number
     kick: number
     dive: number
   }
@@ -72,6 +80,7 @@ function runners(
         team,
         dir,
         slot,
+        physique: athleteProfile(lineup[slot] ?? '', catalogue.get(lineup[slot]), slot === 0),
         id: lineup[slot++] ?? '',
         depth,
         lane,
@@ -124,47 +133,144 @@ function shapeAt(roster: Runner[], minute: number, attack: number, progress: num
   })
 }
 
-// Continuous cubic paths carry the exit velocity into the next minute. A small
-// lateral bend makes diagonal runs and checks unlike a linear slide. Integrate
-// travelled distance once so leg cycles slow down along with the actual run.
-function path(from: PitchActor, to: Point, i: number, m: number) {
+// Build one deterministic route per minute. The endpoints keep the incoming and
+// outgoing tangents. Neighbours sidestep *before* two routes would intersect.
+const steps = 20
+function route(from: PitchActor, to: Point, i: number, m: number, beat?: number) {
   const dx = to.x - from.x,
     dy = to.y - from.y
   const length = Math.max(0.01, Math.hypot(dx, dy))
-  const coast = 0.34 + 0.27 * Math.sin(i * 2.2 + m * 1.34)
-  const fade = coast * Math.min(1, 9 / length)
-  const bow = Math.sin(i * 2.03 + m * 0.79) * Math.min(0.24, 2.1 / length)
-  const bx = -dy * bow,
-    by = dx * bow
-  const px = from.vx,
-    py = from.vy
-  function at(t: number) {
-    const u = 1 - t,
-      a = smooth(t),
-      b = t * u * u,
-      c = -u * t * t * fade,
-      k = 16 * t * t * u * u
-    return inside({ x: from.x + (a + c) * dx + b * px + bx * k, y: from.y + (a + c) * dy + b * py + by * k })
-  }
-  const lengths = [0]
-  let prev: Point = from
-  for (let n = 1; n <= 10; n++) {
-    const next = at(n / 10)
-    lengths.push(lengths[n - 1] + dist(prev, next))
-    prev = next
-  }
+  const fade = (0.68 + 0.18 * Math.sin(i * 2.2 + m * 1.34)) * Math.min(1, 12 / length)
+  const bow = Math.sin(i * 2.03 + m * 0.79) * Math.min(0.13, 1.36 / length)
+  const sample = Array.from({ length: steps + 1 }, (_, n) => {
+    // Brake around the plant so the support boot can stay locked as the
+    // kicking foot sweeps past it. Entry and exit tangents remain unchanged.
+    const clock = n / steps,
+      offset = clock - (beat ?? 0)
+    const span = Math.min(0.42, offset < 0 ? (beat ?? 0) : 1 - (beat ?? 0))
+    const braking =
+      beat === undefined ? 0 : smooth(clamp((span - Math.abs(offset)) / Math.max(0.01, span - 0.04)))
+    const t = clock - offset * braking * clamp(1 - 3.1 / Math.max(1, length * 1.2), 0, 0.85),
+      u = 1 - t,
+      advance = smooth(t) - u * t * t * fade,
+      carry = t * u * u,
+      curve = bow * 16 * t * t * u * u
+    return inside({
+      x: from.x + advance * dx + carry * from.vx - dy * curve,
+      y: from.y + advance * dy + carry * from.vy + dx * curve,
+    })
+  })
+  return { sample, exitX: dx * fade, exitY: dy * fade }
+}
+
+function avoidTraffic(routes: ReturnType<typeof route>[], priority: Set<number>) {
+  for (let pass = 0; pass < 2; pass++)
+    for (let i = 0; i < routes.length; i++)
+      for (let j = 0; j < i; j++) {
+        const a = routes[i].sample,
+          b = routes[j].sample
+        let at = 0,
+          dx = 0,
+          dy = 0,
+          closest = 1.25 ** 2
+        // Find the closest point *between* samples too, so a fast break cannot
+        // pass straight through a defender during a compressed replay.
+        let x = a[0].x - b[0].x,
+          y = a[0].y - b[0].y
+        for (let k = 1; k <= steps; k++) {
+          const nx = a[k].x - b[k].x,
+            ny = a[k].y - b[k].y
+          const vx = nx - x,
+            vy = ny - y
+          if (Math.abs(x) < 5 && Math.abs(y) < 5) {
+            const u = clamp(-(x * vx + y * vy) / (vx * vx + vy * vy || 1))
+            const xx = x + u * vx,
+              yy = y + u * vy,
+              sq = xx * xx + yy * yy
+            if (sq < closest) {
+              at = k - 1 + u
+              closest = sq
+              dx = xx
+              dy = yy
+            }
+          }
+          x = nx
+          y = ny
+        }
+        if (at <= 0 || at >= steps) continue
+        const d = Math.sqrt(closest)
+        if (d < 0.001) {
+          dx = 1
+          dy = 0
+        } else {
+          dx /= d
+          dy /= d
+        }
+        const share = priority.has(i) === priority.has(j) ? 0.5 : priority.has(i) ? 0.08 : 0.92
+        for (let k = 1; k < steps; k++) {
+          const width = Math.min(7, k < at ? at : steps - at)
+          const amount = (1.26 - d) * smooth(clamp(1 - Math.abs(k - at) / width))
+          if (!amount) continue
+          a[k] = inside({ x: a[k].x + dx * amount * share, y: a[k].y + dy * amount * share })
+          b[k] = inside({ x: b[k].x - dx * amount * (1 - share), y: b[k].y - dy * amount * (1 - share) })
+        }
+      }
+}
+
+// Integrate the actual curved distance into the gait. Walkers take short
+// steps, sprinters lengthen them. A compressed passage must not spin the legs.
+function path(from: PitchActor, run: ReturnType<typeof route>, physique: AthleteProfile) {
+  const { sample, exitX, exitY } = run
+  let heading = from.heading,
+    stride = from.stride,
+    turn = from.turn
+  let acceleration = from.acceleration ?? 0
+  let priorSpeed = Math.hypot(from.vx, from.vy)
+  const track = sample.map((p, k) => {
+    const a = sample[Math.max(0, k - 1)],
+      b = sample[Math.min(steps, k + 1)]
+    const vx = k === 0 ? from.vx : k === steps ? exitX : (b.x - a.x) * steps * 0.5
+    const vy = k === 0 ? from.vy : k === steps ? exitY : (b.y - a.y) * steps * 0.5
+    if (k > 0) {
+      const speed = dist(p, a) * steps
+      const length = 1.27 + 2.68 * smooth(clamp((speed - 0.5) / 10))
+      // Taller players cover more of the run in a single step. Bound cadence
+      // for the highly compressed parts of the two-minute replay.
+      stride += Math.min(20.5, (Math.PI * 2 * speed) / (length * physique.stride)) / steps
+      acceleration = mix(acceleration, clamp(((speed - priorSpeed) * steps) / 38, -1, 1), 0.38)
+      priorSpeed = speed
+      const lead = sample[Math.min(steps, k + 2)]
+      const angle =
+        Math.atan2(vx * 0.42 + (lead.x - a.x) * steps * 0.19, vy * 0.42 + (lead.y - a.y) * steps * 0.19) -
+        heading
+      const delta = Math.atan2(Math.sin(angle), Math.cos(angle))
+      const bank = clamp(delta * 0.59, -0.59, 0.59) * smooth(clamp((speed - 0.08) / 1.4))
+      heading += bank
+      turn = mix(turn, clamp(bank * 2, -1, 1) * clamp(speed / 4), 0.41)
+    }
+    return { ...p, vx, vy, stride, heading, turn, acceleration }
+  })
   return (t: number) => {
-    const u = 1 - t,
-      a = 6 * t * u + (3 * t * t - 2 * t) * fade,
-      b = u * (1 - 3 * t),
-      k = 32 * t * u * (1 - 2 * t)
-    const n = Math.min(9, Math.floor(t * 10))
-    const metres = mix(lengths[n], lengths[n + 1], t * 10 - n)
+    const n = Math.min(steps - 1, Math.floor(t * steps))
+    const a = track[n],
+      b = track[n + 1],
+      r = t * steps - n,
+      u = 1 - r
+    const w = smooth(r),
+      s = (r * u * u) / steps,
+      e = (-r * r * u) / steps
+    const dw = 6 * r * u * steps,
+      ds = u * (1 - 3 * r),
+      de = r * (3 * r - 2)
     return {
-      ...at(t),
-      vx: dx * a + px * b + bx * k,
-      vy: dy * a + py * b + by * k,
-      stride: from.stride + metres * 1.76,
+      ...inside({ x: mix(a.x, b.x, w) + a.vx * s + b.vx * e, y: mix(a.y, b.y, w) + a.vy * s + b.vy * e }),
+      vx: (b.x - a.x) * dw + a.vx * ds + b.vx * de,
+      vy: (b.y - a.y) * dw + a.vy * ds + b.vy * de,
+      stride: mix(a.stride, b.stride, r),
+      metresPerRadian: Math.min(0.69, dist(a, b) / Math.max(1e-6, b.stride - a.stride)),
+      heading: mix(a.heading, b.heading, r),
+      turn: mix(a.turn, b.turn, r),
+      acceleration: mix(a.acceleration, b.acceleration, r),
     }
   }
 }
@@ -210,7 +316,21 @@ function initial(roster: Runner[]) {
     const p = local(slot ? 17 + 30 * depth : 4, 34 + lane, dir)
     if (i === 9) Object.assign(p, { x: 51.85, y: 34 })
     else if (dist(p, centre) < 9.2) p.x = 52.5 - dir * 10
-    return { ...p, id, team, slot, dir, vx: 0, vy: 0, stride: i * 1.372, kick: 0, dive: 0 }
+    return {
+      ...p,
+      id,
+      team,
+      slot,
+      dir,
+      vx: 0,
+      vy: 0,
+      stride: i * 1.372,
+      heading: dir * Math.PI * 0.5,
+      turn: 0,
+      control: 0,
+      kick: 0,
+      dive: 0,
+    }
   })
 }
 
@@ -221,6 +341,7 @@ function segment(
   home: string,
   m: number,
   record: MatchEvent | undefined,
+  catalogue: Map<string, Player>,
   last?: PitchFrame,
 ): Segment {
   const from = last?.actors ?? initial(roster)
@@ -248,7 +369,11 @@ function segment(
     if (index >= 0 && index !== exclude) return index
     // Old match reports can name scorers sold before the first lineup snapshot.
     const standIn = defaultIndex === exclude ? base + 7 : defaultIndex
-    shirts[standIn] = { ...shirts[standIn], id }
+    shirts[standIn] = {
+      ...shirts[standIn],
+      id,
+      physique: athleteProfile(id, catalogue.get(id), shirts[standIn].slot === 0),
+    }
     return standIn
   }
   const receive = kick
@@ -320,7 +445,7 @@ function segment(
       rush(
         target,
         channel(
-          type === 'pass' ? 73 : type === 'cross' ? 93 : 86,
+          type === 'pass' ? 79 : type === 'cross' ? 93 : 86,
           type === 'pass' ? -side * 8 : type === 'through' ? -side * 6 : side * 2,
         ),
         32,
@@ -335,7 +460,12 @@ function segment(
     rush(source, { x: mark.x + dir * 1.7, y: mark.y + 0.7 }, 32)
     rush(victim, { x: mark.x - dir * 1.5, y: mark.y - 0.8 }, 9)
   } else if (shot) {
-    rush(source, channel(type === 'longshot' ? 77 : 91, side * (type === 'longshot' ? 7 : 4)), 26)
+    // Carry momentum after receiving. A forward at the edge of the box
+    // should not sprint backwards simply to hit a nominal shooting marker.
+    const headingToGoal = local(from[source].x, 0, dir).x
+    const long = type === 'longshot'
+    const finishRun = clamp(headingToGoal + 3, long ? 77 : 87.7, 98)
+    rush(source, channel(finishRun, side * (long ? 7 : 4)), 9.5)
     end[keeper] = channel(102.3, side * 0.65)
   } else if (finish) {
     if (priorShot)
@@ -357,61 +487,82 @@ function segment(
     const actor = roster[i]
     const drive =
       (actor.style === 'counter' && actor.dir === attack) || (actor.style === 'press' && actor.dir !== attack)
-    rush(i, end[i], actor.slot === 0 ? 4 : (drive ? 19 : 14) + Math.sin(i * 1.9 + m) * 2)
+    rush(i, end[i], actor.slot === 0 ? 4 : (drive ? 15 : 10.8) + Math.sin(i * 1.9 + m) * 2)
   }
   separate(end, fixed)
-  const paths = from.map((actor, i) => path(actor, end[i], i, m))
+  const moving = type === 'cross' || type === 'through'
+  const first =
+    kick && m > 0 && !record
+      ? 0.51
+      : corner
+        ? 0.1
+        : source === old && !kick
+          ? 0.045
+          : clamp(dist(initialBall, from[source]) / 95, 0.14, 0.42)
+  const release = shot
+    ? type === 'longshot'
+      ? 0.54
+      : 0.66
+    : kick && m > 0 && !record
+      ? 0.68
+      : clamp(first + 0.14, moving ? 0.36 : 0.37, 0.59)
+  const beat = shot || pass ? release : finish && !priorShot ? 0.43 : undefined
+  const routes = from.map((actor, i) =>
+    route(actor, end[i], i, m, i === (pass ? source : shooter) ? beat : undefined),
+  )
+  avoidTraffic(routes, fixed)
+  const paths = from.map((actor, i) => path(actor, routes[i], shirts[i].physique))
   const dive = (t: number) => {
     if (!finish) return 0
-    const span = t < impact ? Math.min(0.23, impact) : Math.min(0.45, 1 - impact)
+    const span = t < impact ? Math.min(0.22, impact) : Math.min(0.55, 1 - impact)
     return smooth(clamp(1 - Math.abs(t - impact) / span)) * diveSign
   }
+  // The keeper lands to the side of the goal and gets up there. Returning the
+  // pelvis to its old position during recovery would pull the body over the turf.
   function motion(i: number, t: number) {
     const p = paths[i](t)
     if (i === keeper && finish) {
-      p.y += dive(t) * 1.83
-      p.vy += (1.83 * (dive(t + 0.0001) - dive(t - 0.0001))) / 0.0002
+      const span = Math.min(0.22, impact)
+      const f = clamp((t - impact) / span + 1)
+      p.y += diveSign * 1.69 * smooth(f)
+      p.vy += (diveSign * 1.69 * 6 * f * (1 - f)) / span
     }
     return p
   }
-  function foot(i: number, t: number) {
-    const p = motion(i, t)
-    const speed = Math.hypot(p.vx, p.vy)
-    const step = Math.sin(p.stride * 2)
-    const reach = 0.63 + clamp(speed / 7) * (0.19 + 0.18 * step)
-    const dx = speed > 0.5 ? p.vx / speed : roster[i].dir,
-      dy = speed > 0.5 ? p.vy / speed : 0
+  function atFoot(p: Point, yaw: number, lateral: number, forward: number, z = 0) {
+    const sin = Math.sin(yaw),
+      cos = Math.cos(yaw)
     return grounded(
-      inside({ x: p.x + dx * reach, y: p.y + dy * reach + Math.cos(p.stride) * 0.13 }),
-      0.033 * (1 + step),
+      inside({ x: p.x + sin * forward + cos * lateral, y: p.y + cos * forward - sin * lateral }),
+      z,
     )
+  }
+  // A touch happens .75 rad before each foot crosses beneath the hip. In
+  // between touches the ball rolls a little ahead then the player catches it.
+  function foot(i: number, t: number) {
+    const p = motion(i, t),
+      speed = clamp(Math.hypot(p.vx, p.vy) / 7)
+    const phase = p.stride + 0.75,
+      roll = Math.sin(phase) ** 2
+    return atFoot(p, p.heading, 0.15 * Math.cos(phase), 0.56 + 0.235 * roll * speed, 0.038 * roll * speed)
   }
   const keys: Touch[] = []
   const key = (t: number, p: Ball, lift = 0, curve = 0, bounce = false) =>
     keys.push({ t, p, lift, curve, bounce })
   const kicks: { i: number; t: number }[] = []
   const strike = (i: number, t: number) => kicks.push({ i, t })
+  const dribbles: { i: number; start: number; end: number }[] = []
   function dribble(i: number, a: number, b: number) {
-    const n = Math.max(1, Math.ceil((b - a) * 17))
+    dribbles.push({ i, start: a, end: b })
+    const n = Math.max(1, Math.ceil((b - a) * 44))
     for (let j = 1; j <= n; j++) {
-      const t = mix(a, b, j / n)
-      key(t, foot(i, t), 0.022)
+      const t = j === n ? b : mix(a, b, j / n)
+      key(t, foot(i, t))
     }
   }
   key(0, initialBall)
-  let release = 0.43,
-    arrival = 0.86
+  let arrival = 0.86
   if (pass) {
-    const moving = type === 'cross' || type === 'through'
-    const first =
-      kick && m > 0 && !record
-        ? 0.51
-        : corner
-          ? 0.1
-          : source === old && !kick
-            ? 0.045
-            : clamp(dist(initialBall, from[source]) / 95, 0.14, 0.42)
-    release = kick && m > 0 && !record ? 0.68 : clamp(first + 0.14, moving ? 0.36 : 0.37, 0.59)
     arrival = clamp(release + dist(end[target], end[source]) / 78, release + 0.23, 0.91)
     if (m === 0) key(first, initialBall)
     else
@@ -436,7 +587,6 @@ function segment(
     key(arrival, foot(target, arrival), loft, side * (moving ? 2.1 : 0.57), type === 'through' || goalKick)
     dribble(target, arrival, 1)
   } else if (shot) {
-    release = type === 'longshot' ? 0.54 : 0.66
     key(0.09, foot(source, 0.09), 0.03)
     dribble(source, 0.09, release)
     strike(source, release)
@@ -493,12 +643,76 @@ function segment(
     dribble(source, 0.18, 1)
   }
 
+  // Resolve the strike from the actual receiving point. Move the last few
+  // possession samples towards the kicking foot during the plant step.
+  const strikes = kicks.map(({ i, t }) => {
+    const point = motion(i, t)
+    const index = keys.findIndex((k) => k.t === t)
+    const dest = keys[index + 1].p
+    // The model faces local +Z, hence the right boot is at negative X.
+    // Prefer the strong foot for a prepared strike. Let a rushed interception
+    // or a two-footed player use the foot already swinging forward.
+    const nextFoot = Math.cos(point.stride + 0.75) >= 0 ? 1 : -1
+    const strong = shirts[i].physique.side
+    const foot = strong && type !== 'tackle' ? strong : nextFoot
+    const distance = dist(point, dest)
+    const yaw =
+      distance > 1.4
+        ? Math.atan2(dest.x - point.x, dest.y - point.y) - Math.asin((0.15 * foot) / distance)
+        : point.heading
+    const power = shot || (finish && i === shooter) ? 1 : clamp(distance / 35, 0.28, 0.93)
+    const approach = dribbles.find((d) => d.i === i && d.end === t)
+    if (approach)
+      for (let j = index - 1; j >= 0; j--) {
+        const k = keys[j]
+        const start = Math.max(t - 0.15, approach.start)
+        if (k.t <= start) break
+        const weight = smooth((k.t - start) / (t - start))
+        const at = motion(i, k.t)
+        const delta = yaw - at.heading
+        const finalHeading = at.heading + Math.atan2(Math.sin(delta), Math.cos(delta)) * weight
+        k.p = atFoot(
+          at,
+          finalHeading,
+          0.15 * mix(Math.cos(at.stride + 0.75), foot, weight),
+          mix(dist(k.p, at), 0.62, weight),
+          k.p.z * (1 - weight),
+        )
+      }
+    keys[index].p = atFoot(point, yaw, 0.15 * foot, 0.62)
+    const plant = atFoot(point, yaw, -0.18 * foot, 0.055)
+    return { i, t, yaw, foot, power, plant }
+  })
   return (u) => {
     const actors = shirts.map(({ id, team, slot, dir }, i) => {
-      let kick = 0
-      for (const k of kicks)
-        if (i === k.i) kick = Math.max(kick, smooth(clamp(1 - Math.abs(u - k.t) / 0.096)))
-      return { id, team, slot, dir, ...motion(i, u), kick, dive: i === keeper ? dive(u) : 0 }
+      let kick = 0,
+        control = from[i].control * smooth(clamp(1 - u / 0.09))
+      let strike: PitchActor['strike']
+      for (const k of strikes) {
+        const time = u - k.t
+        if (i !== k.i || time < -0.18 || time > 0.19) continue
+        kick = Math.max(kick, smooth(clamp(1 - Math.abs(time) / 0.096)))
+        strike = { time, yaw: k.yaw, foot: k.foot, power: k.power, plant: k.plant }
+      }
+      for (const d of dribbles)
+        if (d.i === i) {
+          const start =
+            d.start <= 0.1 && from[i].control === 1 ? 1 : smooth(clamp((u - d.start + 0.06) / 0.08))
+          const end = d.end === 1 ? 1 : smooth(clamp((d.end - u + 0.07) / 0.09))
+          control = Math.max(control, start * end)
+        }
+      return {
+        id,
+        team,
+        slot,
+        dir,
+        physique: shirts[i].physique,
+        ...motion(i, u),
+        kick,
+        strike,
+        control,
+        dive: i === keeper ? dive(u) : 0,
+      }
     })
     const controller =
       pass && u >= arrival
@@ -542,7 +756,7 @@ export function makePitch(
     const index = Math.min(90, Math.floor(t))
     while (list.length <= index) {
       const i = list.length
-      list.push(segment(roster, match.home, i, records.get(i), list.at(-1)?.(1)))
+      list.push(segment(roster, match.home, i, records.get(i), catalogue, list.at(-1)?.(1)))
     }
     return list[index](t - index)
   }

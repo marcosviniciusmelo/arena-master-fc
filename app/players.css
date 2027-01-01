@@ -1000,3 +1000,35 @@ span.club-select {
     font-size: 11px;
   }
 }
+.player-measures {
+  display: flex;
+  margin: 0;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 0;
+  padding: 9px 0;
+  border-radius: 12px;
+  background: #0a1628;
+  border: 1px solid #ffffff17;
+}
+.player-measures > div {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+.player-measures > div + div {
+  border-left: 1px solid #ffffff20;
+}
+.player-measures dt {
+  color: #b3c3db;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.player-measures dd {
+  color: #f6f9ff;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  margin: 2px 0 0;
+}

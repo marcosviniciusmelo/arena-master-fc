@@ -10,6 +10,9 @@ export type Player = {
   rating: number
   valueDate?: string | null
   cutout?: boolean
+  heightCm?: number
+  weightKg?: number
+  foot?: 'left' | 'right' | 'both'
 }
 export type Club = {
   id: string

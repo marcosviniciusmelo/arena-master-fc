@@ -364,6 +364,28 @@ export function PlayerInfo({ id }: { id: string }) {
           </p>
         </div>
       </div>
+      {(p.heightCm || p.weightKg || p.foot) && (
+        <dl className="player-measures" aria-label="Características do jogador">
+          {p.heightCm && (
+            <div>
+              <dt>Altura</dt>
+              <dd>{(p.heightCm / 100).toFixed(2).replace('.', ',')} m</dd>
+            </div>
+          )}
+          {p.weightKg && (
+            <div>
+              <dt>Peso</dt>
+              <dd>{p.weightKg} kg</dd>
+            </div>
+          )}
+          {p.foot && (
+            <div>
+              <dt>Pé preferido</dt>
+              <dd>{{ left: 'Esquerdo', right: 'Direito', both: 'Ambos' }[p.foot]}</dd>
+            </div>
+          )}
+        </dl>
+      )}
       <button className="row full" onClick={() => visit(team)}>
         <Crest id={c.id} />
         <div className="grow">

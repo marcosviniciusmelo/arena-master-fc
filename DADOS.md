@@ -8,6 +8,16 @@ Os dados vêm de [Transfermarkt Player Market Values, Top 5 Leagues, novembro de
 
 O jogo seleciona 16 clubes, adapta nomes de exibição e agrupa posições em GOL, DEF, MEI e ATA. A escala de força é própria do jogo. Usa 80% do valor atual, 20% do pico histórico e fatores de posição para equilibrar a diferença de preços entre setores. Os jogadores sem valor ou camisa ficam fora do catálogo. Na edição inicial, faltava a avaliação de Dermot Mee e o número de Warren Bondo e Ndjicoura Bomba.
 
+## Medidas e movimento no campo 3D
+
+Nesta edição, os 424 atletas têm altura e pé preferido. O importador lê `height_cm` e `foot` do CSV e completa dados ausentes com `data/physical.json`, pelo identificador do atleta. A altura de [Claudio Pugliese](https://www.sofascore.com/football/player/claudio-pugliese/2220248) e o pé de [Mahdi Nicoll-Jazuli](https://www.fotmob.com/en-GB/players/1720243/mahdi-nicoll-jazuli) vêm de fichas suplementares.
+
+Há 312 pesos cadastrados. A fonte indicada como `FIFA 2026` corresponde a 185 registros da [compilação de jogadores da Copa de 2026](https://github.com/stiles/world-cup/blob/main/data/processed/2026/players.csv). Outros 88 registros trazem o endereço individual do [Wikidata](https://www.wikidata.org/) e 39 vêm do [TheSportsDB](https://www.thesportsdb.com/API.php). São pesos de cadastro que podem variar conforme a temporada. Para atualizar, revise os dados suplementares e suas fontes. Um peso válido na coluna opcional `weight_kg` do CSV tem prioridade.
+
+A altura modifica a escala do corpo, o alcance e o ritmo da passada. O peso ajusta as proporções de tronco e membros. Os 112 jogadores sem peso conhecido mantêm proporções neutras para sua altura e a ficha omite esse campo. O pé preferido orienta os chutes preparados. As medidas afetam a apresentação da partida e preservam o resultado da simulação.
+
+As feições, os cabelos e as barbas são combinações originais e estilizadas associadas ao identificador do jogador. A aparência acompanha o jogador nas transferências. Os retratos das fichas ficam separados do modelo animado.
+
 ## Fotos e escudos
 
 O cache de desenvolvimento em `public/players` e `public/clubs` permite gerar imagens de compartilhamento sem buscar arquivos durante a partida. A lista de origens por arquivo está em `data/media.json`. Os escudos e parte dos retratos vêm da [API TheSportsDB](https://www.thesportsdb.com/API.php). Os demais retratos vêm do [365Scores](https://www.365scores.com/) e a foto de Claudio Pugliese vem do [SSC Napoli](https://sscnapoli.it/en/stagione/rosa/claudio-pugliese). O campo `cutout` permite exibir a foto sobre um fundo colorido quando o PNG tem transparência.

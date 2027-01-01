@@ -1,0 +1,165 @@
+import * as T from 'three'
+import type { Player } from '@/lib/types'
+import { matchRig, type Angle, type Orbit } from '@/lib/camera3d'
+import type { PitchFrame } from '@/lib/pitch-motion'
+import type { Kit } from './footballer'
+import { buildStands } from './stands3d'
+import { buildTurf } from './turf3d'
+import { createAthletes } from './athletes3d'
+
+function paint(size: number, art: (ctx: CanvasRenderingContext2D) => void) {
+  const c = document.createElement('canvas')
+  c.width = c.height = size
+  art(c.getContext('2d')!)
+  const tx = new T.CanvasTexture(c)
+  tx.colorSpace = T.SRGBColorSpace
+  return tx
+}
+
+function ballMesh() {
+  // Twelve pentagonal panels on the vertices of an icosahedron.
+  const map = paint(512, (g) => {
+    const panels = new T.IcosahedronGeometry(1, 0)
+    const v = panels.getAttribute('position')
+    const points: T.Vector3[] = []
+    for (let i = 0; i < v.count; i++) {
+      const point = new T.Vector3().fromBufferAttribute(v, i)
+      if (!points.some((p) => p.distanceTo(point) < 0.0001)) points.push(point)
+    }
+    g.fillStyle = '#f9fcff'
+    g.fillRect(0, 0, 512, 512)
+    g.fillStyle = '#0b1a34'
+    const v3 = new T.Vector3()
+    for (let j = 0; j < 512; j++) {
+      const polar = ((j + 0.5) / 512) * Math.PI
+      for (let i = 0; i < 512; i++) {
+        const a = (i / 256) * Math.PI
+        v3.set(-Math.cos(a) * Math.sin(polar), Math.cos(polar), Math.sin(a) * Math.sin(polar))
+        let best = -2,
+          second = -2
+        for (const p of points) {
+          const d = v3.dot(p)
+          if (d > best) {
+            second = best
+            best = d
+          } else if (d > second) second = d
+        }
+        if (best - second > 0.291 || best - second < 0.012) g.fillRect(i, j, 1, 1)
+      }
+    }
+    panels.dispose()
+  })
+  map.anisotropy = 4
+  const mesh = new T.Mesh(
+    new T.SphereGeometry(0.12, 22, 14),
+    new T.MeshPhongMaterial({ map, emissive: 0x292b30, shininess: 22 }),
+  )
+  return mesh
+}
+
+export function createMatchScene(canvas: HTMLCanvasElement, tag: HTMLSpanElement) {
+  const gl = canvas.getContext('webgl2', {
+    alpha: false,
+    antialias: true,
+    powerPreference: 'high-performance',
+  })
+  if (!gl) throw Error('WebGL 2 indisponível')
+  const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true, alpha: false })
+  renderer.setPixelRatio(1)
+  renderer.outputColorSpace = T.SRGBColorSpace
+  const scene = new T.Scene()
+  scene.background = new T.Color(0x0a162f)
+  scene.fog = new T.FogExp2(0x243963, 0.0047)
+  const camera = new T.PerspectiveCamera(36, 700 / 384, 0.1, 320)
+  const sky = new T.HemisphereLight(0xf0f7ff, 0x99a9a3, 1.73)
+  const key = new T.DirectionalLight(0xfff1d8, 2.47)
+  key.position.set(20.3, 35, -11.9)
+  const rim = new T.DirectionalLight(0xc1dfff, 1.68)
+  rim.position.set(-20, 10, 28)
+  scene.add(sky, key, rim)
+  const turf = buildTurf(scene)
+  const stands = buildStands(scene)
+  const athletes = createAthletes(scene)
+  const ball = ballMesh()
+  scene.add(ball)
+
+  const point = new T.Vector3()
+  let w = 0,
+    h = 0
+  const size = () => {
+    const width = canvas.clientWidth,
+      height = canvas.clientHeight
+    if (!width || !height) return
+    const density = Math.min(2.1, Math.max(1.15, devicePixelRatio || 1), 1560 / width)
+    const nextW = Math.round(width * density),
+      nextH = Math.round(height * density)
+    if (nextW === w && nextH === h) return
+    w = nextW
+    h = nextH
+    renderer.setSize(w, h, false)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+  }
+  size()
+  const render = (
+    frame: PitchFrame,
+    minute: number,
+    focus: { x: number; y: number },
+    mode: Angle,
+    orbit: Orbit,
+    kits: Kit[],
+    players: Record<string, Player>,
+  ) => {
+    if (!w) size()
+    const rig = matchRig(mode, focus, frame.ball, orbit)
+    if (camera.fov !== rig.fov) {
+      camera.fov = rig.fov
+      camera.updateProjectionMatrix()
+    }
+    camera.position.set(...rig.eye)
+    camera.lookAt(...rig.aim)
+    const b = frame.ball
+    const k = mode === 'Tática' ? 3.4 : mode === 'Perto' ? 1.04 : 1.33
+    ball.scale.setScalar(k)
+    ball.position.set(b.x, b.z + 0.12 * k, b.y)
+    ball.rotation.set(b.y * 8, b.z * 2.2, -b.x * 8)
+    stands.update(minute)
+    turf.update(frame, minute)
+    athletes.update(frame, minute, kits, players)
+
+    renderer.render(scene, camera)
+    const a = frame.actors[frame.active]
+    if (a) {
+      point.set(a.x, (a.physique?.height ?? 182) / 100 + 0.48 - Math.abs(a.dive) * 1.05, a.y).project(camera)
+      const px = (point.x + 1) * 50,
+        py = (1 - point.y) * 50
+      const visible =
+        point.z > 0 &&
+        point.z < 1 &&
+        px > 4 &&
+        px < 96 &&
+        py > 12 &&
+        py < 104 &&
+        (py > 35 || (px > 34 && px < 66))
+      tag.hidden = !visible
+      if (visible) {
+        const label = players[a.id]?.shortName ?? '#' + (a.slot + 1)
+        if (tag.textContent !== label) tag.textContent = label
+        tag.style.left = Math.min(88, Math.max(12, px)) + '%'
+        tag.style.top = py + '%'
+      }
+    } else tag.hidden = true
+  }
+  const dispose = () => {
+    turf.dispose()
+    stands.dispose()
+    athletes.dispose()
+
+    ball.geometry.dispose()
+    ball.material.map?.dispose()
+    ball.material.dispose()
+    renderer.dispose()
+    if (!gl.isContextLost()) renderer.forceContextLoss()
+  }
+  return { size, render, dispose }
+}

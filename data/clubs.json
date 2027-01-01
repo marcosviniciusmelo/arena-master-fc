@@ -16,7 +16,10 @@
         "valueDate": "2026-07-22",
         "photo": "/players/342229.png",
         "rating": 92,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 180,
+        "weightKg": 81,
+        "foot": "right"
       },
       {
         "id": "581678",
@@ -28,7 +31,10 @@
         "valueDate": "2026-07-22",
         "photo": "/players/581678.png",
         "rating": 91,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 186,
+        "weightKg": 75,
+        "foot": "right"
       },
       {
         "id": "371998",
@@ -40,7 +46,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/371998.png",
         "rating": 90,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 176,
+        "weightKg": 77,
+        "foot": "right"
       },
       {
         "id": "1390649",
@@ -52,7 +61,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/1390649.png",
         "rating": 89,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 180,
+        "weightKg": 76,
+        "foot": "right"
       },
       {
         "id": "861410",
@@ -64,7 +76,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/861410.png",
         "rating": 88,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 176,
+        "weightKg": 74,
+        "foot": "left"
       },
       {
         "id": "369081",
@@ -76,7 +91,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/369081.png",
         "rating": 88,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 182,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "413112",
@@ -88,7 +106,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/413112.png",
         "rating": 86,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 187,
+        "weightKg": 82,
+        "foot": "right"
       },
       {
         "id": "890290",
@@ -100,7 +121,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/890290.png",
         "rating": 87,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 195,
+        "weightKg": 87,
+        "foot": "both"
       },
       {
         "id": "284857",
@@ -112,7 +136,10 @@
         "valueDate": "2026-07-22",
         "photo": "/players/284857.png",
         "rating": 86,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 174,
+        "weightKg": 70,
+        "foot": "left"
       },
       {
         "id": "314353",
@@ -124,7 +151,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/314353.png",
         "rating": 87,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 180,
+        "weightKg": 72,
+        "foot": "right"
       },
       {
         "id": "640428",
@@ -136,7 +166,9 @@
         "valueDate": "2026-06-05",
         "photo": "/players/640428.png",
         "rating": 85,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 182,
+        "foot": "left"
       },
       {
         "id": "811778",
@@ -148,7 +180,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/811778.png",
         "rating": 85,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 186,
+        "weightKg": 78,
+        "foot": "left"
       },
       {
         "id": "357119",
@@ -160,7 +195,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/357119.png",
         "rating": 85,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 194,
+        "weightKg": 95,
+        "foot": "right"
       },
       {
         "id": "412363",
@@ -172,7 +210,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/412363.png",
         "rating": 84,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 174,
+        "weightKg": 63,
+        "foot": "right"
       },
       {
         "id": "1063338",
@@ -184,7 +225,9 @@
         "valueDate": "2026-10-05",
         "photo": "/players/1063338.png",
         "rating": 82,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 194,
+        "foot": "right"
       },
       {
         "id": "971570",
@@ -196,7 +239,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/971570.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 172,
+        "weightKg": 67,
+        "foot": "left"
       },
       {
         "id": "314678",
@@ -208,7 +254,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/314678.png",
         "rating": 81,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 170,
+        "weightKg": 68,
+        "foot": "both"
       },
       {
         "id": "321528",
@@ -220,7 +269,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/321528.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 188,
+        "weightKg": 80,
+        "foot": "right"
       },
       {
         "id": "241641",
@@ -232,7 +284,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/241641.png",
         "rating": 82,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 173,
+        "weightKg": 63,
+        "foot": "left"
       },
       {
         "id": "1375227",
@@ -244,7 +299,9 @@
         "valueDate": "2026-06-05",
         "photo": "/players/1375227.png",
         "rating": 78,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 179,
+        "foot": "right"
       },
       {
         "id": "935245",
@@ -256,7 +313,9 @@
         "valueDate": "2026-10-05",
         "photo": "/players/935245.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 184,
+        "foot": "right"
       },
       {
         "id": "401530",
@@ -268,7 +327,9 @@
         "valueDate": "2026-10-05",
         "photo": "/players/401530.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 186,
+        "foot": "right"
       },
       {
         "id": "108390",
@@ -280,7 +341,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/108390.png",
         "rating": 84,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 200,
+        "weightKg": 96,
+        "foot": "left"
       },
       {
         "id": "404839",
@@ -292,7 +356,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/404839.png",
         "rating": 80,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 191,
+        "weightKg": 80,
+        "foot": "right"
       },
       {
         "id": "86202",
@@ -304,7 +371,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/86202.png",
         "rating": 78,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 190,
+        "weightKg": 86,
+        "foot": "right"
       },
       {
         "id": "291417",
@@ -316,7 +386,9 @@
         "valueDate": "2026-06-05",
         "photo": "/players/291417.png",
         "rating": 77,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 180,
+        "foot": "left"
       }
     ]
   },
@@ -337,7 +409,10 @@
         "valueDate": "2026-07-22",
         "photo": "/players/937958.png",
         "rating": 92,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 183,
+        "weightKg": 63,
+        "foot": "left"
       },
       {
         "id": "683840",
@@ -349,7 +424,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/683840.png",
         "rating": 91,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 174,
+        "weightKg": 68,
+        "foot": "right"
       },
       {
         "id": "636703",
@@ -361,7 +439,9 @@
         "valueDate": "2026-10-05",
         "photo": "/players/636703.png",
         "rating": 89,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 176,
+        "foot": "right"
       },
       {
         "id": "962110",
@@ -373,7 +453,10 @@
         "valueDate": "2026-07-22",
         "photo": "/players/962110.png",
         "rating": 90,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 184,
+        "weightKg": 77,
+        "foot": "right"
       },
       {
         "id": "503733",
@@ -385,7 +468,10 @@
         "valueDate": "2026-07-22",
         "photo": "/players/503733.png",
         "rating": 86,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 183,
+        "weightKg": 68,
+        "foot": "right"
       },
       {
         "id": "411295",
@@ -397,7 +483,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/411295.png",
         "rating": 86,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 176,
+        "weightKg": 64,
+        "foot": "left"
       },
       {
         "id": "293385",
@@ -409,7 +498,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/293385.png",
         "rating": 85,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 179,
+        "weightKg": 72,
+        "foot": "right"
       },
       {
         "id": "357565",
@@ -421,7 +513,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/357565.png",
         "rating": 86,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "weightKg": 90,
+        "foot": "right"
       },
       {
         "id": "411975",
@@ -433,7 +528,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/411975.png",
         "rating": 86,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 181,
+        "weightKg": 82,
+        "foot": "right"
       },
       {
         "id": "466794",
@@ -445,7 +543,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/466794.png",
         "rating": 85,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 180,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "561613",
@@ -457,7 +558,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/561613.png",
         "rating": 87,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 193,
+        "weightKg": 86,
+        "foot": "right"
       },
       {
         "id": "636688",
@@ -469,7 +573,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/636688.png",
         "rating": 84,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 177,
+        "weightKg": 69,
+        "foot": "left"
       },
       {
         "id": "705395",
@@ -481,7 +588,9 @@
         "valueDate": "2026-10-05",
         "photo": "/players/705395.png",
         "rating": 84,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 186,
+        "foot": "left"
       },
       {
         "id": "496094",
@@ -493,7 +602,9 @@
         "valueDate": "2026-05-27",
         "photo": "/players/496094.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 180,
+        "foot": "left"
       },
       {
         "id": "1018920",
@@ -505,7 +616,9 @@
         "valueDate": "2026-10-05",
         "photo": "/players/1018920.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 193,
+        "foot": "left"
       },
       {
         "id": "326330",
@@ -517,7 +630,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/326330.png",
         "rating": 82,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 181,
+        "weightKg": 74,
+        "foot": "right"
       },
       {
         "id": "646740",
@@ -529,7 +645,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/646740.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 173,
+        "weightKg": 70,
+        "foot": "right"
       },
       {
         "id": "1018912",
@@ -541,7 +660,9 @@
         "valueDate": "2026-10-05",
         "photo": "/players/1018912.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 175,
+        "foot": "right"
       },
       {
         "id": "363205",
@@ -553,7 +674,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/363205.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 175,
+        "weightKg": 72,
+        "foot": "right"
       },
       {
         "id": "196948",
@@ -565,7 +689,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/196948.png",
         "rating": 77,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 189,
+        "weightKg": 74,
+        "foot": "right"
       },
       {
         "id": "1259085",
@@ -577,7 +704,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/1259085.png",
         "rating": 72,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 182,
+        "weightKg": 76,
+        "foot": "both"
       },
       {
         "id": "1105549",
@@ -589,7 +719,9 @@
         "valueDate": "2026-10-05",
         "photo": "/players/1105549.png",
         "rating": 72,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 185,
+        "foot": "right"
       },
       {
         "id": "792331",
@@ -601,7 +733,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/792331.png",
         "rating": 73,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 173,
+        "weightKg": 70,
+        "foot": "left"
       },
       {
         "id": "182712",
@@ -613,7 +748,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/182712.png",
         "rating": 79,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 182,
+        "weightKg": 66,
+        "foot": "right"
       },
       {
         "id": "938154",
@@ -625,7 +763,9 @@
         "valueDate": "2026-10-05",
         "photo": "/players/938154.png",
         "rating": 70,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 180,
+        "foot": "right"
       },
       {
         "id": "205927",
@@ -637,7 +777,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/205927.png",
         "rating": 75,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 188,
+        "weightKg": 79,
+        "foot": "right"
       },
       {
         "id": "44058",
@@ -649,7 +792,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/44058.png",
         "rating": 77,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 195,
+        "weightKg": 90,
+        "foot": "right"
       }
     ]
   },
@@ -670,7 +816,10 @@
         "valueDate": "2026-07-22",
         "photo": "/players/418560.png",
         "rating": 92,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 195,
+        "weightKg": 94,
+        "foot": "left"
       },
       {
         "id": "567576",
@@ -682,7 +831,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/567576.png",
         "rating": 89,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 179,
+        "weightKg": 69,
+        "foot": "right"
       },
       {
         "id": "648195",
@@ -694,7 +846,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/648195.png",
         "rating": 89,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 178,
+        "weightKg": 83,
+        "foot": "right"
       },
       {
         "id": "607223",
@@ -706,7 +861,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/607223.png",
         "rating": 89,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 177,
+        "weightKg": 80,
+        "foot": "both"
       },
       {
         "id": "1097139",
@@ -718,7 +876,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/1097139.png",
         "rating": 87,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 185,
+        "weightKg": 75,
+        "foot": "right"
       },
       {
         "id": "583255",
@@ -730,7 +891,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/583255.png",
         "rating": 86,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 185,
+        "weightKg": 74,
+        "foot": "both"
       },
       {
         "id": "475959",
@@ -742,7 +906,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/475959.png",
         "rating": 88,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 185,
+        "weightKg": 84,
+        "foot": "left"
       },
       {
         "id": "486049",
@@ -754,7 +921,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/486049.png",
         "rating": 86,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 173,
+        "weightKg": 82,
+        "foot": "right"
       },
       {
         "id": "392757",
@@ -766,7 +936,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/392757.png",
         "rating": 88,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 182,
+        "weightKg": 82,
+        "foot": "right"
       },
       {
         "id": "743413",
@@ -778,7 +951,9 @@
         "valueDate": "2026-06-03",
         "photo": "/players/743413.png",
         "rating": 87,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 193,
+        "foot": "left"
       },
       {
         "id": "623570",
@@ -790,7 +965,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/623570.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 180,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "406635",
@@ -802,7 +980,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/406635.png",
         "rating": 87,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 171,
+        "weightKg": 71,
+        "foot": "left"
       },
       {
         "id": "763079",
@@ -814,7 +995,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/763079.png",
         "rating": 85,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 186,
+        "weightKg": 83,
+        "foot": "right"
       },
       {
         "id": "258004",
@@ -826,7 +1010,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/258004.png",
         "rating": 86,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 187,
+        "weightKg": 86,
+        "foot": "right"
       },
       {
         "id": "315858",
@@ -838,7 +1025,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/315858.png",
         "rating": 88,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 196,
+        "weightKg": 92,
+        "foot": "right"
       },
       {
         "id": "601883",
@@ -850,7 +1040,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/601883.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 183,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "578391",
@@ -862,7 +1055,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/578391.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 180,
+        "weightKg": 80,
+        "foot": "left"
       },
       {
         "id": "1082631",
@@ -874,7 +1070,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/1082631.png",
         "rating": 80,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 174,
+        "weightKg": 70,
+        "foot": "left"
       },
       {
         "id": "1005575",
@@ -886,7 +1085,9 @@
         "valueDate": "2026-06-05",
         "photo": "/players/1005575.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 186,
+        "foot": "right"
       },
       {
         "id": "701057",
@@ -898,7 +1099,9 @@
         "valueDate": "2026-10-07",
         "photo": "/players/701057.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 170,
+        "foot": "right"
       },
       {
         "id": "51471",
@@ -910,7 +1113,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/51471.png",
         "rating": 77,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 178,
+        "weightKg": 81,
+        "foot": "right"
       },
       {
         "id": "1187640",
@@ -922,7 +1128,9 @@
         "valueDate": "2026-09-02",
         "photo": "/players/1187640.png",
         "rating": 72,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 174,
+        "foot": "left"
       },
       {
         "id": "229604",
@@ -934,7 +1142,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/229604.png",
         "rating": 75,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 189,
+        "weightKg": 80,
+        "foot": "right"
       },
       {
         "id": "116648",
@@ -946,7 +1157,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/116648.png",
         "rating": 65,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 193,
+        "weightKg": 82,
+        "foot": "right"
       }
     ]
   },
@@ -967,7 +1181,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/708265.png",
         "rating": 87,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 187,
+        "weightKg": 72,
+        "foot": "right"
       },
       {
         "id": "451276",
@@ -979,7 +1196,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/451276.png",
         "rating": 88,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 187,
+        "weightKg": 74,
+        "foot": "right"
       },
       {
         "id": "349066",
@@ -991,7 +1211,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/349066.png",
         "rating": 87,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 190,
+        "weightKg": 74,
+        "foot": "right"
       },
       {
         "id": "598577",
@@ -1003,7 +1226,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/598577.png",
         "rating": 88,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 177,
+        "weightKg": 73,
+        "foot": "right"
       },
       {
         "id": "709726",
@@ -1015,7 +1241,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/709726.png",
         "rating": 86,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "weightKg": 76,
+        "foot": "right"
       },
       {
         "id": "434675",
@@ -1027,7 +1256,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/434675.png",
         "rating": 86,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 193,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "478573",
@@ -1039,7 +1271,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/478573.png",
         "rating": 86,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "weightKg": 83,
+        "foot": "right"
       },
       {
         "id": "534033",
@@ -1051,7 +1286,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/534033.png",
         "rating": 86,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 176,
+        "weightKg": 75,
+        "foot": "right"
       },
       {
         "id": "1004301",
@@ -1063,7 +1301,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/1004301.png",
         "rating": 87,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "weightKg": 77,
+        "foot": "right"
       },
       {
         "id": "1108466",
@@ -1075,7 +1316,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/1108466.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 170,
+        "weightKg": 68,
+        "foot": "right"
       },
       {
         "id": "935231",
@@ -1087,7 +1331,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/935231.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 173,
+        "weightKg": 70,
+        "foot": "right"
       },
       {
         "id": "730861",
@@ -1099,7 +1346,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/730861.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 180,
+        "weightKg": 71,
+        "foot": "left"
       },
       {
         "id": "484547",
@@ -1111,7 +1361,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/484547.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 172,
+        "weightKg": 65,
+        "foot": "right"
       },
       {
         "id": "502676",
@@ -1123,7 +1376,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/502676.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 197,
+        "weightKg": 90,
+        "foot": "left"
       },
       {
         "id": "1086619",
@@ -1135,7 +1391,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/1086619.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 196,
+        "weightKg": 84,
+        "foot": "right"
       },
       {
         "id": "480267",
@@ -1147,7 +1406,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/480267.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 192,
+        "weightKg": 81,
+        "foot": "right"
       },
       {
         "id": "624258",
@@ -1159,7 +1421,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/624258.png",
         "rating": 80,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 180,
+        "weightKg": 75,
+        "foot": "right"
       },
       {
         "id": "1045123",
@@ -1171,7 +1436,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/1045123.png",
         "rating": 77,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 180,
+        "weightKg": 75,
+        "foot": "right"
       },
       {
         "id": "105470",
@@ -1183,7 +1451,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/105470.png",
         "rating": 85,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 193,
+        "weightKg": 91,
+        "foot": "right"
       },
       {
         "id": "139208",
@@ -1195,7 +1466,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/139208.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 195,
+        "weightKg": 92,
+        "foot": "right"
       },
       {
         "id": "256178",
@@ -1207,7 +1481,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/256178.png",
         "rating": 79,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 188,
+        "weightKg": 77,
+        "foot": "right"
       },
       {
         "id": "341092",
@@ -1219,7 +1496,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/341092.png",
         "rating": 78,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 175,
+        "weightKg": 70,
+        "foot": "right"
       },
       {
         "id": "922462",
@@ -1231,7 +1511,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/922462.png",
         "rating": 72,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 182,
+        "weightKg": 68,
+        "foot": "right"
       },
       {
         "id": "486604",
@@ -1243,7 +1526,10 @@
         "valueDate": "2026-05-28",
         "photo": "/players/486604.png",
         "rating": 74,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "weightKg": 87,
+        "foot": "right"
       },
       {
         "id": "338070",
@@ -1255,7 +1541,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/338070.png",
         "rating": 74,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 179,
+        "weightKg": 77,
+        "foot": "left"
       },
       {
         "id": "226049",
@@ -1267,7 +1556,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/226049.png",
         "rating": 73,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 188,
+        "weightKg": 83,
+        "foot": "right"
       },
       {
         "id": "146310",
@@ -1279,7 +1571,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/146310.png",
         "rating": 70,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 178,
+        "weightKg": 77,
+        "foot": "right"
       },
       {
         "id": "845289",
@@ -1291,7 +1586,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/845289.png",
         "rating": 64,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 180,
+        "weightKg": 65,
+        "foot": "right"
       },
       {
         "id": "670861",
@@ -1303,7 +1601,9 @@
         "valueDate": "2026-05-28",
         "photo": "/players/670861.png",
         "rating": 64,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 181,
+        "foot": "left"
       },
       {
         "id": "939290",
@@ -1315,7 +1615,10 @@
         "valueDate": "2025-12-17",
         "photo": "/players/939290.png",
         "rating": 62,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 183,
+        "weightKg": 67,
+        "foot": "right"
       },
       {
         "id": "706815",
@@ -1327,7 +1630,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/706815.png",
         "rating": 63,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "weightKg": 80,
+        "foot": "left"
       }
     ]
   },
@@ -1348,7 +1654,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/357662.png",
         "rating": 89,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 188,
+        "weightKg": 76,
+        "foot": "right"
       },
       {
         "id": "433177",
@@ -1360,7 +1669,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/433177.png",
         "rating": 89,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 178,
+        "weightKg": 65,
+        "foot": "left"
       },
       {
         "id": "495666",
@@ -1372,7 +1684,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/495666.png",
         "rating": 90,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 192,
+        "weightKg": 85,
+        "foot": "right"
       },
       {
         "id": "316264",
@@ -1384,7 +1699,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/316264.png",
         "rating": 87,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 178,
+        "weightKg": 72,
+        "foot": "left"
       },
       {
         "id": "520624",
@@ -1396,7 +1714,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/520624.png",
         "rating": 86,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 182,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "435338",
@@ -1408,7 +1729,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/435338.png",
         "rating": 88,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "weightKg": 92,
+        "foot": "left"
       },
       {
         "id": "420243",
@@ -1420,7 +1744,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/420243.png",
         "rating": 87,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 179,
+        "weightKg": 71,
+        "foot": "right"
       },
       {
         "id": "423440",
@@ -1432,7 +1759,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/423440.png",
         "rating": 86,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 181,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "890721",
@@ -1444,7 +1774,9 @@
         "valueDate": "2026-10-07",
         "photo": "/players/890721.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 178,
+        "foot": "left"
       },
       {
         "id": "502821",
@@ -1456,7 +1788,9 @@
         "valueDate": "2026-10-07",
         "photo": "/players/502821.png",
         "rating": 87,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 188,
+        "foot": "left"
       },
       {
         "id": "479999",
@@ -1468,7 +1802,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/479999.png",
         "rating": 85,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 178,
+        "weightKg": 73,
+        "foot": "right"
       },
       {
         "id": "309400",
@@ -1480,7 +1817,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/309400.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 193,
+        "weightKg": 83,
+        "foot": "left"
       },
       {
         "id": "325443",
@@ -1492,7 +1832,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/325443.png",
         "rating": 84,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 189,
+        "weightKg": 90,
+        "foot": "right"
       },
       {
         "id": "413403",
@@ -1504,7 +1847,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/413403.png",
         "rating": 85,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 183,
+        "weightKg": 76,
+        "foot": "right"
       },
       {
         "id": "1187629",
@@ -1516,7 +1862,9 @@
         "valueDate": "2026-10-07",
         "photo": "/players/1187629.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 183,
+        "foot": "left"
       },
       {
         "id": "659813",
@@ -1528,7 +1876,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/659813.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 183,
+        "weightKg": 78,
+        "foot": "left"
       },
       {
         "id": "503987",
@@ -1540,7 +1891,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/503987.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 182,
+        "weightKg": 83,
+        "foot": "left"
       },
       {
         "id": "451677",
@@ -1552,7 +1906,10 @@
         "valueDate": "2026-06-04",
         "photo": "/players/451677.png",
         "rating": 82,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 179,
+        "weightKg": 69,
+        "foot": "right"
       },
       {
         "id": "646750",
@@ -1564,7 +1921,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/646750.png",
         "rating": 84,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 191,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "335721",
@@ -1576,7 +1936,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/335721.png",
         "rating": 84,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 186,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "262749",
@@ -1588,7 +1951,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/262749.png",
         "rating": 85,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 186,
+        "weightKg": 82,
+        "foot": "right"
       },
       {
         "id": "338424",
@@ -1600,7 +1966,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/338424.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 188,
+        "weightKg": 85,
+        "foot": "left"
       },
       {
         "id": "542586",
@@ -1612,7 +1981,9 @@
         "valueDate": "2026-10-07",
         "photo": "/players/542586.png",
         "rating": 77,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 197,
+        "foot": "left"
       },
       {
         "id": "192279",
@@ -1624,7 +1995,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/192279.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 188,
+        "weightKg": 88,
+        "foot": "right"
       }
     ]
   },
@@ -1645,7 +2019,10 @@
         "valueDate": "2026-10-02",
         "photo": "/players/566723.png",
         "rating": 91,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 180,
+        "weightKg": 76,
+        "foot": "left"
       },
       {
         "id": "792380",
@@ -1657,7 +2034,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/792380.png",
         "rating": 87,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 188,
+        "weightKg": 80,
+        "foot": "both"
       },
       {
         "id": "580195",
@@ -1669,7 +2049,10 @@
         "valueDate": "2026-10-02",
         "photo": "/players/580195.png",
         "rating": 87,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 184,
+        "weightKg": 69,
+        "foot": "right"
       },
       {
         "id": "344695",
@@ -1681,7 +2064,10 @@
         "valueDate": "2026-07-22",
         "photo": "/players/344695.png",
         "rating": 88,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 186,
+        "weightKg": 87,
+        "foot": "right"
       },
       {
         "id": "480692",
@@ -1693,7 +2079,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/480692.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 179,
+        "weightKg": 71,
+        "foot": "right"
       },
       {
         "id": "132098",
@@ -1705,7 +2094,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/132098.png",
         "rating": 86,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 188,
+        "weightKg": 91,
+        "foot": "right"
       },
       {
         "id": "1075147",
@@ -1717,7 +2109,9 @@
         "valueDate": "2026-05-27",
         "photo": "/players/1075147.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 168,
+        "foot": "left"
       },
       {
         "id": "702869",
@@ -1729,7 +2123,10 @@
         "valueDate": "2026-07-22",
         "photo": "/players/702869.png",
         "rating": 84,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 185,
+        "weightKg": 81,
+        "foot": "right"
       },
       {
         "id": "691892",
@@ -1741,7 +2138,10 @@
         "valueDate": "2026-07-22",
         "photo": "/players/691892.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 176,
+        "weightKg": 67,
+        "foot": "left"
       },
       {
         "id": "424204",
@@ -1753,7 +2153,10 @@
         "valueDate": "2026-10-02",
         "photo": "/players/424204.png",
         "rating": 85,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 183,
+        "weightKg": 77,
+        "foot": "left"
       },
       {
         "id": "822959",
@@ -1765,7 +2168,9 @@
         "valueDate": "2026-10-02",
         "photo": "/players/822959.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 180,
+        "foot": "left"
       },
       {
         "id": "483046",
@@ -1777,7 +2182,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/483046.png",
         "rating": 84,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 187,
+        "weightKg": 77,
+        "foot": "both"
       },
       {
         "id": "161056",
@@ -1789,7 +2197,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/161056.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 177,
+        "weightKg": 74,
+        "foot": "right"
       },
       {
         "id": "223967",
@@ -1801,7 +2212,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/223967.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 180,
+        "weightKg": 72,
+        "foot": "right"
       },
       {
         "id": "196357",
@@ -1813,7 +2227,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/196357.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 195,
+        "weightKg": 94,
+        "foot": "right"
       },
       {
         "id": "503482",
@@ -1825,7 +2242,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/503482.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "weightKg": 83,
+        "foot": "right"
       },
       {
         "id": "353892",
@@ -1837,7 +2257,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/353892.png",
         "rating": 80,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 188,
+        "weightKg": 84,
+        "foot": "left"
       },
       {
         "id": "607720",
@@ -1849,7 +2272,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/607720.png",
         "rating": 81,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 189,
+        "weightKg": 83,
+        "foot": "both"
       },
       {
         "id": "159471",
@@ -1861,7 +2287,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/159471.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 176,
+        "weightKg": 77,
+        "foot": "right"
       },
       {
         "id": "1497653",
@@ -1873,7 +2302,10 @@
         "valueDate": "2026-10-02",
         "photo": "/players/1497653.png",
         "rating": 72,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 180,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "475413",
@@ -1885,7 +2317,9 @@
         "valueDate": "2026-10-02",
         "photo": "/players/475413.png",
         "rating": 75,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 178,
+        "foot": "right"
       },
       {
         "id": "17259",
@@ -1897,7 +2331,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/17259.png",
         "rating": 79,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 193,
+        "weightKg": 92,
+        "foot": "right"
       },
       {
         "id": "40680",
@@ -1909,7 +2346,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/40680.png",
         "rating": 67,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 192,
+        "weightKg": 84,
+        "foot": "right"
       }
     ]
   },
@@ -1930,7 +2370,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/670681.png",
         "rating": 90,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 171,
+        "weightKg": 74,
+        "foot": "right"
       },
       {
         "id": "502670",
@@ -1942,7 +2385,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/502670.png",
         "rating": 90,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 183,
+        "weightKg": 70,
+        "foot": "both"
       },
       {
         "id": "487469",
@@ -1954,7 +2400,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/487469.png",
         "rating": 90,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 170,
+        "weightKg": 67,
+        "foot": "right"
       },
       {
         "id": "914562",
@@ -1966,7 +2415,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/914562.png",
         "rating": 89,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 181,
+        "weightKg": 81,
+        "foot": "right"
       },
       {
         "id": "288230",
@@ -1978,7 +2430,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/288230.png",
         "rating": 88,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 179,
+        "weightKg": 71,
+        "foot": "both"
       },
       {
         "id": "398073",
@@ -1990,7 +2445,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/398073.png",
         "rating": 88,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 180,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "616341",
@@ -2002,7 +2460,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/616341.png",
         "rating": 88,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 180,
+        "weightKg": 81,
+        "foot": "left"
       },
       {
         "id": "810092",
@@ -2014,7 +2475,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/810092.png",
         "rating": 87,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 176,
+        "weightKg": 74,
+        "foot": "right"
       },
       {
         "id": "661171",
@@ -2026,7 +2490,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/661171.png",
         "rating": 88,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 188,
+        "weightKg": 87,
+        "foot": "left"
       },
       {
         "id": "398184",
@@ -2038,7 +2505,10 @@
         "valueDate": "2026-07-22",
         "photo": "/players/398184.png",
         "rating": 84,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 183,
+        "weightKg": 81,
+        "foot": "right"
       },
       {
         "id": "745200",
@@ -2050,7 +2520,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/745200.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 183,
+        "weightKg": 70,
+        "foot": "left"
       },
       {
         "id": "659089",
@@ -2062,7 +2535,9 @@
         "valueDate": "2026-06-01",
         "photo": "/players/659089.png",
         "rating": 84,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 189,
+        "foot": "right"
       },
       {
         "id": "748804",
@@ -2074,7 +2549,9 @@
         "valueDate": "2026-09-24",
         "photo": "/players/748804.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 176,
+        "foot": "right"
       },
       {
         "id": "903693",
@@ -2086,7 +2563,9 @@
         "valueDate": "2026-06-01",
         "photo": "/players/903693.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 183,
+        "foot": "both"
       },
       {
         "id": "350219",
@@ -2098,7 +2577,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/350219.png",
         "rating": 82,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 188,
+        "weightKg": 82,
+        "foot": "left"
       },
       {
         "id": "318470",
@@ -2110,7 +2592,9 @@
         "valueDate": "2026-06-01",
         "photo": "/players/318470.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 192,
+        "foot": "right"
       },
       {
         "id": "181767",
@@ -2122,7 +2606,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/181767.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 183,
+        "weightKg": 79,
+        "foot": "right"
       },
       {
         "id": "872171",
@@ -2134,7 +2621,9 @@
         "valueDate": "2026-06-01",
         "photo": "/players/872171.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 186,
+        "foot": "left"
       },
       {
         "id": "463600",
@@ -2146,7 +2635,9 @@
         "valueDate": "2026-09-24",
         "photo": "/players/463600.png",
         "rating": 84,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 189,
+        "foot": "right"
       },
       {
         "id": "281963",
@@ -2158,7 +2649,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/281963.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 184,
+        "weightKg": 80,
+        "foot": "left"
       },
       {
         "id": "1071596",
@@ -2170,7 +2664,9 @@
         "valueDate": "2026-09-24",
         "photo": "/players/1071596.png",
         "rating": 76,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 180,
+        "foot": "right"
       },
       {
         "id": "126664",
@@ -2182,7 +2678,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/126664.png",
         "rating": 76,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 178,
+        "weightKg": 72,
+        "foot": "left"
       },
       {
         "id": "1053208",
@@ -2194,7 +2693,9 @@
         "valueDate": "2026-09-24",
         "photo": "/players/1053208.png",
         "rating": 71,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 182,
+        "foot": "right"
       },
       {
         "id": "1074986",
@@ -2206,7 +2707,9 @@
         "valueDate": "2026-05-26",
         "photo": "/players/1074986.png",
         "rating": 61,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 192,
+        "foot": "right"
       },
       {
         "id": "1193405",
@@ -2218,7 +2721,9 @@
         "valueDate": "2026-06-01",
         "photo": "/players/1193405.png",
         "rating": 60,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 181,
+        "foot": "right"
       }
     ]
   },
@@ -2239,7 +2744,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/406625.png",
         "rating": 87,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 174,
+        "weightKg": 80,
+        "foot": "right"
       },
       {
         "id": "315853",
@@ -2251,7 +2759,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/315853.png",
         "rating": 87,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 190,
+        "weightKg": 75,
+        "foot": "left"
       },
       {
         "id": "198116",
@@ -2263,7 +2774,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/198116.png",
         "rating": 85,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 175,
+        "weightKg": 75,
+        "foot": "left"
       },
       {
         "id": "318528",
@@ -2275,7 +2789,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/318528.png",
         "rating": 84,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 192,
+        "weightKg": 88,
+        "foot": "right"
       },
       {
         "id": "255942",
@@ -2287,7 +2804,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/255942.png",
         "rating": 84,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 175,
+        "weightKg": 68,
+        "foot": "right"
       },
       {
         "id": "930781",
@@ -2299,7 +2819,9 @@
         "valueDate": "2026-09-22",
         "photo": "/players/930781.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 191,
+        "foot": "right"
       },
       {
         "id": "441986",
@@ -2311,7 +2833,9 @@
         "valueDate": "2026-05-29",
         "photo": "/players/441986.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 196,
+        "foot": "right"
       },
       {
         "id": "668207",
@@ -2323,7 +2847,10 @@
         "valueDate": "2026-07-22",
         "photo": "/players/668207.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 183,
+        "weightKg": 68,
+        "foot": "right"
       },
       {
         "id": "827734",
@@ -2335,7 +2862,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/827734.png",
         "rating": 81,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 189,
+        "weightKg": 83,
+        "foot": "right"
       },
       {
         "id": "433188",
@@ -2347,7 +2877,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/433188.png",
         "rating": 82,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 185,
+        "weightKg": 75,
+        "foot": "right"
       },
       {
         "id": "483348",
@@ -2359,7 +2892,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/483348.png",
         "rating": 83,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 184,
+        "weightKg": 71,
+        "foot": "right"
       },
       {
         "id": "780136",
@@ -2371,7 +2907,10 @@
         "valueDate": "2026-06-04",
         "photo": "/players/780136.png",
         "rating": 81,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 185,
+        "weightKg": 82,
+        "foot": "right"
       },
       {
         "id": "711976",
@@ -2383,7 +2922,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/711976.png",
         "rating": 80,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 187,
+        "weightKg": 82,
+        "foot": "left"
       },
       {
         "id": "585982",
@@ -2395,7 +2937,9 @@
         "valueDate": "2026-05-29",
         "photo": "/players/585982.png",
         "rating": 81,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 184,
+        "foot": "left"
       },
       {
         "id": "691316",
@@ -2407,7 +2951,9 @@
         "valueDate": "2026-09-22",
         "photo": "/players/691316.png",
         "rating": 78,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 181,
+        "foot": "right"
       },
       {
         "id": "284730",
@@ -2419,7 +2965,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/284730.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 188,
+        "weightKg": 95,
+        "foot": "right"
       },
       {
         "id": "126414",
@@ -2431,7 +2980,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/126414.png",
         "rating": 78,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 178,
+        "weightKg": 75,
+        "foot": "right"
       },
       {
         "id": "353366",
@@ -2443,7 +2995,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/353366.png",
         "rating": 79,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 186,
+        "weightKg": 81,
+        "foot": "right"
       },
       {
         "id": "186590",
@@ -2455,7 +3010,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/186590.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 188,
+        "weightKg": 82,
+        "foot": "right"
       },
       {
         "id": "388516",
@@ -2467,7 +3025,9 @@
         "valueDate": "2026-05-29",
         "photo": "/players/388516.png",
         "rating": 78,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 191,
+        "foot": "right"
       },
       {
         "id": "181136",
@@ -2479,7 +3039,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/181136.png",
         "rating": 77,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 180,
+        "weightKg": 75,
+        "foot": "both"
       },
       {
         "id": "55735",
@@ -2491,7 +3054,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/55735.png",
         "rating": 74,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 177,
+        "weightKg": 72,
+        "foot": "both"
       },
       {
         "id": "197929",
@@ -2503,7 +3069,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/197929.png",
         "rating": 74,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 194,
+        "weightKg": 84,
+        "foot": "right"
       },
       {
         "id": "70580",
@@ -2515,7 +3084,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/70580.png",
         "rating": 65,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 188,
+        "weightKg": 80,
+        "foot": "right"
       }
     ]
   },
@@ -2536,7 +3108,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/627442.png",
         "rating": 86,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 195,
+        "weightKg": 84,
+        "foot": "right"
       },
       {
         "id": "413039",
@@ -2548,7 +3123,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/413039.png",
         "rating": 86,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 171,
+        "weightKg": 63,
+        "foot": "left"
       },
       {
         "id": "820374",
@@ -2560,7 +3138,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/820374.png",
         "rating": 86,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 184,
+        "weightKg": 71,
+        "foot": "right"
       },
       {
         "id": "517894",
@@ -2572,7 +3153,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/517894.png",
         "rating": 86,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 183,
+        "weightKg": 82,
+        "foot": "right"
       },
       {
         "id": "973085",
@@ -2584,7 +3168,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/973085.png",
         "rating": 85,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 179,
+        "weightKg": 73,
+        "foot": "left"
       },
       {
         "id": "536835",
@@ -2596,7 +3183,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/536835.png",
         "rating": 83,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 173,
+        "weightKg": 72,
+        "foot": "left"
       },
       {
         "id": "743600",
@@ -2608,7 +3198,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/743600.png",
         "rating": 83,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 180,
+        "weightKg": 74,
+        "foot": "right"
       },
       {
         "id": "923831",
@@ -2620,7 +3213,9 @@
         "valueDate": "2026-10-07",
         "photo": "/players/923831.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "foot": "right"
       },
       {
         "id": "480762",
@@ -2632,7 +3227,10 @@
         "valueDate": "2026-07-22",
         "photo": "/players/480762.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 175,
+        "weightKg": 78,
+        "foot": "left"
       },
       {
         "id": "249565",
@@ -2644,7 +3242,10 @@
         "valueDate": "2026-07-22",
         "photo": "/players/249565.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 176,
+        "weightKg": 72,
+        "foot": "right"
       },
       {
         "id": "240306",
@@ -2656,7 +3257,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/240306.png",
         "rating": 83,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 183,
+        "weightKg": 64,
+        "foot": "right"
       },
       {
         "id": "258923",
@@ -2668,7 +3272,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/258923.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 185,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "926952",
@@ -2680,7 +3287,9 @@
         "valueDate": "2026-06-03",
         "photo": "/players/926952.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 185,
+        "foot": "left"
       },
       {
         "id": "503883",
@@ -2692,7 +3301,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/503883.png",
         "rating": 86,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 193,
+        "weightKg": 88,
+        "foot": "right"
       },
       {
         "id": "1078163",
@@ -2704,7 +3316,9 @@
         "valueDate": "2026-06-03",
         "photo": "/players/1078163.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 189,
+        "foot": "left"
       },
       {
         "id": "357147",
@@ -2716,7 +3330,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/357147.png",
         "rating": 82,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 184,
+        "weightKg": 82,
+        "foot": "right"
       },
       {
         "id": "346483",
@@ -2728,7 +3345,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/346483.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 181,
+        "weightKg": 76,
+        "foot": "right"
       },
       {
         "id": "326031",
@@ -2740,7 +3360,9 @@
         "valueDate": "2026-10-07",
         "photo": "/players/326031.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 189,
+        "foot": "right"
       },
       {
         "id": "435648",
@@ -2752,7 +3374,9 @@
         "valueDate": "2026-06-03",
         "photo": "/players/435648.png",
         "rating": 79,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 193,
+        "foot": "right"
       },
       {
         "id": "476701",
@@ -2764,7 +3388,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/476701.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 182,
+        "weightKg": 75,
+        "foot": "right"
       },
       {
         "id": "340456",
@@ -2776,7 +3403,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/340456.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 183,
+        "weightKg": 79,
+        "foot": "right"
       },
       {
         "id": "926309",
@@ -2788,7 +3418,9 @@
         "valueDate": "2026-10-07",
         "photo": "/players/926309.png",
         "rating": 74,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 167,
+        "foot": "left"
       },
       {
         "id": "177907",
@@ -2800,7 +3432,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/177907.png",
         "rating": 80,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 194,
+        "weightKg": 90,
+        "foot": "right"
       },
       {
         "id": "183288",
@@ -2812,7 +3447,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/183288.png",
         "rating": 78,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 178,
+        "weightKg": 75,
+        "foot": "left"
       },
       {
         "id": "1011738",
@@ -2824,7 +3462,9 @@
         "valueDate": "2026-10-07",
         "photo": "/players/1011738.png",
         "rating": 72,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 181,
+        "foot": "left"
       },
       {
         "id": "1049911",
@@ -2836,7 +3476,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/1049911.png",
         "rating": 66,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 183,
+        "weightKg": 72,
+        "foot": "right"
       },
       {
         "id": "99397",
@@ -2848,7 +3491,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/99397.png",
         "rating": 65,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "weightKg": 74,
+        "foot": "right"
       },
       {
         "id": "34130",
@@ -2860,7 +3506,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/34130.png",
         "rating": 66,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 188,
+        "weightKg": 85,
+        "foot": "right"
       }
     ]
   },
@@ -2881,7 +3530,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/503743.png",
         "rating": 89,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 187,
+        "weightKg": 80,
+        "foot": "right"
       },
       {
         "id": "568177",
@@ -2893,7 +3545,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/568177.png",
         "rating": 89,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 185,
+        "weightKg": 76,
+        "foot": "left"
       },
       {
         "id": "626724",
@@ -2905,7 +3560,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/626724.png",
         "rating": 87,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 186,
+        "weightKg": 69,
+        "foot": "right"
       },
       {
         "id": "687626",
@@ -2917,7 +3575,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/687626.png",
         "rating": 88,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 178,
+        "weightKg": 80,
+        "foot": "right"
       },
       {
         "id": "1056993",
@@ -2929,7 +3590,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/1056993.png",
         "rating": 86,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 178,
+        "weightKg": 62,
+        "foot": "left"
       },
       {
         "id": "434224",
@@ -2941,7 +3605,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/434224.png",
         "rating": 86,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "weightKg": 83,
+        "foot": "right"
       },
       {
         "id": "487465",
@@ -2953,7 +3620,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/487465.png",
         "rating": 84,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 174,
+        "weightKg": 78,
+        "foot": "left"
       },
       {
         "id": "472423",
@@ -2965,7 +3635,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/472423.png",
         "rating": 87,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 180,
+        "weightKg": 92,
+        "foot": "right"
       },
       {
         "id": "614258",
@@ -2977,7 +3650,9 @@
         "valueDate": "2026-06-03",
         "photo": "/players/614258.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 187,
+        "foot": "left"
       },
       {
         "id": "904802",
@@ -2989,7 +3664,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/904802.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 182,
+        "weightKg": 77,
+        "foot": "left"
       },
       {
         "id": "895937",
@@ -3001,7 +3679,9 @@
         "valueDate": "2026-10-07",
         "photo": "/players/895937.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 186,
+        "foot": "both"
       },
       {
         "id": "1138758",
@@ -3013,7 +3693,10 @@
         "valueDate": "2026-05-28",
         "photo": "/players/1138758.png",
         "rating": 82,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 172,
+        "weightKg": 68,
+        "foot": "left"
       },
       {
         "id": "849410",
@@ -3025,7 +3708,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/849410.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 170,
+        "weightKg": 67,
+        "foot": "left"
       },
       {
         "id": "620322",
@@ -3037,7 +3723,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/620322.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 178,
+        "weightKg": 77,
+        "foot": "right"
       },
       {
         "id": "475411",
@@ -3049,7 +3738,9 @@
         "valueDate": "2026-10-07",
         "photo": "/players/475411.png",
         "rating": 84,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 188,
+        "foot": "right"
       },
       {
         "id": "1004708",
@@ -3061,7 +3752,9 @@
         "valueDate": "2026-10-07",
         "photo": "/players/1004708.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "foot": "right"
       },
       {
         "id": "670882",
@@ -3073,7 +3766,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/670882.png",
         "rating": 80,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 178,
+        "weightKg": 69,
+        "foot": "right"
       },
       {
         "id": "834397",
@@ -3085,7 +3781,9 @@
         "valueDate": "2026-06-01",
         "photo": "/players/834397.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 200,
+        "foot": "left"
       },
       {
         "id": "628451",
@@ -3097,7 +3795,9 @@
         "valueDate": "2026-10-07",
         "photo": "/players/628451.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 181,
+        "foot": "right"
       },
       {
         "id": "559328",
@@ -3109,7 +3809,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/559328.png",
         "rating": 78,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 196,
+        "weightKg": 82,
+        "foot": "right"
       },
       {
         "id": "596122",
@@ -3121,7 +3824,9 @@
         "valueDate": "2026-10-07",
         "photo": "/players/596122.png",
         "rating": 79,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 174,
+        "foot": "left"
       },
       {
         "id": "1145504",
@@ -3133,7 +3838,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/1145504.png",
         "rating": 76,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 186,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "111873",
@@ -3145,7 +3853,10 @@
         "valueDate": "2026-10-07",
         "photo": "/players/111873.png",
         "rating": 80,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 195,
+        "weightKg": 98,
+        "foot": "right"
       },
       {
         "id": "67063",
@@ -3157,7 +3868,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/67063.png",
         "rating": 70,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 185,
+        "weightKg": 72,
+        "foot": "right"
       },
       {
         "id": "656316",
@@ -3169,7 +3883,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/656316.png",
         "rating": 73,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 193,
+        "weightKg": 88,
+        "foot": "right"
       },
       {
         "id": "1353008",
@@ -3181,7 +3898,9 @@
         "valueDate": "2026-10-07",
         "photo": "/players/1353008.png",
         "rating": 65,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 187,
+        "foot": "right"
       },
       {
         "id": "61651",
@@ -3193,7 +3912,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/61651.png",
         "rating": 72,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 182,
+        "weightKg": 82,
+        "foot": "right"
       },
       {
         "id": "731466",
@@ -3205,7 +3927,9 @@
         "valueDate": "2026-06-03",
         "photo": "/players/731466.png",
         "rating": 63,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 189,
+        "foot": "right"
       }
     ]
   },
@@ -3226,7 +3950,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/576024.png",
         "rating": 88,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 170,
+        "weightKg": 73,
+        "foot": "right"
       },
       {
         "id": "775605",
@@ -3238,7 +3965,9 @@
         "valueDate": "2026-10-05",
         "photo": "/players/775605.png",
         "rating": 86,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 181,
+        "foot": "right"
       },
       {
         "id": "844637",
@@ -3250,7 +3979,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/844637.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 191,
+        "weightKg": 86,
+        "foot": "right"
       },
       {
         "id": "461496",
@@ -3262,7 +3994,9 @@
         "valueDate": "2026-05-28",
         "photo": "/players/461496.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 185,
+        "foot": "right"
       },
       {
         "id": "548111",
@@ -3274,7 +4008,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/548111.png",
         "rating": 83,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 172,
+        "weightKg": 65,
+        "foot": "right"
       },
       {
         "id": "406040",
@@ -3286,7 +4023,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/406040.png",
         "rating": 82,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 174,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "355915",
@@ -3298,7 +4038,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/355915.png",
         "rating": 85,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 185,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "742201",
@@ -3310,7 +4053,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/742201.png",
         "rating": 82,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 174,
+        "weightKg": 71,
+        "foot": "right"
       },
       {
         "id": "404418",
@@ -3322,7 +4068,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/404418.png",
         "rating": 83,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 188,
+        "weightKg": 82,
+        "foot": "left"
       },
       {
         "id": "557149",
@@ -3334,7 +4083,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/557149.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 173,
+        "weightKg": 72,
+        "foot": "left"
       },
       {
         "id": "533738",
@@ -3346,7 +4098,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/533738.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 178,
+        "weightKg": 80,
+        "foot": "both"
       },
       {
         "id": "193082",
@@ -3358,7 +4113,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/193082.png",
         "rating": 81,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 171,
+        "weightKg": 67,
+        "foot": "left"
       },
       {
         "id": "689505",
@@ -3370,7 +4128,9 @@
         "valueDate": "2026-06-05",
         "photo": "/players/689505.png",
         "rating": 78,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 186,
+        "foot": "right"
       },
       {
         "id": "282411",
@@ -3382,7 +4142,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/282411.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 183,
+        "weightKg": 75,
+        "foot": "right"
       },
       {
         "id": "961297",
@@ -3394,7 +4157,9 @@
         "valueDate": "2026-06-05",
         "photo": "/players/961297.png",
         "rating": 78,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 182,
+        "foot": "right"
       },
       {
         "id": "351809",
@@ -3406,7 +4171,9 @@
         "valueDate": "2026-10-05",
         "photo": "/players/351809.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 187,
+        "foot": "right"
       },
       {
         "id": "238407",
@@ -3418,7 +4185,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/238407.png",
         "rating": 76,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 196,
+        "weightKg": 96,
+        "foot": "left"
       },
       {
         "id": "121483",
@@ -3430,7 +4200,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/121483.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 188,
+        "weightKg": 87,
+        "foot": "right"
       },
       {
         "id": "889435",
@@ -3442,7 +4215,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/889435.png",
         "rating": 74,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 175,
+        "weightKg": 70,
+        "foot": "right"
       },
       {
         "id": "802046",
@@ -3454,7 +4230,10 @@
         "valueDate": "2026-10-05",
         "photo": "/players/802046.png",
         "rating": 70,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 175,
+        "weightKg": 71,
+        "foot": "both"
       },
       {
         "id": "74229",
@@ -3466,7 +4245,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/74229.png",
         "rating": 77,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 176,
+        "weightKg": 74,
+        "foot": "right"
       },
       {
         "id": "242359",
@@ -3478,7 +4260,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/242359.png",
         "rating": 75,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 193,
+        "weightKg": 94,
+        "foot": "right"
       },
       {
         "id": "945763",
@@ -3490,7 +4275,9 @@
         "valueDate": "2026-10-05",
         "photo": "/players/945763.png",
         "rating": 68,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 186,
+        "foot": "left"
       },
       {
         "id": "895330",
@@ -3502,7 +4289,9 @@
         "valueDate": "2026-06-23",
         "photo": "/players/895330.png",
         "rating": 65,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 193,
+        "foot": "left"
       }
     ]
   },
@@ -3523,7 +4312,10 @@
         "valueDate": "2026-10-02",
         "photo": "/players/406640.png",
         "rating": 85,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 190,
+        "weightKg": 89,
+        "foot": "right"
       },
       {
         "id": "388198",
@@ -3535,7 +4327,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/388198.png",
         "rating": 86,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 191,
+        "weightKg": 86,
+        "foot": "left"
       },
       {
         "id": "257814",
@@ -3547,7 +4342,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/257814.png",
         "rating": 86,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 196,
+        "weightKg": 91,
+        "foot": "right"
       },
       {
         "id": "796297",
@@ -3559,7 +4357,9 @@
         "valueDate": "2026-05-27",
         "photo": "/players/796297.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 191,
+        "foot": "right"
       },
       {
         "id": "890719",
@@ -3571,7 +4371,10 @@
         "valueDate": "2026-06-01",
         "photo": "/players/890719.png",
         "rating": 82,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 176,
+        "weightKg": 69,
+        "foot": "left"
       },
       {
         "id": "990148",
@@ -3583,7 +4386,9 @@
         "valueDate": "2026-06-04",
         "photo": "/players/990148.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 173,
+        "foot": "left"
       },
       {
         "id": "578392",
@@ -3595,7 +4400,10 @@
         "valueDate": "2026-10-02",
         "photo": "/players/578392.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 185,
+        "weightKg": 73,
+        "foot": "right"
       },
       {
         "id": "270541",
@@ -3607,7 +4415,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/270541.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 187,
+        "weightKg": 83,
+        "foot": "right"
       },
       {
         "id": "1075577",
@@ -3619,7 +4430,9 @@
         "valueDate": "2026-10-02",
         "photo": "/players/1075577.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 195,
+        "foot": "right"
       },
       {
         "id": "408574",
@@ -3631,7 +4444,9 @@
         "valueDate": "2026-05-28",
         "photo": "/players/408574.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 185,
+        "foot": "right"
       },
       {
         "id": "370789",
@@ -3643,7 +4458,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/370789.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 183,
+        "weightKg": 86,
+        "foot": "right"
       },
       {
         "id": "579287",
@@ -3655,7 +4473,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/579287.png",
         "rating": 80,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 183,
+        "weightKg": 72,
+        "foot": "left"
       },
       {
         "id": "505653",
@@ -3667,7 +4488,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/505653.png",
         "rating": 78,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 185,
+        "weightKg": 74,
+        "foot": "right"
       },
       {
         "id": "628331",
@@ -3679,7 +4503,9 @@
         "valueDate": "2026-06-04",
         "photo": "/players/628331.png",
         "rating": 78,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 178,
+        "foot": "both"
       },
       {
         "id": "1058359",
@@ -3691,7 +4517,9 @@
         "valueDate": "2026-10-02",
         "photo": "/players/1058359.png",
         "rating": 77,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 176,
+        "foot": "right"
       },
       {
         "id": "193004",
@@ -3703,7 +4531,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/193004.png",
         "rating": 79,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 189,
+        "weightKg": 82,
+        "foot": "right"
       },
       {
         "id": "659459",
@@ -3715,7 +4546,10 @@
         "valueDate": "2026-10-02",
         "photo": "/players/659459.png",
         "rating": 77,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 187,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "1275068",
@@ -3727,7 +4561,9 @@
         "valueDate": "2026-05-26",
         "photo": "/players/1275068.png",
         "rating": 75,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 184,
+        "foot": "left"
       },
       {
         "id": "1074990",
@@ -3739,7 +4575,9 @@
         "valueDate": "2026-05-27",
         "photo": "/players/1074990.png",
         "rating": 75,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 194,
+        "foot": "right"
       },
       {
         "id": "284732",
@@ -3751,7 +4589,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/284732.png",
         "rating": 75,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 187,
+        "weightKg": 84,
+        "foot": "left"
       },
       {
         "id": "106987",
@@ -3763,7 +4604,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/106987.png",
         "rating": 75,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 178,
+        "weightKg": 77,
+        "foot": "right"
       },
       {
         "id": "883007",
@@ -3775,7 +4619,10 @@
         "valueDate": "2026-10-02",
         "photo": "/players/883007.png",
         "rating": 71,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 188,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "1193849",
@@ -3787,7 +4634,9 @@
         "valueDate": "2026-10-02",
         "photo": "/players/1193849.png",
         "rating": 69,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 179,
+        "foot": "right"
       },
       {
         "id": "1185507",
@@ -3799,7 +4648,9 @@
         "valueDate": "2026-06-03",
         "photo": "/players/1185507.png",
         "rating": 68,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 176,
+        "foot": "right"
       },
       {
         "id": "119296",
@@ -3811,7 +4662,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/119296.png",
         "rating": 76,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 186,
+        "weightKg": 82,
+        "foot": "right"
       },
       {
         "id": "1311594",
@@ -3823,7 +4677,9 @@
         "valueDate": "2026-10-02",
         "photo": "/players/1311594.png",
         "rating": 64,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 186,
+        "foot": "right"
       },
       {
         "id": "76158",
@@ -3835,7 +4691,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/76158.png",
         "rating": 63,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 195,
+        "weightKg": 89,
+        "foot": "right"
       },
       {
         "id": "94192",
@@ -3847,7 +4706,9 @@
         "valueDate": "2026-05-27",
         "photo": "/players/94192.png",
         "rating": 62,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 194,
+        "foot": "right"
       },
       {
         "id": "1141179",
@@ -3859,7 +4720,9 @@
         "valueDate": "2026-06-17",
         "photo": "/players/1141179.png",
         "rating": 59,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 196,
+        "foot": "right"
       },
       {
         "id": "684116",
@@ -3871,7 +4734,9 @@
         "valueDate": "2025-12-19",
         "photo": "/players/684116.png",
         "rating": 60,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 198,
+        "foot": "right"
       }
     ]
   },
@@ -3892,7 +4757,10 @@
         "valueDate": "2026-07-22",
         "photo": "/players/550550.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 185,
+        "weightKg": 84,
+        "foot": "right"
       },
       {
         "id": "655006",
@@ -3904,7 +4772,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/655006.png",
         "rating": 83,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 179,
+        "weightKg": 72,
+        "foot": "left"
       },
       {
         "id": "574671",
@@ -3916,7 +4787,9 @@
         "valueDate": "2026-05-29",
         "photo": "/players/574671.png",
         "rating": 84,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 194,
+        "foot": "left"
       },
       {
         "id": "315779",
@@ -3928,7 +4801,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/315779.png",
         "rating": 82,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 177,
+        "weightKg": 73,
+        "foot": "right"
       },
       {
         "id": "618341",
@@ -3940,7 +4816,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/618341.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 185,
+        "weightKg": 80,
+        "foot": "right"
       },
       {
         "id": "741238",
@@ -3952,7 +4831,9 @@
         "valueDate": "2026-06-03",
         "photo": "/players/741238.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 174,
+        "foot": "left"
       },
       {
         "id": "490384",
@@ -3964,7 +4845,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/490384.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 191,
+        "weightKg": 84,
+        "foot": "right"
       },
       {
         "id": "608172",
@@ -3976,7 +4860,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/608172.png",
         "rating": 79,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 181,
+        "weightKg": 75,
+        "foot": "left"
       },
       {
         "id": "887638",
@@ -3988,7 +4875,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/887638.png",
         "rating": 80,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 193,
+        "weightKg": 86,
+        "foot": "left"
       },
       {
         "id": "964087",
@@ -4000,7 +4890,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/964087.png",
         "rating": 78,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 178,
+        "weightKg": 68,
+        "foot": "right"
       },
       {
         "id": "182906",
@@ -4012,7 +4905,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/182906.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 191,
+        "weightKg": 86,
+        "foot": "right"
       },
       {
         "id": "401922",
@@ -4024,7 +4920,9 @@
         "valueDate": "2026-09-22",
         "photo": "/players/401922.png",
         "rating": 78,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 172,
+        "foot": "left"
       },
       {
         "id": "182913",
@@ -4036,7 +4934,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/182913.png",
         "rating": 79,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 191,
+        "weightKg": 80,
+        "foot": "left"
       },
       {
         "id": "381950",
@@ -4048,7 +4949,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/381950.png",
         "rating": 78,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 180,
+        "weightKg": 72,
+        "foot": "right"
       },
       {
         "id": "503991",
@@ -4060,7 +4964,9 @@
         "valueDate": "2026-09-22",
         "photo": "/players/503991.png",
         "rating": 78,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 178,
+        "foot": "right"
       },
       {
         "id": "323167",
@@ -4072,7 +4978,9 @@
         "valueDate": "2026-05-29",
         "photo": "/players/323167.png",
         "rating": 79,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 185,
+        "foot": "right"
       },
       {
         "id": "1058368",
@@ -4084,7 +4992,9 @@
         "valueDate": "2026-05-29",
         "photo": "/players/1058368.png",
         "rating": 76,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 189,
+        "foot": "right"
       },
       {
         "id": "349599",
@@ -4096,7 +5006,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/349599.png",
         "rating": 78,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 175,
+        "weightKg": 77,
+        "foot": "left"
       },
       {
         "id": "1058363",
@@ -4108,7 +5021,9 @@
         "valueDate": "2026-09-22",
         "photo": "/players/1058363.png",
         "rating": 74,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 185,
+        "foot": "right"
       },
       {
         "id": "303254",
@@ -4120,7 +5035,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/303254.png",
         "rating": 79,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 185,
+        "weightKg": 79,
+        "foot": "right"
       },
       {
         "id": "202886",
@@ -4132,7 +5050,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/202886.png",
         "rating": 75,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 191,
+        "weightKg": 88,
+        "foot": "right"
       },
       {
         "id": "631007",
@@ -4144,7 +5065,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/631007.png",
         "rating": 71,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 186,
+        "weightKg": 68,
+        "foot": "right"
       },
       {
         "id": "27992",
@@ -4156,7 +5080,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/27992.png",
         "rating": 76,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 172,
+        "weightKg": 66,
+        "foot": "right"
       },
       {
         "id": "939745",
@@ -4168,7 +5095,9 @@
         "valueDate": "2026-09-22",
         "photo": "/players/939745.png",
         "rating": 69,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 197,
+        "foot": "right"
       },
       {
         "id": "1179195",
@@ -4180,7 +5109,9 @@
         "valueDate": "2026-05-26",
         "photo": "/players/1179195.png",
         "rating": 67,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "foot": "left"
       },
       {
         "id": "96254",
@@ -4192,7 +5123,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/96254.png",
         "rating": 66,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 193,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "1136279",
@@ -4204,7 +5138,9 @@
         "valueDate": "2026-09-22",
         "photo": "/players/1136279.png",
         "rating": 63,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "foot": "right"
       }
     ]
   },
@@ -4225,7 +5161,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/845654.png",
         "rating": 86,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 187,
+        "weightKg": 84,
+        "foot": "both"
       },
       {
         "id": "455661",
@@ -4237,7 +5176,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/455661.png",
         "rating": 84,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 198,
+        "weightKg": 84,
+        "foot": "right"
       },
       {
         "id": "516716",
@@ -4249,7 +5191,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/516716.png",
         "rating": 84,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 188,
+        "weightKg": 87,
+        "foot": "right"
       },
       {
         "id": "463618",
@@ -4261,7 +5206,9 @@
         "valueDate": "2026-09-22",
         "photo": "/players/463618.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 192,
+        "foot": "right"
       },
       {
         "id": "929994",
@@ -4273,7 +5220,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/929994.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 186,
+        "weightKg": 74,
+        "foot": "both"
       },
       {
         "id": "585949",
@@ -4285,7 +5235,9 @@
         "valueDate": "2026-05-29",
         "photo": "/players/585949.png",
         "rating": 83,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 182,
+        "foot": "right"
       },
       {
         "id": "487474",
@@ -4297,7 +5249,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/487474.png",
         "rating": 80,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 166,
+        "weightKg": 67,
+        "foot": "left"
       },
       {
         "id": "568693",
@@ -4309,7 +5264,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/568693.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 185,
+        "weightKg": 80,
+        "foot": "right"
       },
       {
         "id": "487969",
@@ -4321,7 +5279,9 @@
         "valueDate": "2026-09-22",
         "photo": "/players/487969.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 187,
+        "foot": "right"
       },
       {
         "id": "332697",
@@ -4333,7 +5293,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/332697.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 180,
+        "weightKg": 88,
+        "foot": "right"
       },
       {
         "id": "265088",
@@ -4345,7 +5308,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/265088.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 185,
+        "weightKg": 75,
+        "foot": "right"
       },
       {
         "id": "480116",
@@ -4357,7 +5323,9 @@
         "valueDate": "2026-05-29",
         "photo": "/players/480116.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 189,
+        "foot": "left"
       },
       {
         "id": "413565",
@@ -4369,7 +5337,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/413565.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 187,
+        "weightKg": 87,
+        "foot": "left"
       },
       {
         "id": "486031",
@@ -4381,7 +5352,10 @@
         "valueDate": "2026-06-05",
         "photo": "/players/486031.png",
         "rating": 79,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 180,
+        "weightKg": 80,
+        "foot": "left"
       },
       {
         "id": "447661",
@@ -4393,7 +5367,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/447661.png",
         "rating": 80,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 177,
+        "weightKg": 66,
+        "foot": "right"
       },
       {
         "id": "934878",
@@ -4405,7 +5382,9 @@
         "valueDate": "2026-05-29",
         "photo": "/players/934878.png",
         "rating": 77,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 188,
+        "foot": "right"
       },
       {
         "id": "459658",
@@ -4417,7 +5396,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/459658.png",
         "rating": 79,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 182,
+        "weightKg": 74,
+        "foot": "both"
       },
       {
         "id": "360518",
@@ -4429,7 +5411,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/360518.png",
         "rating": 79,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 185,
+        "weightKg": 84,
+        "foot": "left"
       },
       {
         "id": "251075",
@@ -4441,7 +5426,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/251075.png",
         "rating": 78,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 180,
+        "weightKg": 80,
+        "foot": "right"
       },
       {
         "id": "286047",
@@ -4453,7 +5441,9 @@
         "valueDate": "2026-09-22",
         "photo": "/players/286047.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 194,
+        "foot": "right"
       },
       {
         "id": "346551",
@@ -4465,7 +5455,9 @@
         "valueDate": "2026-05-27",
         "photo": "/players/346551.png",
         "rating": 79,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 195,
+        "foot": "right"
       },
       {
         "id": "496857",
@@ -4477,7 +5469,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/496857.png",
         "rating": 75,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 180,
+        "weightKg": 66,
+        "foot": "left"
       },
       {
         "id": "509022",
@@ -4489,7 +5484,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/509022.png",
         "rating": 77,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 190,
+        "weightKg": 84,
+        "foot": "right"
       },
       {
         "id": "216569",
@@ -4501,7 +5499,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/216569.png",
         "rating": 74,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 172,
+        "weightKg": 74,
+        "foot": "right"
       },
       {
         "id": "686965",
@@ -4513,7 +5514,9 @@
         "valueDate": "2026-05-29",
         "photo": "/players/686965.png",
         "rating": 74,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 186,
+        "foot": "left"
       },
       {
         "id": "162959",
@@ -4525,7 +5528,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/162959.png",
         "rating": 72,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 190,
+        "weightKg": 84,
+        "foot": "right"
       },
       {
         "id": "191891",
@@ -4537,7 +5543,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/191891.png",
         "rating": 73,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 186,
+        "weightKg": 78,
+        "foot": "left"
       },
       {
         "id": "111819",
@@ -4549,7 +5558,10 @@
         "valueDate": "2026-05-26",
         "photo": "/players/111819.png",
         "rating": 73,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "weightKg": 84,
+        "foot": "right"
       },
       {
         "id": "75411",
@@ -4561,7 +5573,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/75411.png",
         "rating": 62,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 194,
+        "weightKg": 72,
+        "foot": "left"
       }
     ]
   },
@@ -4582,7 +5597,9 @@
         "valueDate": "2026-05-29",
         "photo": "/players/610442.png",
         "rating": 84,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 191,
+        "foot": "left"
       },
       {
         "id": "315969",
@@ -4594,7 +5611,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/315969.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 193,
+        "weightKg": 88,
+        "foot": "right"
       },
       {
         "id": "830365",
@@ -4606,7 +5626,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/830365.png",
         "rating": 79,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 177,
+        "weightKg": 82,
+        "foot": "right"
       },
       {
         "id": "386446",
@@ -4618,7 +5641,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/386446.png",
         "rating": 82,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 190,
+        "weightKg": 86,
+        "foot": "left"
       },
       {
         "id": "703245",
@@ -4630,7 +5656,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/703245.png",
         "rating": 78,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 182,
+        "weightKg": 69,
+        "foot": "left"
       },
       {
         "id": "423744",
@@ -4642,7 +5671,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/423744.png",
         "rating": 78,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 170,
+        "weightKg": 59,
+        "foot": "right"
       },
       {
         "id": "572265",
@@ -4654,7 +5686,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/572265.png",
         "rating": 78,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 201,
+        "weightKg": 80,
+        "foot": "right"
       },
       {
         "id": "339332",
@@ -4666,7 +5701,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/339332.png",
         "rating": 78,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 176,
+        "weightKg": 70,
+        "foot": "right"
       },
       {
         "id": "469822",
@@ -4678,7 +5716,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/469822.png",
         "rating": 78,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 176,
+        "weightKg": 74,
+        "foot": "left"
       },
       {
         "id": "433984",
@@ -4690,7 +5731,9 @@
         "valueDate": "2026-09-22",
         "photo": "/players/433984.png",
         "rating": 79,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 188,
+        "foot": "right"
       },
       {
         "id": "662261",
@@ -4702,7 +5745,9 @@
         "valueDate": "2026-09-22",
         "photo": "/players/662261.png",
         "rating": 78,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 191,
+        "foot": "right"
       },
       {
         "id": "463603",
@@ -4714,7 +5759,10 @@
         "valueDate": "2026-06-03",
         "photo": "/players/463603.png",
         "rating": 79,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 194,
+        "weightKg": 74,
+        "foot": "left"
       },
       {
         "id": "354361",
@@ -4726,7 +5774,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/354361.png",
         "rating": 78,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 184,
+        "weightKg": 79,
+        "foot": "right"
       },
       {
         "id": "376514",
@@ -4738,7 +5789,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/376514.png",
         "rating": 78,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 185,
+        "weightKg": 78,
+        "foot": "left"
       },
       {
         "id": "257474",
@@ -4750,7 +5804,10 @@
         "valueDate": "2026-09-22",
         "photo": "/players/257474.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 202,
+        "weightKg": 92,
+        "foot": "right"
       },
       {
         "id": "1005165",
@@ -4762,7 +5819,9 @@
         "valueDate": "2026-05-29",
         "photo": "/players/1005165.png",
         "rating": 74,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 184,
+        "foot": "left"
       },
       {
         "id": "257732",
@@ -4774,7 +5833,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/257732.png",
         "rating": 77,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 192,
+        "weightKg": 87,
+        "foot": "right"
       },
       {
         "id": "192735",
@@ -4786,7 +5848,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/192735.png",
         "rating": 77,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 168,
+        "weightKg": 68,
+        "foot": "right"
       },
       {
         "id": "240414",
@@ -4798,7 +5863,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/240414.png",
         "rating": 80,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 190,
+        "weightKg": 82,
+        "foot": "left"
       },
       {
         "id": "820635",
@@ -4810,7 +5878,9 @@
         "valueDate": "2026-09-22",
         "photo": "/players/820635.png",
         "rating": 74,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 178,
+        "foot": "right"
       },
       {
         "id": "88755",
@@ -4822,7 +5892,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/88755.png",
         "rating": 82,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 181,
+        "weightKg": 79,
+        "foot": "right"
       },
       {
         "id": "169880",
@@ -4834,7 +5907,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/169880.png",
         "rating": 76,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 183,
+        "weightKg": 83,
+        "foot": "right"
       },
       {
         "id": "814446",
@@ -4846,7 +5922,9 @@
         "valueDate": "2026-05-29",
         "photo": "/players/814446.png",
         "rating": 73,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 186,
+        "foot": "right"
       },
       {
         "id": "165895",
@@ -4858,7 +5936,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/165895.png",
         "rating": 73,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 171,
+        "weightKg": 65,
+        "foot": "left"
       },
       {
         "id": "118689",
@@ -4870,7 +5951,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/118689.png",
         "rating": 74,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 186,
+        "weightKg": 74,
+        "foot": "right"
       },
       {
         "id": "250683",
@@ -4882,7 +5966,10 @@
         "valueDate": "2026-05-29",
         "photo": "/players/250683.png",
         "rating": 62,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "weightKg": 85,
+        "foot": "right"
       },
       {
         "id": "1270926",
@@ -4894,7 +5981,9 @@
         "valueDate": "2026-06-28",
         "photo": "/players/1270926.png",
         "rating": 59,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 185,
+        "foot": "left"
       }
     ]
   },
@@ -4915,7 +6004,10 @@
         "valueDate": "2026-10-02",
         "photo": "/players/905011.png",
         "rating": 84,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 180,
+        "weightKg": 78,
+        "foot": "right"
       },
       {
         "id": "632349",
@@ -4927,7 +6019,10 @@
         "valueDate": "2026-10-02",
         "photo": "/players/632349.png",
         "rating": 85,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "weightKg": 79,
+        "foot": "right"
       },
       {
         "id": "1364454",
@@ -4939,7 +6034,9 @@
         "valueDate": "2026-05-27",
         "photo": "/players/1364454.png",
         "rating": 82,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 189,
+        "foot": "right"
       },
       {
         "id": "564545",
@@ -4951,7 +6048,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/564545.png",
         "rating": 83,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 194,
+        "weightKg": 84,
+        "foot": "right"
       },
       {
         "id": "952282",
@@ -4963,7 +6063,10 @@
         "valueDate": "2026-10-02",
         "photo": "/players/952282.png",
         "rating": 80,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 176,
+        "weightKg": 68,
+        "foot": "right"
       },
       {
         "id": "711980",
@@ -4975,7 +6078,10 @@
         "valueDate": "2026-10-02",
         "photo": "/players/711980.png",
         "rating": 82,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 187,
+        "weightKg": 88,
+        "foot": "right"
       },
       {
         "id": "467437",
@@ -4987,7 +6093,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/467437.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 187,
+        "weightKg": 71,
+        "foot": "right"
       },
       {
         "id": "525299",
@@ -4999,7 +6108,9 @@
         "valueDate": "2026-10-02",
         "photo": "/players/525299.png",
         "rating": 81,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 180,
+        "foot": "left"
       },
       {
         "id": "395516",
@@ -5011,7 +6122,10 @@
         "valueDate": "2026-06-04",
         "photo": "/players/395516.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 170,
+        "weightKg": 65,
+        "foot": "left"
       },
       {
         "id": "474800",
@@ -5023,7 +6137,10 @@
         "valueDate": "2026-10-02",
         "photo": "/players/474800.png",
         "rating": 80,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 184,
+        "weightKg": 80,
+        "foot": "left"
       },
       {
         "id": "261504",
@@ -5035,7 +6152,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/261504.png",
         "rating": 78,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 173,
+        "weightKg": 61,
+        "foot": "right"
       },
       {
         "id": "810895",
@@ -5047,7 +6167,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/810895.png",
         "rating": 78,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 178,
+        "weightKg": 79,
+        "foot": "right"
       },
       {
         "id": "664708",
@@ -5059,7 +6182,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/664708.png",
         "rating": 78,
-        "cutout": true
+        "cutout": true,
+        "heightCm": 178,
+        "weightKg": 80,
+        "foot": "left"
       },
       {
         "id": "1214123",
@@ -5071,7 +6197,9 @@
         "valueDate": "2026-06-01",
         "photo": "/players/1214123.png",
         "rating": 78,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 186,
+        "foot": "right"
       },
       {
         "id": "730581",
@@ -5083,7 +6211,9 @@
         "valueDate": "2026-05-27",
         "photo": "/players/730581.png",
         "rating": 80,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 191,
+        "foot": "right"
       },
       {
         "id": "242086",
@@ -5095,7 +6225,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/242086.png",
         "rating": 79,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 191,
+        "weightKg": 87,
+        "foot": "left"
       },
       {
         "id": "1058514",
@@ -5107,7 +6240,9 @@
         "valueDate": "2026-05-27",
         "photo": "/players/1058514.png",
         "rating": 76,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 177,
+        "foot": "right"
       },
       {
         "id": "340322",
@@ -5119,7 +6254,9 @@
         "valueDate": "2026-05-27",
         "photo": "/players/340322.png",
         "rating": 76,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 173,
+        "foot": "right"
       },
       {
         "id": "442891",
@@ -5131,7 +6268,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/442891.png",
         "rating": 75,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 184,
+        "weightKg": 81,
+        "foot": "right"
       },
       {
         "id": "125714",
@@ -5143,7 +6283,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/125714.png",
         "rating": 76,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 195,
+        "weightKg": 87,
+        "foot": "both"
       },
       {
         "id": "159088",
@@ -5155,7 +6298,9 @@
         "valueDate": "2026-10-02",
         "photo": "/players/159088.png",
         "rating": 72,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 187,
+        "foot": "right"
       },
       {
         "id": "656681",
@@ -5167,7 +6312,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/656681.png",
         "rating": 75,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 190,
+        "weightKg": 98,
+        "foot": "right"
       },
       {
         "id": "696164",
@@ -5179,7 +6327,9 @@
         "valueDate": "2026-05-27",
         "photo": "/players/696164.png",
         "rating": 70,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 189,
+        "foot": "right"
       },
       {
         "id": "7161",
@@ -5191,7 +6341,9 @@
         "valueDate": "2026-05-27",
         "photo": "/players/7161.png",
         "rating": 69,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 176,
+        "foot": "right"
       },
       {
         "id": "221316",
@@ -5203,7 +6355,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/221316.png",
         "rating": 72,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 173,
+        "weightKg": 74,
+        "foot": "right"
       },
       {
         "id": "81173",
@@ -5215,7 +6370,10 @@
         "valueDate": "2026-05-27",
         "photo": "/players/81173.png",
         "rating": 67,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 193,
+        "weightKg": 88,
+        "foot": "right"
       },
       {
         "id": "85543",
@@ -5227,7 +6385,9 @@
         "valueDate": "2026-05-27",
         "photo": "/players/85543.png",
         "rating": 61,
-        "cutout": false
+        "cutout": false,
+        "heightCm": 186,
+        "foot": "right"
       }
     ]
   }

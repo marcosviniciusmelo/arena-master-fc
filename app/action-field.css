@@ -241,3 +241,106 @@
     font-size: 9px;
   }
 }
+
+.af-pitch[data-render='3d'] canvas {
+  cursor: grab;
+  touch-action: none;
+  outline-offset: -3px;
+}
+.af-pitch[data-render='3d'] canvas:active {
+  cursor: grabbing;
+}
+.af-pitch[data-render='3d'] {
+  background: #081324;
+}
+.af-pitch .af-name {
+  position: absolute;
+  max-width: 29%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  color: #fff;
+  padding: 2px 6px 3px;
+  background: #06132bd9;
+  font: italic 800 clamp(11px, 2.5cqw, 21px)/1 var(--cond);
+  border-radius: 4px;
+  border-bottom: 2px solid var(--lime);
+  transform: translate(-50%, calc(-100% - 3px));
+  box-shadow: 0 2px 7px #020a1c66;
+}
+.af-name:empty,
+.af-name[hidden] {
+  display: none;
+}
+.af-pitch .af-wait,
+.af-swipe,
+.af-compat {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: white;
+  font-weight: 750;
+  font-size: clamp(11px, 2.6cqw, 15px);
+}
+.af-pitch .af-wait {
+  inset: 0;
+  background: linear-gradient(160deg, #122b49, #091322);
+  pointer-events: none;
+}
+.af-wait svg,
+.af-swipe svg {
+  color: var(--lime);
+}
+.af-pitch .af-swipe,
+.af-pitch .af-compat {
+  bottom: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  background: #09172bde;
+  border: 1px solid #bad9ff4d;
+  border-radius: 7px;
+  padding: 4px 10px;
+  line-height: 1.4;
+}
+.af-swipe {
+  pointer-events: none;
+}
+.af-tools button {
+  pointer-events: auto;
+}
+.af-pitch[data-render='2d'] .af-tools button:first-child,
+.af-pitch[data-render='loading'] .af-tools {
+  display: none;
+}
+@container (max-width:320px) {
+  .af-pitch[data-orbit='true'] .af-colors {
+    display: none;
+  }
+}
+
+.af-pitch[data-render='3d']::after {
+  pointer-events: none;
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(180deg, #020d244d, transparent 19%, transparent 85%, #020d242b);
+}
+.af-pitch :is(.af-name, .af-colors, .af-tools, .af-swipe, .af-goal, .af-compat) {
+  z-index: 1;
+}
+.af-pitch .af-tools {
+  z-index: 2;
+}
+.af-pitch[data-render='2d'] .af-compat {
+  bottom: auto;
+  top: 4%;
+  right: 15%;
+  left: auto;
+  transform: none;
+  font-size: 11px;
+}
