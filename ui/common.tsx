@@ -67,7 +67,16 @@ export type Modal =
   | { kind: 'replay'; match: Match; label: string; back?: RoundSummary; practice?: boolean }
   | {
       kind:
-        'profile' | 'leagues' | 'create' | 'join' | 'rules' | 'control' | 'invite' | 'admin' | 'notifications'
+        | 'profile'
+        | 'leagues'
+        | 'create'
+        | 'join'
+        | 'rules'
+        | 'control'
+        | 'members'
+        | 'invite'
+        | 'admin'
+        | 'notifications'
     }
   | { kind: 'player'; id: string }
   | { kind: 'offer'; target?: string; give?: string; want?: string; counter?: Offer; bid?: Offer }

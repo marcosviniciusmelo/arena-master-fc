@@ -1,4 +1,5 @@
 'use client'
+import { hasManager } from '@/lib/ownership'
 import { useState } from 'react'
 import {
   ArrowLeftRight,
@@ -108,7 +109,7 @@ export function Clubs() {
             ))}
           </div>
           {!list.length && <Empty>Nenhum clube encontrado.</Empty>}
-          {league.status === 'lobby' && (
+          {league.status === 'lobby' && !league.joinBlocked && (
             <button className="primary" onClick={() => show({ kind: state.user ? 'join' : 'profile' })}>
               {mine ? 'Trocar de clube' : 'Escolher clube'}
             </button>
@@ -470,7 +471,7 @@ export function Squad() {
           </div>
           <Print team={valid ? preview : team} />
         </div>
-        {!own && mine && canSend && (
+        {!own && mine && hasManager(team) && canSend && (
           <button className="primary" onClick={() => show({ kind: 'offer', target: team.clubId })}>
             <ArrowLeftRight size={17} />
             Negociar

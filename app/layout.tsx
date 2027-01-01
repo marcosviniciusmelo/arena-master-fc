@@ -17,6 +17,7 @@ import './bidding.css'
 import './format-picker.css'
 import './groups.css'
 import './prizes.css'
+import './members.css'
 
 export const metadata: Metadata = {
   title: 'ARENA MASTER FC • Futebol europeu',

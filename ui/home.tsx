@@ -1,4 +1,5 @@
 'use client'
+import { isOwner } from '@/lib/ownership'
 import { ArrowRight, ChevronRight, Settings2, UserPlus } from 'lucide-react'
 import {
   club,
@@ -115,7 +116,7 @@ function Hero() {
 export function Home() {
   const { mine, league, team, show, state, go, incoming } = useGame()
   const lobby = league.status === 'lobby'
-  const owner = league.ownerId === state.user?.id
+  const owner = isOwner(league, state.user?.id)
   const needed = (league.format === 'groups' ? 4 : 2) - league.teams.length
   const cards = roster(team).slice(0, 4)
   const offer =
@@ -135,7 +136,8 @@ export function Home() {
             </small>
           </div>
           <div className="row wrap">
-            {!mine && (
+            {league.joinBlocked && <small>Peça ao dono principal para adicionar você novamente.</small>}
+            {!mine && !league.joinBlocked && (
               <button className="primary" onClick={() => show({ kind: state.user ? 'join' : 'profile' })}>
                 <UserPlus size={17} />
                 Participar

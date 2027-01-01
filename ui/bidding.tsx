@@ -1,4 +1,5 @@
 'use client'
+import { hasManager } from '@/lib/ownership'
 import { useEffect, useState } from 'react'
 import { Timer, CheckCircle2, Gavel, ChevronRight, Bell } from 'lucide-react'
 import { bidDeadline, DEFAULT_BID_MINUTES, lotOf } from '@/lib/auction'
@@ -41,9 +42,13 @@ function useBefore(until: number, offset: number) {
 }
 
 export function useBidding(offer?: Offer) {
-  const { league, offset } = useGame()
+  const { league, mine, offset } = useGame()
   const minutes = league?.bidMinutes ?? DEFAULT_BID_MINUTES
-  const close = offer && offer.status !== 'pending' ? 0 : (league?.deadline ?? 0)
+  const available =
+    !offer ||
+    (offer.status === 'pending' &&
+      [offer.from, offer.to].every((id) => league.teams.some((t) => t.clubId === id && hasManager(t))))
+  const close = available ? (league?.deadline ?? 0) : 0
   const duration = minutes * 60000
   const until = offer?.status === 'pending' ? bidDeadline(league, offer) : 0
   const canSend = useBefore(close ? close - duration : 0, offset) && league?.status === 'open'
@@ -52,7 +57,9 @@ export function useBidding(offer?: Offer) {
   return {
     minutes,
     waiting,
+    available,
     canSend,
+    canPropose: canSend && !!mine && league.teams.some((t) => t.clubId !== mine.clubId && hasManager(t)),
     canCover: waiting && canSend,
     canAccept: !!until && !waiting && marketOpen,
   }
@@ -142,7 +149,7 @@ function OutbidEntry({
   const { canCover, canSend } = useBidding(current)
   const { ids, seller, value } = lot(offer)
   const replacementValue = replacement && lot(replacement).value
-  const retry = canCover && current && ![current.from, current.to].includes(mine!.clubId)
+  const retry = canCover && mine && current && ![current.from, current.to].includes(mine.clubId)
   return (
     <article className="bid-notice" data-read={!unread}>
       <div className="row between">
@@ -198,7 +205,7 @@ function OutbidEntry({
 
 export function Notifications() {
   const { mine, league, incoming, go, act, busy } = useGame()
-  if (!mine) return null
+  if (!mine) return <p>Você não comanda mais um clube nesta liga.</p>
   const alerts = outbidNotices(league.offers, mine.clubId)
   const unread = alerts.filter((a) => a.unread)
   const leaders = leading(league.offers)

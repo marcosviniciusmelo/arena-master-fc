@@ -1,4 +1,5 @@
 'use client'
+import { isOwner } from '@/lib/ownership'
 import { useState } from 'react'
 import {
   ArrowRight,
@@ -40,6 +41,7 @@ import { Notifications } from './bidding'
 import { DEFAULT_BID_MINUTES } from '@/lib/auction'
 import { canEditFormat, formatLabel, marketPaused } from '@/lib/formats'
 import { FormatPicker, FormatEditor, useFormatPicker } from './format-picker'
+import { Members } from './members'
 import { PrizeRules } from './prizes'
 
 function Profile() {
@@ -229,6 +231,7 @@ function Signup({ create }: { create: boolean }) {
     [bidMinutes, setBidMinutes] = useState(String(DEFAULT_BID_MINUTES))
   const [clubId, pick] = useState('')
   const picker = useFormatPicker()
+  if (!create && league.joinBlocked) return <p>Peça ao dono principal para adicionar você novamente.</p>
   if (!state.user)
     return (
       <button className="primary full" onClick={() => show({ kind: 'profile' })}>
@@ -341,7 +344,7 @@ function Signup({ create }: { create: boolean }) {
         {create ? 'Criar campeonato' : mine ? 'Trocar de clube' : 'Confirmar participação'}{' '}
         <ArrowRight size={17} />
       </button>
-      {!create && mine && league.ownerId !== state.user.id && (
+      {!create && mine && !isOwner(league, state.user.id) && (
         <button
           type="button"
           className="text-btn danger"
@@ -421,12 +424,14 @@ function Control() {
   const { league, act, busy, show, go, state } = useGame()
   const [editing, setEditing] = useState(false)
   const [transferEmail, setTransferEmail] = useState('')
-  const editable = league.ownerId === state.user?.id && canEditFormat(league)
-  const owner = league.ownerId === state.user?.id
-  const canManage = owner || state.user?.admin
+  const owner = isOwner(league, state.user?.id)
+  const primary = league.ownerId === state.user?.id
+  const editable = owner && canEditFormat(league)
+  const canTransfer = primary || state.user?.admin
   if (editing && editable) return <FormatEditor cancel={() => setEditing(false)} />
   const status = league.status
-  if (!canManage) return null
+  if (!owner && !canTransfer) return <p>Você não tem mais acesso à gestão desta liga.</p>
+  if (status === 'finished') return <p>Campeonato encerrado.</p>
   const minimum = league.format === 'groups' ? 4 : 2
   const enough = league.teams.length >= minimum
   return (
@@ -439,6 +444,11 @@ function Control() {
           clube · Janelas de {league.windowHours}h
         </p>
       </div>
+      {primary && (
+        <button className="secondary full" onClick={() => show({ kind: 'members' })}>
+          <Users size={17} /> Participantes e donos
+        </button>
+      )}
       {editable && (
         <button className="secondary full" disabled={busy} onClick={() => setEditing(true)}>
           <PencilLine size={17} /> Editar campeonato
@@ -480,34 +490,37 @@ function Control() {
       <button className="secondary full" onClick={() => show({ kind: 'invite' })}>
         Compartilhar campeonato
       </button>
-      {canManage && (
-        <form
-          className="stack"
-          onSubmit={async (e) => {
-            e.preventDefault()
-            if (await act({ type: 'transfer', email: transferEmail }, 'Posse do campeonato transferida')) {
-              setTransferEmail('')
-            }
-          }}
-        >
-          <label>
-            Passar a responsabilidade para
-            <input
-              type="email"
-              required
-              placeholder={state.demo ? 'ana@demo.local' : 'participante@exemplo.com'}
-              value={transferEmail}
-              onChange={(e) => setTransferEmail(e.target.value)}
-            />
-          </label>
-          <button
-            type="submit"
-            className="secondary full"
-            disabled={busy}
+      {canTransfer && (
+        <details className="handover">
+          <summary>Transferir posse</summary>
+          <form
+            className="stack"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              if (await act({ type: 'transfer', email: transferEmail }, 'Posse do campeonato transferida')) {
+                setTransferEmail('')
+              }
+            }}
           >
-            <ShieldCheck size={17} /> Transferir posse
-          </button>
-        </form>
+            <label>
+              E-mail do novo dono principal
+              <input
+                type="email"
+                required
+                placeholder={state.demo ? 'ana@demo.local' : 'participante@exemplo.com'}
+                value={transferEmail}
+                onChange={(e) => setTransferEmail(e.target.value)}
+              />
+            </label>
+            <small>
+              O participante escolhido assume a posse. O dono principal atual continua apenas como
+              participante.
+            </small>
+            <button type="submit" className="secondary full" disabled={busy}>
+              <ShieldCheck size={17} /> Confirmar transferência
+            </button>
+          </form>
+        </details>
       )}
       <button className="text-btn" onClick={() => show({ kind: 'rules' })}>
         Regras do jogo
@@ -564,6 +577,7 @@ export function Modals({ modal, message }: { modal: Modal; message: string }) {
     notifications: 'Notificações',
     invite: 'Compartilhar liga',
     control: 'Gerenciar liga',
+    members: 'Participantes e donos',
     rules: 'Como jogar',
     player: 'Ficha do jogador',
     offer:
@@ -575,7 +589,11 @@ export function Modals({ modal, message }: { modal: Modal; message: string }) {
     print: 'Imagem da escalação',
   }
   return (
-    <Sheet title={titles[modal.kind]} close={() => show(null)}>
+    <Sheet
+      title={titles[modal.kind]}
+      close={() => show(null)}
+      onBack={modal.kind === 'members' ? () => show({ kind: 'control' }) : undefined}
+    >
       {message && (
         <div className="dialog-message" role="status">
           {message}
@@ -591,6 +609,8 @@ export function Modals({ modal, message }: { modal: Modal; message: string }) {
         <Signup create={modal.kind === 'create'} />
       ) : modal.kind === 'control' ? (
         <Control />
+      ) : modal.kind === 'members' ? (
+        <Members />
       ) : modal.kind === 'admin' ? (
         <Admin />
       ) : modal.kind === 'invite' ? (

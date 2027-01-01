@@ -72,8 +72,10 @@ type Session = { _id: string; profile: Identity; expiresAt: Date; scope?: string
 type Account = { _id: string; id: string; name: string; email: string; createdAt: Date }
 const sessions = async () => (await database()).collection<Session>('sessions')
 
-export async function accountByEmail(email: string): Promise<Account | null> {
-  return (await database()).collection<Account>('users').findOne({ email })
+export async function accountByEmail(email: string, scope: string): Promise<Manager | null> {
+  return (await database())
+    .collection<Account>('users')
+    .findOne<Manager>({ _id: scope + ':' + digest(email) }, { projection: { _id: 0, id: 1, name: 1 } })
 }
 
 export const personas: Manager[] = [

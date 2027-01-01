@@ -1,4 +1,5 @@
 'use client'
+import { hasManager } from '@/lib/ownership'
 import { useState } from 'react'
 import { ArrowLeftRight, Check, ChevronDown, ChevronRight, Gavel, Plus, Send, X } from 'lucide-react'
 import {
@@ -84,9 +85,8 @@ function Trade({ offer: o, leader = false }: { offer: Offer; leader?: boolean })
   const [confirm, set] = useState(false)
   const incoming = mine?.clubId === o.to,
     mineOffered = mine?.clubId === o.from
-  const active = o.status === 'pending'
+  const { canCover, canAccept, canSend, available: active } = useBidding(o)
   const item = active && leader ? lot(o) : undefined
-  const { canCover, canAccept, canSend } = useBidding(o)
   const canBid = !!mine && !incoming && !mineOffered && !!item && canCover
   const direction = incoming
     ? 'Recebida'
@@ -123,7 +123,7 @@ function Trade({ offer: o, leader = false }: { offer: Offer; leader?: boolean })
           label={incoming ? 'Pode aceitar em' : !canSend ? 'Aceite em' : 'Tempo para cobrir'}
         />
       )}
-      {confirm && o.status === 'pending' && (
+      {confirm && incoming && active && (
         <p className="hint">Ao confirmar, os jogadores e o dinheiro mudam de clube imediatamente.</p>
       )}
       {active && (incoming || mineOffered || canBid) && (
@@ -207,7 +207,7 @@ export function Market() {
     .filter((o) => (history ? o.status === 'accepted' : !filterMine || involved(o)))
     .reverse()
     .sort((a, b) => rank(b) - rank(a))
-  const { canSend } = useBidding()
+  const { canSend, canPropose } = useBidding()
   const pending = offers.filter((o) => o.status === 'pending')
   const previous = offers.filter((o) => o.status !== 'pending')
   const separate = !history && pending.length > 0 && previous.length > 0
@@ -231,7 +231,7 @@ export function Market() {
             <span className="balance">
               Caixa <b className="lime">{euros(mine.cash)}</b>
             </span>
-            {canSend && (
+            {canPropose && (
               <button className="primary" onClick={() => show({ kind: 'offer' })}>
                 <Plus size={17} />
                 Nova proposta
@@ -347,7 +347,7 @@ export function PlayerInfo({ id }: { id: string }) {
     const item = lot(o)
     return item.seller === team?.clubId && item.ids.length === 1 && item.ids[0] === id
   })
-  const { canSend, canCover } = useBidding(best)
+  const { canPropose, canCover } = useBidding(best)
   if (!team || !p) return <Empty>Este jogador mudou de elenco.</Empty>
   const own = team.clubId === mine?.clubId
   const c = club[team.clubId]
@@ -422,7 +422,7 @@ export function PlayerInfo({ id }: { id: string }) {
         <button className="primary full" onClick={() => show({ kind: 'offer', bid: best })}>
           <Gavel size={17} /> Cobrir oferta
         </button>
-      ) : best ? null : mine && canSend ? (
+      ) : best ? null : canPropose && hasManager(team) ? (
         <button
           className="primary full"
           onClick={() =>
@@ -434,7 +434,7 @@ export function PlayerInfo({ id }: { id: string }) {
         </button>
       ) : (
         <p className="hint">
-          {mine ? 'Novas propostas indisponíveis.' : 'Participe de um campeonato para negociar.'}
+          {mine ? 'Novas propostas indisponíveis.' : 'Você precisa de um clube para negociar.'}
         </p>
       )}
     </>
@@ -649,12 +649,15 @@ function BidForm({ bid }: { bid: Offer }) {
   )
 }
 export function OfferForm({ modal }: { modal: Extract<Modal, { kind: 'offer' }> }) {
+  const { mine } = useGame()
+  const [source] = useState(mine?.clubId)
+  if (!mine || source !== mine.clubId) return <Empty>Você não comanda mais este clube.</Empty>
   return modal.bid ? <BidForm bid={modal.bid} /> : <ProposalForm modal={modal} />
 }
 function ProposalForm({ modal }: { modal: Extract<Modal, { kind: 'offer' }> }) {
   const { league, mine, busy, act } = useGame()
   const { target, give, want, counter: o } = modal
-  const other = league.teams.filter((t) => t.clubId !== mine?.clubId)
+  const other = league.teams.filter((t) => t.clubId !== mine?.clubId && hasManager(t))
   const [to, setTo] = useState(o?.from ?? target ?? other[0]?.clubId)
   const [send, setSend] = useState<string[]>(o?.want ?? (give ? [give] : []))
   const [get, setGet] = useState<string[]>(o?.give ?? (want ? [want] : []))
@@ -694,7 +697,8 @@ function ProposalForm({ modal }: { modal: Extract<Modal, { kind: 'offer' }> }) {
         )
       : undefined
   const { canCover, canSend, minutes } = useBidding(existing)
-  if (!mine || !them || !canSend) return <Empty>Prazo para novas propostas encerrado.</Empty>
+  if (!mine || !them) return <Empty>Clube indisponível para negociação.</Empty>
+  if (!canSend) return <Empty>Prazo para novas propostas encerrado.</Empty>
   if (o && !league.offers.some((p) => p.id === o.id && p.status === 'pending'))
     return <Empty>Esta proposta já foi encerrada.</Empty>
   const competing = existing && lot(existing).buyer !== mine.clubId ? lot(existing) : undefined

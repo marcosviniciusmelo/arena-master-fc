@@ -1,0 +1,158 @@
+.member-panel {
+  gap: 14px;
+}
+.member-panel .text-btn {
+  align-self: flex-start;
+  padding: 0 4px;
+  min-height: 32px;
+}
+.member-tabs {
+  padding: 4px;
+  background: #0a111c;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+}
+.member-tabs button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 800;
+  border-radius: 9px;
+}
+.member-tabs span {
+  font-size: 12px;
+  border-radius: 8px;
+  padding: 2px 7px;
+  background: #ffffff0f;
+  font-variant-numeric: tabular-nums;
+}
+.member-tabs button[aria-pressed='true'] {
+  color: var(--lime);
+  background: #243043;
+}
+.member-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.member-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 66px;
+  padding: 8px 0;
+  font-size: 14px;
+}
+.member-line + .member-line {
+  border-top: 1px solid var(--line2);
+}
+.member-line .club-link,
+.member-avatar {
+  width: 40px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.member-avatar {
+  height: 40px;
+  background: #ffffff10;
+  border-radius: 50%;
+  color: var(--lime);
+  font-weight: 800;
+}
+.member-line small {
+  font-size: 12px;
+  margin-top: 2px;
+}
+.member-note {
+  line-height: 1.5;
+  border-left: 2px solid var(--lime);
+  padding-left: 10px;
+}
+.member-role,
+.member-promote {
+  display: inline-flex;
+  font-size: 12px;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  gap: 5px;
+}
+.member-role {
+  color: #ffdc82;
+  background: #ffcd5d10;
+  padding: 6px 9px;
+  border-radius: 20px;
+}
+.member-promote {
+  color: var(--lime);
+  min-height: 44px;
+  padding: 0 6px;
+}
+.member-promote:hover {
+  text-decoration: underline;
+}
+.member-line .member-remove {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  color: #ff9da8;
+  border-color: #ff859424;
+  background: #ff859409;
+}
+.member-warning,
+.member-danger.secondary {
+  color: #ff9da8;
+}
+.member-danger.secondary,
+.member-remove:hover {
+  background: #ff859416;
+  border: 1px solid #ff859444;
+}
+.member-confirm {
+  overflow-wrap: anywhere;
+}
+.handover summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 800;
+  padding: 8px 0;
+}
+.handover form {
+  padding: 12px 0;
+  gap: 12px;
+}
+@media (max-width: 430px) {
+  .member-line {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .member-promote {
+    font-size: 12px;
+    padding: 0 3px;
+  }
+  .member-line small {
+    font-size: 11.5px;
+  }
+}
+@media (max-width: 355px) {
+  .member-tabs button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .member-promote {
+    max-width: 62px;
+  }
+  .member-role {
+    padding: 5px;
+    font-size: 11px;
+  }
+}

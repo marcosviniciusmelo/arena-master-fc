@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { NextRequest } from 'next/server'
 import { bidDeadline } from '../lib/auction'
 import type { State } from '../lib/types'
@@ -262,5 +262,74 @@ test(
     const bye = await post({ type: 'logout' })
     assert.equal((await bye.json()).user, null)
     assert.equal((await post(create, bye.headers.get('set-cookie')!.split(';')[0])).status, 401)
+  },
+)
+
+test(
+  'MongoDB • acessos da liga usam apenas contas verificadas no ambiente ativo',
+  { skip: !uri },
+  async (t) => {
+    const { game } = await import('../lib/server')
+    const { database, disconnect } = await import('../lib/db')
+    const db = await database()
+    assert.equal(db.databaseName, dbName)
+    const env = {
+      SMTP_HOST: 'mail.example.test',
+      SMTP_USER: 'test',
+      SMTP_PASS: 'test',
+      SMTP_PORT: '587',
+      SMTP_FROM: 'arena@example.test',
+      ADMIN_EMAILS: 'creator@example.test',
+    }
+    const previous = new Map(Object.keys(env).map((k) => [k, process.env[k]]))
+    t.after(async () => {
+      for (const [key, value] of previous) {
+        if (value === undefined) delete process.env[key]
+        else process.env[key] = value
+      }
+      try {
+        if (db.databaseName === dbName && /^arena_test_[a-f0-9]{32}$/.test(dbName)) await db.dropDatabase()
+      } finally {
+        await disconnect()
+      }
+    })
+    Object.assign(process.env, env)
+    const digest = (text: string) => createHash('sha256').update(text).digest('hex')
+    const users = db.collection<{ _id: string; id: string; email: string; name: string }>('users')
+    const email = 'tecnico@example.test'
+    await users.insertMany([
+      { _id: 'sandbox:' + digest(email), id: 'wrong', name: 'Conta de teste', email },
+      { _id: 'email:' + digest(email), id: 'active', name: 'Treinador', email },
+    ])
+    const token = randomUUID()
+    const session = {
+      _id: digest(token),
+      profile: { id: 'principal', name: 'Criador', email: env.ADMIN_EMAILS, trusted: true },
+      scope: 'email',
+      expiresAt: new Date(Date.now() + 60000),
+    }
+    await db.collection<typeof session>('sessions').insertOne(session)
+    const post = (body: object) => game(req(body, 'arena_session=' + token))
+    const created: State = await (
+      await post({ type: 'create', name: 'Torneio', budget: 30000000, windowHours: 4, clubId: 'inter' })
+    ).json()
+    const leagueId = created.league!.id
+    const forged = { id: 'invalid', name: 'Alterado' }
+    assert.equal((await post({ type: 'addOwner', leagueId, manager: forged })).status, 400)
+    assert.equal((await post({ type: 'addOwner', leagueId, userId: 'active' })).status, 409)
+    const promoted: State = await (
+      await post({ type: 'addOwner', leagueId, email: email.toUpperCase(), manager: forged })
+    ).json()
+    assert.deepEqual(promoted.league?.coOwners, [{ id: 'active', name: 'Treinador' }])
+    const { storeFor } = await import('../lib/db')
+    assert.equal((await (await storeFor(false)).list('active')).find((l) => l.id === leagueId)?.joined, true)
+    const added: State = await (
+      await post({ type: 'addParticipant', leagueId, email, clubId: 'barcelona', manager: forged })
+    ).json()
+    assert.deepEqual(added.league?.teams[1].manager, { id: 'active', name: 'Treinador' })
+    const changed: State = await (await post({ type: 'transfer', leagueId, email })).json()
+    assert.equal(changed.league?.ownerId, 'active')
+    assert.equal(changed.league?.coOwners?.length, 0)
+    assert.equal((await post({ type: 'addOwner', leagueId, email: 'unknown@example.test' })).status, 403)
   },
 )

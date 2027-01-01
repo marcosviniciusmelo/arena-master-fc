@@ -2,26 +2,23 @@ import type { NextRequest } from 'next/server'
 import { mode, validId } from '@/lib/auth'
 import { storeFor } from '@/lib/db'
 import { refresh, visibleLeague } from '@/lib/server'
-import type { League, LivePulse } from '@/lib/types'
+import type { LivePulse } from '@/lib/types'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 type Listener = (chunk: Uint8Array | null) => void
-type Room = { listeners: Set<Listener>; timer?: ReturnType<typeof setTimeout>; current?: League }
+type Room = { listeners: Set<Listener>; timer?: ReturnType<typeof setTimeout> }
 const rooms = new Map<string, Room>()
 const encoder = new TextEncoder()
 
 // One clock per watched league per instance. MongoDB is the authority across instances.
-// A match is immutable from kickoff until the deadline, so no per-viewer database polling.
+// A manager or an owner can change even while the match is running.
 async function broadcast(key: string, room: Room, id: string, demo: boolean) {
   let wait = 1500
   try {
-    const last = room.current
-    const league =
-      last?.live && Date.now() < last.live.endsAt ? last : await refresh(await storeFor(demo), id)
+    const league = await refresh(await storeFor(demo), id)
     if (rooms.get(key) !== room) return
-    room.current = league
     const now = Date.now()
     const pulse: LivePulse = { version: league.version, serverNow: now }
     if (league.live) {

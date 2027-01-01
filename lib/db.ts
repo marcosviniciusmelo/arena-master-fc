@@ -3,6 +3,7 @@ import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
+import { isOwner } from './ownership'
 import type { League, Summary } from './types'
 
 type Connection = { client: MongoClient; db: Db }
@@ -149,18 +150,18 @@ export class Store {
           .find(
             {},
             {
-              projection: { id: 1, name: 1, status: 1, 'teams.manager.id': 1 },
+              projection: { id: 1, name: 1, status: 1, ownerId: 1, 'coOwners.id': 1, 'teams.manager.id': 1 },
               sort: { createdAt: -1 },
             },
           )
           .toArray()
       : (await readLocal()).leagues
-    return leagues.map(({ id, name, status, teams }) => ({
+    return leagues.map(({ id, name, status, teams, ownerId, coOwners }) => ({
       id,
       name,
       status,
       count: teams.length,
-      joined: teams.some((t) => t.manager.id === userId),
+      joined: isOwner({ ownerId, coOwners }, userId) || teams.some((t) => t.manager.id === userId),
     }))
   }
 

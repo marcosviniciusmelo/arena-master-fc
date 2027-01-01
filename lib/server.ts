@@ -118,6 +118,7 @@ export function visibleLeague(league: League, user: User | null, now = Date.now(
   const pending = league.rounds.find((r) => r.playedAt === undefined || r.playedAt > now)
   const safe: League = {
     ...league,
+    coOwners: league.coOwners?.map(({ id, name }) => ({ id, name })),
     // Bids and their successors are public. Only a party can see its own receipt.
     offers: league.offers.map(({ seenBy, ...offer }) =>
       club &&
@@ -157,6 +158,9 @@ export function visibleLeague(league: League, user: User | null, now = Date.now(
         }
       }),
   }
+  delete safe.removedManagerIds
+  if (user && league.removedManagerIds?.includes(user.id)) safe.joinBlocked = true
+  else delete safe.joinBlocked
   if (pending) delete safe.champion
   return safe
 }
@@ -229,9 +233,39 @@ async function readCommand(req: NextRequest): Promise<Command> {
   return body as Command
 }
 
+// Account details in a client command are never trusted. Only resolve registered
+// accounts after checking authority against the version we are about to replace.
+async function resolveAction(
+  body: Exclude<RequestAction, { type: 'create' | 'grant' | 'revoke' | 'readAlerts' }>,
+  current: League,
+  user: User,
+  auth: ReturnType<typeof mode>,
+): Promise<Action> {
+  if (body.type !== 'transfer' && body.type !== 'addParticipant' && body.type !== 'addOwner') return body
+  if (current.ownerId !== user.id && !(body.type === 'transfer' && user.admin)) {
+    throw new RequestError('Só o dono principal pode gerenciar os acessos.', 403)
+  }
+  let manager
+  if (body.type !== 'addParticipant' && 'userId' in body) {
+    if (!body.userId) throw new RequestError('Escolha um participante.')
+    manager = current.teams.find((t) => t.manager.id === body.userId)?.manager
+    if (!manager) throw new RequestError('Escolha um participante deste campeonato.', 409)
+  } else {
+    const email = normalizedEmail(body.email)
+    manager = auth.demo
+      ? personas.find((p) => p.id.slice(5) + '@demo.local' === email)
+      : await accountByEmail(email, auth.scope)
+    if (!manager) throw new RequestError('Não encontramos uma conta cadastrada com este e-mail.', 404)
+  }
+  if (body.type === 'transfer') return { type: 'transfer', userId: manager.id }
+  if (body.type === 'addOwner') return { type: 'addOwner', manager }
+  return { type: 'addParticipant', manager, clubId: body.clubId }
+}
+
 export async function game(req: NextRequest) {
   try {
-    const { emailAuth, demo, mailtrap } = mode(req)
+    const auth = mode(req)
+    const { emailAuth, demo, mailtrap } = auth
     const body = req.method === 'POST' ? await readCommand(req) : undefined
     if (!emailAuth && !demo) {
       if (body) throw new RequestError('Configure o acesso por e-mail para participar.', 403)
@@ -265,23 +299,14 @@ export async function game(req: NextRequest) {
         league = createLeague(randomUUID(), body, user, clubs)
         if (!(await store.add(league))) throw conflict()
         id = league.id
-        } else if (body.type === 'transfer') {
-          if (!id) throw new RequestError('Escolha o campeonato.')
-          const email = normalizedEmail((body as { email?: unknown }).email)
-          let userId: string | undefined
-          if (demo) userId = personas.find((persona) => persona.id.slice(5) + '@demo.local' === email)?.id
-          else userId = (await accountByEmail(email))?.id
-          if (!userId) throw new RequestError('Não encontramos uma conta cadastrada com este e-mail.', 404)
-          const current = await refresh(store, id)
-          league = applyAction(current, { type: 'transfer', userId }, user, clubs)
-          if (!(await store.replace(current.version, league))) throw conflict()
       } else if (body.type === 'readAlerts') {
         if (!id) throw new RequestError('Escolha o campeonato.')
         league = await readAlerts(store, id, user, body.offerIds)
       } else {
         if (!id) throw new RequestError('Escolha o campeonato.')
         const current = await refresh(store, id)
-        league = applyAction(current, body as Action, user, clubs)
+        const action = await resolveAction(body, current, user, auth)
+        league = applyAction(current, action, user, clubs)
         if (!(await store.replace(current.version, league))) throw conflict()
       }
     }

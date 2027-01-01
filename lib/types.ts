@@ -105,7 +105,11 @@ export type League = {
   groups?: string[][]
   id: string
   name: string
+  // ownerId holds the principal role, including in tournaments created before co-ownership.
   ownerId: string
+  coOwners?: Manager[]
+  removedManagerIds?: string[] // private, persisted
+  joinBlocked?: boolean // viewer-specific, response only
   budget: number
   windowHours: number
   bidMinutes?: number
@@ -124,6 +128,9 @@ export type Action =
   | { type: 'join'; clubId: string }
   | { type: 'switch'; clubId: string }
   | { type: 'transfer'; userId: string }
+  | { type: 'addParticipant'; manager: Manager; clubId: string }
+  | { type: 'addOwner'; manager: Manager }
+  | { type: 'removeParticipant' | 'removeOwner'; userId: string }
   | { type: 'leave' | 'start' | 'close' | 'closeMarket' | 'startGames' | 'reopen' }
   | { type: 'lineup'; players: string[]; formation?: string; style?: Style }
   | {
@@ -148,9 +155,13 @@ export type Create = {
   clubId: string
 }
 export type RequestAction =
-  | Action
+  | Exclude<Action, { type: 'addParticipant' | 'addOwner' }>
+  | { type: 'addParticipant'; email: string; clubId: string }
+  | { type: 'addOwner'; email: string }
+  | { type: 'addOwner'; userId: string }
   | Create
-  | { type: 'grant' | 'revoke'; email: string }
+  | { type: 'grant'; email: string }
+  | { type: 'revoke'; email: string }
   | { type: 'transfer'; email: string }
   | { type: 'readAlerts'; offerIds: string[] }
 export type Summary = Pick<League, 'id' | 'name' | 'status'> & { count: number; joined: boolean }

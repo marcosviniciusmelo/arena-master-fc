@@ -3,8 +3,9 @@ import { arrange, effectiveRating, formationOf, formations, styles, validTactics
 import { bidDeadline, DEFAULT_BID_MINUTES, lotOf } from './auction'
 import { marketPaused, canEditFormat, DEFAULT_DRAW_PRIZE, DEFAULT_WIN_PRIZE, MAX_PRIZE } from './formats'
 import { drawFormat } from './tournament'
+import { hasManager, isOwner } from './ownership'
 import { euros } from './money'
-import type { Action, Club, Create, League, Offer, Player, Team, User } from './types'
+import type { Action, Club, Create, League, Manager, Offer, Player, Team, User } from './types'
 
 export { bestLineup, validLineup, limits, standings, strength } from './simulation'
 
@@ -42,7 +43,7 @@ function checkUser(user: User) {
   )
 }
 
-function selectClub(league: League, user: User, clubId: string, clubs: Club[], changing = false) {
+function selectClub(league: League, user: Manager, clubId: string, clubs: Club[], changing = false) {
   check(league.status === 'lobby', 'As inscrições já terminaram.', 409)
   const index = league.teams.findIndex((t) => t.manager.id === user.id)
   if (changing) check(index >= 0, 'Você precisa participar do campeonato.', 403)
@@ -287,6 +288,7 @@ function exchange(league: League, offer: Offer, catalog: Catalog) {
   const from = league.teams.find((t) => t.clubId === offer.from)
   const to = league.teams.find((t) => t.clubId === offer.to)
   check(from && to && from !== to, 'Escolha outro clube do campeonato.')
+  check(hasManager(from) && hasManager(to), 'Este clube está sem treinador.', 409)
   const sender = transfer(from, offer.give, offer.want, offer.money, catalog)
   const recipient = transfer(to, offer.want, offer.give, -offer.money, catalog)
   return { sender, recipient }
@@ -411,6 +413,60 @@ function propose(
 }
 
 /** Apply one authenticated action to a fresh copy after the server persists any due tick. */
+type MembershipAction = Extract<
+  Action,
+  { type: 'addOwner' | 'removeOwner' | 'addParticipant' | 'removeParticipant' }
+>
+
+function manageMembership(league: League, action: MembershipAction, clubs: Club[], now: number) {
+  check(league.status !== 'finished', 'O campeonato já terminou.', 409)
+  if (action.type === 'addOwner' || action.type === 'addParticipant') {
+    const { id, name } = action.manager ?? {}
+    check(typeof id === 'string' && id.trim() && typeof name === 'string' && name.trim(), 'Conta inválida.')
+    const manager = { id, name }
+    if (action.type === 'addOwner') {
+      check(!isOwner(league, id), 'Esta pessoa já é dona do campeonato.', 409)
+      ;(league.coOwners ??= []).push(manager)
+      return
+    }
+    check(!league.teams.some((t) => t.manager.id === id), 'Esta pessoa já participa do campeonato.', 409)
+    if (league.status === 'lobby') {
+      selectClub(league, manager, action.clubId, clubs)
+    } else {
+      const vacant = league.teams.find((t) => t.clubId === action.clubId && !hasManager(t))
+      check(vacant, 'Escolha um clube sem treinador.', 409)
+      vacant.manager = manager
+    }
+    if (league.removedManagerIds) league.removedManagerIds = league.removedManagerIds.filter((v) => v !== id)
+    return
+  }
+
+  const id = action.userId
+  check(typeof id === 'string' && id, 'Escolha uma pessoa.')
+  check(id !== league.ownerId, 'Transfira a posse antes de remover o dono principal.', 403)
+  if (action.type === 'removeOwner') {
+    check(isOwner(league, id), 'Esta pessoa não é dona do campeonato.', 409)
+  } else {
+    const team = league.teams.find((t) => t.manager.id === id)
+    check(team, 'Esta pessoa não participa do campeonato.', 409)
+    ;(league.removedManagerIds ??= []).push(id)
+    if (league.status === 'lobby') {
+      league.teams = league.teams.filter((t) => t !== team)
+    } else {
+      // Once drawn, the slot, squad, finances and fixtures belong to the club.
+      team.manager = { id: '', name: 'Sem treinador' }
+      for (const offer of league.offers) {
+        if (offer.from !== team.clubId && offer.to !== team.clubId) continue
+        if (offer.status === 'pending') resolve(offer, 'expired', now)
+        if (offer.status === 'outbid' && !offer.seenBy?.includes(team.clubId)) {
+          offer.seenBy = [...(offer.seenBy ?? []), team.clubId]
+        }
+      }
+    }
+  }
+  league.coOwners = league.coOwners?.filter((m) => m.id !== id) ?? []
+}
+
 export function applyAction(
   league: League,
   action: Action,
@@ -425,20 +481,38 @@ export function applyAction(
   const next = structuredClone(league)
   next.version++
   const team = next.teams.find((t) => t.manager.id === user.id)
-  const owner = next.ownerId === user.id
+  const owner = isOwner(next, user.id)
   switch (action.type) {
+    case 'addOwner':
+    case 'removeOwner':
+    case 'addParticipant':
+    case 'removeParticipant':
+      check(next.ownerId === user.id, 'Só o dono principal pode gerenciar participantes e donos.', 403)
+      manageMembership(next, action, clubs, now)
+      break
     case 'transfer':
-      check(owner || user.admin, 'Só o organizador ou um administrador pode passar a posse.', 403)
+      check(
+        next.ownerId === user.id || user.admin,
+        'Só o organizador ou um administrador pode passar a posse.',
+        403,
+      )
+      check(next.status !== 'finished', 'O campeonato já terminou.', 409)
       check(action.userId !== next.ownerId, 'Esta pessoa já é a responsável pelo campeonato.', 409)
       check(
-        next.teams.some((candidate) => candidate.manager.id === action.userId),
+        action.userId && next.teams.some((candidate) => candidate.manager.id === action.userId),
         'A pessoa precisa participar do campeonato.',
         409,
       )
       next.ownerId = action.userId
+      if (next.coOwners) next.coOwners = next.coOwners.filter((m) => m.id !== action.userId)
       break
     case 'join':
     case 'switch':
+      check(
+        !next.removedManagerIds?.includes(user.id),
+        'Peça ao dono principal para adicionar você novamente.',
+        403,
+      )
       selectClub(next, user, action.clubId, clubs, action.type === 'switch')
       break
     case 'leave':

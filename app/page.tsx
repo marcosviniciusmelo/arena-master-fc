@@ -1,4 +1,5 @@
 'use client'
+import { isOwner } from '@/lib/ownership'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeftRight,
@@ -167,7 +168,7 @@ function Topbar() {
       : next.stage === 'final'
         ? 'Final'
         : 'Mata-mata'
-  const manages = state.user?.id === league.ownerId && league.status !== 'finished'
+  const manages = isOwner(league, state.user?.id) && league.status !== 'finished'
   return (
     <div className="topbar row between">
       <div className="row">
@@ -374,7 +375,18 @@ export default function Page() {
         go('home')
       else if (action.type === 'close' || action.type === 'startGames') go('live')
       else if (action.type === 'offer') go('market', 'offers')
-      else if (!['grant', 'revoke', 'readAlerts'].includes(action.type)) show(null)
+      else if (
+        ![
+          'grant',
+          'revoke',
+          'readAlerts',
+          'addParticipant',
+          'removeParticipant',
+          'addOwner',
+          'removeOwner',
+        ].includes(action.type)
+      )
+        show(null)
       if (s && action.type !== 'close' && action.type !== 'startGames') toast(s)
     }
     return ok
@@ -550,7 +562,7 @@ export default function Page() {
           <button onClick={() => show({ kind: 'rules' })}>Como jogar</button>
           <div className="row">
             {state.demo && <button onClick={() => show({ kind: 'profile' })}>Modo demonstração</button>}
-            {view === 'home' && league?.status === 'open' && state.user?.id === league.ownerId && (
+            {view === 'home' && league?.status === 'open' && isOwner(league, state.user?.id) && (
               <button onClick={() => show({ kind: 'control' })}>Gerenciar liga</button>
             )}
           </div>

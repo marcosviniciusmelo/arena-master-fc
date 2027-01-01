@@ -1,4 +1,5 @@
 'use client'
+import { isOwner } from '@/lib/ownership'
 import { CalendarDays, ChevronRight, CircleHelp, Play, Settings2, Trophy, Users } from 'lucide-react'
 import { useState } from 'react'
 import { formatLabel } from '@/lib/formats'
@@ -106,14 +107,22 @@ export function Upcoming() {
           <b>{league.teams.length} na disputa</b>
         </div>
       )}
-      <button
-        className="full glass row"
-        onClick={() => (lobby ? show({ kind: lobbyAction }) : go('league', winner ? 'results' : 'games'))}
-      >
-        {lobby ? <Users size={17} /> : <CalendarDays size={17} />}
-        {lobby ? (mine ? 'Convidar amigos' : 'Escolher clube') : winner ? 'Ver resultados' : 'Ver calendário'}
-        <ChevronRight size={17} />
-      </button>
+      {!(lobby && league.joinBlocked) && (
+        <button
+          className="full glass row"
+          onClick={() => (lobby ? show({ kind: lobbyAction }) : go('league', winner ? 'results' : 'games'))}
+        >
+          {lobby ? <Users size={17} /> : <CalendarDays size={17} />}
+          {lobby
+            ? mine
+              ? 'Convidar amigos'
+              : 'Escolher clube'
+            : winner
+              ? 'Ver resultados'
+              : 'Ver calendário'}
+          <ChevronRight size={17} />
+        </button>
+      )}
     </section>
   )
 }
@@ -344,7 +353,7 @@ export function Competition() {
           <Tabs options={options} value={view} change={(v) => go('league', v)} />
         )}
         <div className="row">
-          {(state.user?.id === league.ownerId || state.user?.admin) && league.status !== 'finished' && (
+          {(isOwner(league, state.user?.id) || state.user?.admin) && league.status !== 'finished' && (
             <button className="secondary" onClick={() => show({ kind: 'control' })}>
               <Settings2 size={17} />
               Gerenciar liga

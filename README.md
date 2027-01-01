@@ -37,6 +37,12 @@ Crie `.env.local` a partir de [.env.example](.env.example) e reinicie o servidor
 3. Em **Criar campeonato**, escolha o orçamento, a duração da janela e o clube. Compartilhe o convite e inicie a disputa quando houver de 2 a 16 participantes. Cada conta escolhe um clube disponível.
 4. Em **Clubes**, confira elencos e saldos. O convite abre a liga para acompanhamento. Os nomes de exibição, as escalações, os caixas e as negociações são públicos.
 
+### Participantes e donos
+
+O criador é o dono principal. Em **Liga → Gerenciar liga → Participantes e donos**, ele pode adicionar uma conta já cadastrada pelo e-mail, escolher um clube ou promover alguém que já participa. Os outros donos podem editar o campeonato, controlar o mercado e iniciar jogos, mesmo sem clube. Somente o dono principal gerencia os acessos. **Transferir posse** continua disponível para ele e para o administrador do site. A transferência exige um participante, retira a função do dono principal anterior e mantém os demais donos.
+
+Remover só a função de dono preserva o clube da pessoa. Remover um participante também revoga a função de dono e bloqueia a volta pelo link até que o dono principal o adicione novamente. Antes do sorteio o clube é liberado. Depois dele, o clube segue jogando com a mesma escalação, caixa, elenco e resultados, mas sem treinador. As propostas pendentes desse clube expiram. Para assumir um clube vago, o novo treinador deve ser adicionado pelo dono principal. O campeonato encerrado não aceita alterações de participantes ou donos.
+
 ## Escalar e negociar
 
 Em **Meu elenco**, toque em um titular e escolha um reserva ou **Trocar posições**. Selecione uma das dez formações e um dos cinco estilos de jogo. Confirme em **Salvar escalação**. Só goleiros podem ocupar o gol. Jogar fora do setor de origem reduz a nota em 6 pontos nas trocas com o meio-campo e em 13 entre defesa e ataque. O botão de câmera gera um PNG de 1080 × 1350 para compartilhar.
@@ -55,7 +61,7 @@ Todos começam com a mesma quantia, entre € 1 mi e € 1.000 mi. Os campos de 
 
 ### Mercado e início das rodadas
 
-A janela dura de 1 a 168 horas. Ao fim do prazo, o mercado fecha e as partidas começam automaticamente. Em **Liga → Gerenciar liga**, só o dono do campeonato pode usar os controles manuais.
+A janela dura de 1 a 168 horas. Ao fim do prazo, o mercado fecha e as partidas começam automaticamente. Em **Liga → Gerenciar liga**, todos os donos do campeonato podem usar os controles manuais.
 
 - **Fechar mercado** expira propostas pendentes, bloqueia as escalações e suspende o relógio até a próxima decisão do organizador. Nenhum jogo começa nessa pausa.
 - **Abrir mercado** inicia uma nova janela completa. Propostas expiradas continuam no histórico.
