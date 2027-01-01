@@ -12,6 +12,8 @@ import {
   Target,
   CircleDot,
   Crosshair,
+  Maximize,
+  Minimize,
 } from 'lucide-react'
 import type { Match, MatchSide, MatchEvent, League } from '@/lib/types'
 import { styles, formations, formationOf } from '@/lib/tactics'
@@ -28,6 +30,7 @@ import {
   useGame,
   Tabs,
 } from './common'
+import { liveSnapshot, matchInsights } from '@/lib/match-insights'
 import { ActionField } from './action-field'
 
 type WindowInfo = NonNullable<League['live']>
@@ -47,6 +50,7 @@ function useTime(live: WindowInfo, offset: number) {
   const remaining = Math.ceil((duration - elapsed) / 1000)
   return {
     elapsed,
+    playhead: (90 * elapsed) / duration,
     pct: (elapsed * 100) / duration,
     minute: Math.floor((90 * elapsed) / duration),
     remaining: Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0'),
@@ -71,7 +75,7 @@ export function LiveStrip() {
           <span>{club[match.home].code}</span>
           <Crest id={match.home} size={27} />
         </ClubLink>
-        <button onClick={() => go('live', match.home)}>{score(match)}</button>
+        <button onClick={() => go('live', match.home)}>{score(liveSnapshot(match, clock.playhead))}</button>
         <ClubLink id={match.away}>
           <Crest id={match.away} size={27} />
           <span>{club[match.away].code}</span>
@@ -240,11 +244,13 @@ function Radar({
   live,
   offset,
   animate,
+  reconnecting,
 }: {
   match: Match
   live: WindowInfo
   offset: number
   animate: boolean
+  reconnecting: boolean
 }) {
   const [now, set] = useState(() => Date.now())
   useEffect(() => {
@@ -261,7 +267,7 @@ function Radar({
     return () => cancelAnimationFrame(frame)
   }, [animate])
   const minute = clamp((90 * (now + offset - live.startsAt)) / (live.endsAt - live.startsAt), 0, 90)
-  return <ActionField match={match} minute={minute} motion={animate} />
+  return <ActionField match={match} minute={minute} motion={animate} paused={reconnecting || minute >= 90} />
 }
 
 function ClubSide({ id, xi }: { id: string; xi: MatchSide }) {
@@ -269,6 +275,7 @@ function ClubSide({ id, xi }: { id: string; xi: MatchSide }) {
     <ClubLink id={id} className="match-club">
       <Crest id={id} size={58} />
       <b>{club[id].name}</b>
+      <em>{club[id].code}</em>
       <span>
         {xi.formation} · {styles[xi.style]}
       </span>
@@ -276,7 +283,29 @@ function ClubSide({ id, xi }: { id: string; xi: MatchSide }) {
   )
 }
 
-function Stats({ match }: { match: Match }) {
+const totals = {
+  goal: 'Gols',
+  chance: 'Chances',
+  save: 'Defesas',
+  miss: 'Chutes para fora',
+  corner: 'Escanteios',
+  tackle: 'Desarmes',
+  through: 'Lançamentos',
+  shot: 'Chutes a gol',
+  longshot: 'Chutes de longe',
+  pass: 'Passes',
+  cross: 'Cruzamentos',
+  assist: 'Assistências',
+}
+
+function Stats({ match, minute }: { match: Match; minute: number }) {
+  const { show } = useGame()
+  const { pressure, star } = matchInsights(match)
+  const maxPressure = Math.max(4, ...pressure.flatMap((p) => [p.home, p.away]))
+  const countBest = star?.counts[star.best] ?? 0
+  const category =
+    star &&
+    (countBest > 1 ? totals[star.best] : star.best === 'assist' ? 'Assistência' : headlines[star.best])
   const events = match.events ?? []
   const count = (team: string, type: MatchEvent['type']) =>
     events.filter((e) => e.team === team && e.type === type).length
@@ -295,6 +324,59 @@ function Stats({ match }: { match: Match }) {
   ] as const
   return (
     <div className="match-stats">
+      <section className="match-momentum">
+        <div className="row between">
+          <ClubLink id={match.home} className="row">
+            <Crest id={match.home} size={19} />
+            {club[match.home].code}
+          </ClubLink>
+          <span>Pressão a cada 5 min</span>
+          <ClubLink id={match.away} className="row">
+            {club[match.away].code}
+            <Crest id={match.away} size={19} />
+          </ClubLink>
+        </div>
+        <div
+          className="pressure-chart"
+          role="img"
+          aria-label={
+            'Pressão ofensiva estimada. ' +
+            club[match.home].name +
+            ' acima e ' +
+            club[match.away].name +
+            ' abaixo.'
+          }
+        >
+          {pressure.map(({ home, away }, index) => (
+            <span
+              key={index}
+              data-current={Math.max(minute, 1) > index * 5 && minute <= (index + 1) * 5}
+              title={index * 5 + 1 + '′ – ' + (index + 1) * 5 + '′'}
+            >
+              <span style={{ height: (home / maxPressure) * 48 + '%' }} />
+              <span style={{ height: (away / maxPressure) * 48 + '%' }} />
+            </span>
+          ))}
+        </div>
+        <div className="row between pressure-axis">
+          <span>0′</span>
+          <span>45′</span>
+          <span>90′</span>
+        </div>
+        {star && (
+          <button className="live-star" onClick={() => show({ kind: 'player', id: star.player })}>
+            <BadgePortrait p={players[star.player]} clubId={star.team} link />
+            <span>
+              <small>Craque parcial</small>
+              <b>{players[star.player].shortName}</b>
+            </span>
+            <span>
+              {countBest} {category?.toLowerCase()}
+            </span>
+            <ChevronRight size={16} />
+          </button>
+        )}
+      </section>
       {stats.map((type) => {
         const a = count(match.home, type),
           b = count(match.away, type)
@@ -303,21 +385,7 @@ function Stats({ match }: { match: Match }) {
           <div key={type}>
             <span className="row between">
               <b>{a}</b>
-              {
-                {
-                  goal: 'Gols',
-                  chance: 'Chances',
-                  save: 'Defesas',
-                  miss: 'Chutes para fora',
-                  corner: 'Escanteios',
-                  tackle: 'Desarmes',
-                  through: 'Lançamentos',
-                  shot: 'Chutes a gol',
-                  longshot: 'Chutes de longe',
-                  pass: 'Passes',
-                  cross: 'Cruzamentos',
-                }[type]
-              }
+              {totals[type]}
               <b>{b}</b>
             </span>
             <div>
@@ -335,15 +403,26 @@ export function LiveCenter() {
   const live = league.live!
   const round = league.rounds.find((r) => r.number === live.round)!
   const [panel, choose] = useState('events')
+  const [expanded, setExpanded] = useState(false)
+  useEffect(() => {
+    if (!expanded) return
+    function exit(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) setExpanded(false)
+    }
+    window.addEventListener('keydown', exit)
+    return () => window.removeEventListener('keydown', exit)
+  }, [expanded])
   const featured =
     round.matches.find((m) => m.home === tab) ??
     round.matches.find((m) => m.home === mine?.clubId || m.away === mine?.clubId) ??
     round.matches[0]
   const clock = useTime(live, offset)
+  const visible = liveSnapshot(featured, clock.playhead)
+  const expandTitle = expanded ? 'Reduzir partida' : 'Ampliar partida'
   const home = featured.home,
     away = featured.away
   return (
-    <div className="match-center">
+    <div className="match-center" data-expanded={expanded}>
       <div className="match-controls">
         <button onClick={() => go('home')}>
           <ArrowLeft size={17} /> Início
@@ -364,20 +443,35 @@ export function LiveCenter() {
             <span className="lime">{clock.minute < 45 ? '1º tempo' : '2º tempo'}</span>
             <span className="row">
               <Timer size={15} /> {clock.remaining}
+              <button
+                className="match-expand"
+                aria-label={expandTitle}
+                title={expandTitle}
+                aria-pressed={expanded}
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded ? <Minimize size={19} /> : <Maximize size={19} />}
+              </button>
             </span>
           </div>
           <div className="match-board">
             <ClubSide id={home} xi={featured.homeXI!} />
             <div>
-              <strong key={score(featured)}>{score(featured)}</strong>
+              <strong key={score(visible)}>{score(visible)}</strong>
               <b>{clock.minute}′</b>
             </div>
             <ClubSide id={away} xi={featured.awayXI!} />
           </div>
-          <Radar match={featured} live={live} offset={offset} animate={motion && !reconnecting} />
+          <Radar
+            match={featured}
+            live={live}
+            offset={offset}
+            animate={motion && !reconnecting}
+            reconnecting={reconnecting}
+          />
           <div className="live-timeline">
             <span style={{ width: clock.pct + '%' }} />
-            {featured.goals?.map((g, i) => (
+            {visible.goals?.map((g, i) => (
               <i key={i} style={{ left: (g.minute * 100) / 90 + '%' }} />
             ))}
           </div>
@@ -410,7 +504,7 @@ export function LiveCenter() {
                     aria-pressed={home === m.home}
                     aria-label={'Assistir ' + club[m.home].name + ' e ' + club[m.away].name}
                   >
-                    {score(m)}
+                    {score(liveSnapshot(m, clock.playhead))}
                   </button>
                   <ClubLink id={m.away}>
                     <Crest id={m.away} size={26} />
@@ -436,9 +530,9 @@ export function LiveCenter() {
           />
           <div className="live-scroll" key={panel + home}>
             {panel === 'events' ? (
-              <EventList match={featured} />
+              <EventList match={visible} />
             ) : panel === 'stats' ? (
-              <Stats match={featured} />
+              <Stats match={visible} minute={clock.minute} />
             ) : (
               <LiveLineups match={featured} />
             )}

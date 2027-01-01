@@ -8,6 +8,7 @@ import {
   LockKeyhole,
   Network,
   PencilLine,
+  Play,
   Scale,
   Scan,
   ShieldCheck,
@@ -38,6 +39,7 @@ import {
   snapshot,
 } from './common'
 import { strength } from '@/lib/simulation'
+import { practiceFixture, simulatePractice } from '@/lib/practice'
 import {
   formations,
   styles,
@@ -415,6 +417,7 @@ export function Squad() {
   const chosen = lineup.map((id) => players[id])
   const valid = validTactics(chosen, formation) && lineup.every((id) => team.players.includes(id))
   const preview = { ...team, ...selection }
+  const practice = canEdit ? practiceFixture(league, team.clubId) : undefined
   const outOfPosition = chosen.filter(
     (p, i) => p && p.position !== rolePosition(formations[formation][i]),
   ).length
@@ -431,6 +434,11 @@ export function Squad() {
     if (!canEdit || !valid || busy) return
     if (await act({ type: 'lineup', players: lineup, formation, style }, 'Escalação salva'))
       setDraft(undefined)
+  }
+  function train() {
+    if (!practice || !valid || busy) return
+    const match = simulatePractice(preview, practice, clubs)
+    show({ kind: 'replay', match, label: 'Treino · sem pontos', practice: true })
   }
   return (
     <div className="stack lu">
@@ -534,6 +542,25 @@ export function Squad() {
                 Editar escalação
               </button>
             ))}
+          {practice && (
+            <button
+              type="button"
+              className="secondary full lu-practice"
+              aria-label={'Testar tática contra ' + club[practice.rival.clubId].name + ' · Treino sem pontos'}
+              disabled={!valid || busy}
+              onClick={train}
+            >
+              <Crest id={practice.rival.clubId} size={31} />
+              <span className="grow">
+                <small>Treino · sem pontos</small>
+                {club[practice.rival.clubId].name}
+              </span>
+              <span className="text-btn">
+                <Play size={14} fill="currentColor" />
+                Testar tática
+              </span>
+            </button>
+          )}
           {own && !canEdit && league.status !== 'finished' && (
             <small className="row">
               <LockKeyhole size={14} />

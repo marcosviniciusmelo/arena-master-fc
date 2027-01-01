@@ -13,6 +13,76 @@ dialog:has(.arena-rp) .sheet-title {
   font-variant-numeric: tabular-nums;
   min-width: 0;
 }
+.rp-screen {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+}
+.rp-fade {
+  position: absolute;
+  inset: 0;
+  background: #04101e;
+  pointer-events: none;
+  border-radius: 14px;
+  z-index: 20;
+}
+.rp-modes {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  border: 1px solid #6078ac40;
+  background: #061327ad;
+}
+.rp-modes button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  border-radius: 9px;
+  flex: 1;
+  padding: 0 4px;
+  color: #b6c9ed;
+  font-weight: 800;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.rp-modes button:hover {
+  color: white;
+}
+.rp-modes button[aria-pressed='true'] {
+  color: var(--lime);
+  background: linear-gradient(120deg, #223c5c, #173454);
+  box-shadow: inset 0 0 0 1px #ffffff12;
+}
+.rp-watch-goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  color: var(--lime);
+}
+.arena-rp button:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+@media (max-width: 380px), (max-height: 540px) and (orientation: landscape) {
+  .rp-modes {
+    margin-bottom: 7px;
+  }
+  .rp-modes button {
+    font-size: 11px;
+    min-height: 32px;
+    gap: 4px;
+  }
+}
+@media (max-width: 340px), (max-height: 540px) and (orientation: landscape) {
+  .rp-modes svg {
+    display: none;
+  }
+}
 .rp-caption,
 .rp-events > div,
 .rp-controls,
@@ -279,7 +349,7 @@ dialog:has(.arena-rp[data-expanded='true']) .sheet-title {
   position: static;
 }
 dialog:has(.arena-rp[data-expanded='true']) .sheet-body {
-  width: min(100%, max(390px, calc(182dvh - 650px)), 1300px);
+  width: min(100%, max(390px, calc(182dvh - 732px)), 1300px);
   flex: 1;
   margin: auto;
   justify-content: center;
@@ -329,8 +399,9 @@ dialog:has(.arena-rp[data-expanded='true']) .sheet-body {
     align-items: center;
     align-content: center;
   }
-  .arena-rp .af-root {
-    grid-row: 1/6;
+  .arena-rp .rp-screen {
+    width: 100%;
+    grid-row: 1/7;
     grid-column: 1;
     max-width: max(230px, calc(182dvh - 239px));
     justify-self: center;
@@ -352,6 +423,7 @@ dialog:has(.arena-rp[data-expanded='true']) .sheet-body {
   .arena-rp .rp-board strong {
     font-size: 34px;
   }
+  .arena-rp .rp-modes,
   .arena-rp .rp-video-controls,
   .arena-rp .rp-caption,
   .arena-rp .rp-board,

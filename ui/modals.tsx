@@ -432,7 +432,14 @@ function Invite() {
 export function Modals({ modal, message }: { modal: Modal; message: string }) {
   const { show, mine, league } = useGame()
   if (modal.kind === 'replay')
-    return <MatchReplay match={modal.match} label={modal.label} close={() => show(modal.back ?? null)} />
+    return (
+      <MatchReplay
+        practice={modal.practice}
+        match={modal.match}
+        label={modal.label}
+        close={() => show(modal.back ?? null)}
+      />
+    )
   if (modal.kind === 'rounds') return <RoundShowcase summary={modal} />
   const titles = {
     leagues: 'Campeonatos',

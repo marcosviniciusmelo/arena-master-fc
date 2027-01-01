@@ -22,29 +22,107 @@
     repeating-linear-gradient(90deg, #145344 0 7.64%, #115042 7.64% 15.28%);
   box-shadow: inset 0 0 32px #02193070;
 }
-.af-pitch > svg {
-  display: block;
+
+.af-pitch canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: auto;
-  font-family: var(--sans);
+  height: 100%;
+  display: block;
 }
-.af-pitch text {
-  pointer-events: none;
+.af-colors,
+.af-tools,
+.af-tools button,
+.af-colors span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.af-tools,
+.af-colors {
+  position: absolute;
+  top: clamp(5px, 1.8cqw, 13px);
+  gap: 5px;
+}
+.af-tools {
+  right: clamp(5px, 1.8cqw, 13px);
+}
+.af-tools button,
+.af-colors {
+  color: white;
+  background: #041529dc;
+  border: 1px solid #ffffff36;
+  box-shadow: 0 2px 7px #00162a38;
+  border-radius: 8px;
+  font: 800 clamp(11px, 2.85cqw, 14px)/1 var(--sans);
   font-variant-numeric: tabular-nums;
+}
+.af-tools button {
+  height: clamp(32px, 8.5cqw, 40px);
+  min-width: clamp(32px, 8.5cqw, 40px);
+  gap: 5px;
+  touch-action: manipulation;
+}
+.af-tools button:first-child {
+  padding: 0 9px;
+}
+.af-tools button:hover,
+.af-tools button[aria-pressed='true'] {
+  background: #112744;
+  color: var(--lime);
+}
+.af-tools button:focus-visible {
+  outline-offset: 1px;
+  outline: 2px solid var(--lime);
+}
+.af-colors {
+  left: clamp(5px, 1.8cqw, 13px);
+  gap: 10px;
+  height: clamp(26px, 7.8cqw, 36px);
+  padding: 0 9px;
+  pointer-events: none;
+}
+.af-colors span {
+  gap: 5px;
+}
+.af-colors i {
+  display: block;
+  width: 7px;
+  height: 13px;
+  border-bottom: 4px solid;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #fff5;
 }
 .af-goal {
   position: absolute;
-  inset: 0;
+  inset: auto 0 6%;
   margin: auto;
-  height: fit-content;
   width: fit-content;
-  background: #071525f2;
-  color: var(--af-accent);
-  font: 800 italic clamp(30px, 7cqw, 54px)/1 var(--cond);
-  padding: 5px 0.5em 9px;
-  border-block: 2px solid var(--af-accent);
-  transform: skewX(-6deg);
-  box-shadow: 0 6px 22px #06112455;
+  pointer-events: none;
+  color: #091629;
+  background: var(--af-accent);
+  font: 800 italic clamp(26px, 6cqw, 66px)/0.95 var(--cond);
+  padding: 4px 0.65em 7px;
+  transform: skewX(-7deg);
+  box-shadow:
+    0 5px 16px #04142455,
+    6px 0 #061326,
+    10px 0 white,
+    -6px 0 #061326,
+    -10px 0 white;
+}
+@container (max-width:340px) {
+  .af-colors {
+    padding: 0 5px;
+    gap: 6px;
+    font-size: 10px;
+  }
+  .af-tools {
+    gap: 3px;
+  }
+  .af-tools button:first-child {
+    padding: 0 6px;
+  }
 }
 .af-action {
   display: grid;

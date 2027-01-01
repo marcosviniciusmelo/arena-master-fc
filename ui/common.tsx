@@ -64,7 +64,7 @@ export type View = 'home' | 'squad' | 'market' | 'league' | 'clubs' | 'live'
 export type RoundSummary = { kind: 'rounds'; first: number; revealed?: boolean }
 export type Modal =
   | RoundSummary
-  | { kind: 'replay'; match: Match; label: string; back?: RoundSummary }
+  | { kind: 'replay'; match: Match; label: string; back?: RoundSummary; practice?: boolean }
   | {
       kind:
         'profile' | 'leagues' | 'create' | 'join' | 'rules' | 'control' | 'invite' | 'admin' | 'notifications'

@@ -57,9 +57,13 @@ A janela dura de 1 a 168 horas. Quando fecha, as propostas pendentes expiram e a
 
 Cada clube joga até oito partidas na fase de liga. Com número ímpar de clubes, há folgas. Avançam oito equipes, quatro quando há de quatro a sete participantes e duas quando há até três. O mata-mata tem ida e volta, final única e pênaltis em caso de empate no confronto.
 
-A simulação considera titulares, setores, formação, estilos e mando de campo fora da final. Em **Competição → Resultados → Ver lances**, o replay reproduz os eventos registrados pelo servidor. A movimentação em campo é ilustrativa. Rever ou avançar os lances preserva o resultado.
+A simulação considera titulares, setores, formação, estilos e mando de campo fora da final. Em **Elenco**, use **Testar tática** antes de salvar. O amistoso usa a escalação em edição e começa pelos melhores lances. É um treino local sem pontos ou mudanças na liga. Um novo treino pode terminar com outro placar.
 
-**O replay dura 2 minutos em velocidade 1×**, com um minuto por tempo. Toque no campo para pausar ou continuar. Arraste a barra para procurar um lance, use os atalhos para ir a um gol ou mude a velocidade para 2× ou 4×. O botão de expansão amplia o campo no próprio navegador. Partidas antigas mantêm os gols registrados e usam jogadas intermediárias ilustrativas.
+**Ao vivo**, cada partida dura cinco minutos. Use o botão de câmera para alternar entre TV, Perto e Tática. O navegador lembra o ângulo escolhido. Toque no alto-falante para ativar os sons do estádio. Em Estatísticas, as barras comparam a pressão ofensiva estimada em intervalos de cinco minutos de jogo. O destaque parcial considera os lances já exibidos, incluindo gols, assistências, defesas e desarmes.
+
+Em **Liga → Resultados → Ver lances**, o replay completo dura dois minutos a 1×. Toque no campo para pausar e arraste a barra para buscar um lance. Use **Melhores lances** para uma seleção curta. O controle de velocidade alterna entre 1×, 2×, 4× e 0,5×. Ao fim, toque no minuto de um gol para rever a jogada.
+
+Os lances oficiais vêm do servidor. A posição de cada atleta e a trajetória da bola são uma reconstrução gráfica dessas jogadas e da tática registrada. Os trechos entre eventos são ilustrativos, inclusive em partidas antigas que só têm registro dos gols. Rever ou avançar preserva o resultado.
 
 ## Publicar e operar
 

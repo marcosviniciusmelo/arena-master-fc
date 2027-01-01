@@ -31,6 +31,19 @@
   padding: 18px;
   background: linear-gradient(145deg, #192437, #111823 50%);
 }
+.lu .lu-practice {
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.lu-practice small {
+  font-size: 11px;
+  margin-bottom: 2px;
+}
+.lu-practice .text-btn {
+  flex: none;
+  font-size: 12px;
+}
 .lu-strength {
   color: #c7d2e5;
   font-size: 11px;
