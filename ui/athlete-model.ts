@@ -2,21 +2,9 @@ import * as T from 'three'
 import type { Kit } from './footballer'
 import type { AthletePose } from './athlete-pose'
 
-const skinTones = [
-  '#a95831',
-  '#dda179',
-  '#86513c',
-  '#643827',
-  '#b97651',
-  '#ebb090',
-  '#733e27',
-  '#b47045',
-  '#cb875f',
-  '#eaab86',
-  '#a86748',
-]
+import { haircuts, type Cut, type PlayerLook } from '@/lib/player-look'
+
 const boots = ['#ff5d19', '#131920', '#fff8d7', '#d8ff28', '#e03151', '#eff6ff', '#23222a']
-const hairTones = ['#1d1817', '#17161a', '#423329', '#301e17', '#a07142', '#151415', '#302624', '#241a15']
 const TAU = Math.PI * 2
 
 // Cross sections are measured in metres. Front is +Z. A separate centre
@@ -216,16 +204,14 @@ function jersey(g: Ink, kit: Kit, no: number) {
   }
 }
 
-// A bounded, procedural palette keeps the appearance fixed across seeks.
-// The independent feature seeds are unrelated to a real person's appearance.
+// Facial details remain generic. Only swatches and haircut come from the catalog.
 function sample(n: number, stream: number) {
   let x = Math.imul(n ^ (stream * 2654435761), 0x45d9f3b)
   x = Math.imul(x ^ (x >>> 16), 0x45d9f3b)
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296
 }
-const haircuts = ['shaved', 'crop', 'quiff', 'curls', 'braids', 'swept', 'bun', 'coils', 'locks'] as const
-type Cut = (typeof haircuts)[number]
-function portrait(g: Ink, skin: string, hair: string, seed: number, style: Cut) {
+function portrait(g: Ink, look: PlayerLook, seed: number) {
+  const { skin, hair: top, cut: style, roots: hair = top } = look
   const oval = (x: number, y: number, rx: number, ry: number, tint: string, angle = 0) => {
     g.beginPath()
     g.ellipse(x, y, rx, ry, angle, 0, TAU)
@@ -249,6 +235,7 @@ function portrait(g: Ink, skin: string, hair: string, seed: number, style: Cut) 
     g.strokeStyle = color
     g.stroke()
   }
+  // Keep the procedural stubble subtle so it doesn't recolour the jaw.
   const beard = Math.max(0, Math.floor(sample(seed, 7) * 8) - 2)
   const peak = sample(seed, 8) * 8
   const eye = sample(seed, 9)
@@ -258,12 +245,12 @@ function portrait(g: Ink, skin: string, hair: string, seed: number, style: Cut) 
   g.fillStyle = skin
   g.fillRect(0, 0, 512, 256)
   const fade = g.createLinearGradient(0, 30, 0, 180)
-  const shaved = style === 'shaved'
+  const shaved = style === 'shaved' || style === 'buzz'
   fade.addColorStop(0, hair + (shaved ? 'bf' : 'ff'))
   fade.addColorStop(0.49, hair + (style === 'locks' || style === 'bun' ? 'f7' : shaved ? '65' : 'c2'))
   fade.addColorStop(0.98, hair + '00')
   g.fillStyle = fade
-  g.fillRect(0, 0, 512, 183)
+  if (style !== 'bald') g.fillRect(0, 0, 512, 183)
   // Blend the temples into the hairline, with a darker nape and sideburns.
   g.fillStyle = skin
   g.beginPath()
@@ -327,7 +314,7 @@ function portrait(g: Ink, skin: string, hair: string, seed: number, style: Cut) 
     if (beard > 1) {
       const shade = g.createLinearGradient(0, 139, 0, 242)
       shade.addColorStop(0, hair + '2b')
-      shade.addColorStop(1, hair + ['', '', '61', '96', 'cc', 'f3'][beard])
+      shade.addColorStop(1, hair + ['', '', '39', '4b', '5e', '75'][beard])
       g.fillStyle = shade
       g.beginPath()
       g.moveTo(0, 205)
@@ -341,11 +328,11 @@ function portrait(g: Ink, skin: string, hair: string, seed: number, style: Cut) 
       for (let i = 0; i < 62; i++) {
         const dx = sample(seed, 60 + i) * 85
         const y = 206 - 0.49 * dx + sample(seed, 131 + i) * 43
-        stroke(dx, y, dx - 1, y + 2, dx - 1.3, y + 3.8, 1.2, hair + '6d')
+        stroke(dx, y, dx - 1, y + 2, dx - 1.3, y + 3.8, 1.2, hair + '3d')
       }
     }
     if (beard === 1 || beard > 2) {
-      stroke(2, 179, 17, 174, mouth + 9, 194, beard === 5 ? 8 : 5, hair + 'b5')
+      stroke(2, 179, 17, 174, mouth + 9, 194, beard === 5 ? 8 : 5, hair + '67')
       stroke(2, 176, 18, 174, mouth + 6, 185, 2, hair + '79')
     }
     g.restore()
@@ -444,7 +431,7 @@ function cutGeometry(style: Cut) {
     braid = style === 'braids'
   const curled = style === 'curls' || style === 'coils'
   const swept = style === 'swept' || style === 'bun'
-  const buzz = style === 'shaved'
+  const buzz = style === 'buzz'
   const rows: Ring[] = [
     [-0.006, 0.081, 0.101, -0.009, 0.4],
     [0.015, 0.086, 0.111, -0.008, 0.54],
@@ -476,8 +463,14 @@ function cutGeometry(style: Cut) {
     p.z += front * 0.004 * Math.sin((Math.PI * i) / 10)
     const fringe = style === 'crop' ? -0.008 * f * f : 0
     p.y += Math.max(0, 1 - i / 3) * fringe
-    // No cap is submitted for the shaved style; the scalp is textured.
-    if (buzz) return 0.7
+    if (buzz) {
+      // A close crop follows the crown. Fade the short sides into the scalp.
+      const edge = Math.max(0, 1 - i / 5)
+      p.y += edge * (0.017 + 0.008 * nape)
+      p.x *= 1 - edge * 0.032
+      p.z *= 1 - edge * 0.018
+      return 0.87 + 0.07 * flow
+    }
     let shade = 0.94 + 0.07 * flow
     if (style === 'quiff') {
       const ruffle = 0.005 * flow * Math.sin((i * Math.PI) / 10)
@@ -625,7 +618,12 @@ export function createAthleteModel(scene: T.Scene) {
   const traits = new T.InstancedBufferAttribute(new Float32Array(22 * 3), 3)
   face.geometry.setAttribute('traits', traits)
   const ear = batch('ears', earGeometry(), 2)
-  const styles = haircuts.map((style) => (style === 'shaved' ? null : batch(style, cutGeometry(style))))
+  const styles = new Map(
+    haircuts.map(
+      (style) =>
+        [style, style === 'shaved' || style === 'bald' ? null : batch(style, cutGeometry(style))] as const,
+    ),
+  )
   const knot = batch(
     'hair knot',
     sculpt(
@@ -941,14 +939,20 @@ export function createAthleteModel(scene: T.Scene) {
     begin() {
       for (const mesh of batches) mesh.count = 0
     },
-    draw(pose: AthletePose, kit: Kit, shirtNo: number, seed: number, keeper: boolean, build = 1) {
+    draw(
+      pose: AthletePose,
+      kit: Kit,
+      shirtNo: number,
+      seed: number,
+      keeper: boolean,
+      look: PlayerLook,
+      build = 1,
+    ) {
       const { body, torso, head } = pose
       const slot = jerseyMesh.count
-      const skin = skinTones[seed % skinTones.length]
-      const hair = hairTones[(seed >> 4) % hairTones.length]
-      const style = Math.floor(sample(seed, 1) * styles.length)
+      const { skin, hair, cut: style } = look
       const shoes = boots[(seed >> 3) % boots.length]
-      const stamp = [seed, shirtNo, kit.shirt, kit.trim, kit.stripe].join('/')
+      const stamp = [seed, skin, hair, style, look.roots, shirtNo, kit.shirt, kit.trim, kit.stripe].join('/')
       if (stamps[slot] !== stamp) {
         stamps[slot] = stamp
         fabric.paint(slot, (g) => jersey(g, kit, shirtNo))
@@ -959,7 +963,7 @@ export function createAthleteModel(scene: T.Scene) {
           (sample(seed, 4) - 0.5) * 0.012,
         )
         traits.needsUpdate = true
-        faces.paint(slot, (g) => portrait(g, skin, hair, seed, haircuts[style]))
+        faces.paint(slot, (g) => portrait(g, look, seed))
       }
       put(hips, body, kit.shorts)
       put(jerseyMesh, torso, '#fff')
@@ -973,9 +977,9 @@ export function createAthleteModel(scene: T.Scene) {
         )
         .premultiply(head)
       put(face, skull, '#fff')
-      const cut = styles[style]
+      const cut = styles.get(style)
       if (cut) put(cut, skull, hair)
-      if (haircuts[style] === 'bun') put(knot, skull, hair, 0, 0.08, -0.116)
+      if (style === 'bun') put(knot, skull, hair, 0, 0.08, -0.116)
       const muscle = Math.min(1.13, Math.max(0.89, build))
       const arm = 1 + 0.82 * (muscle - 1),
         thighWidth = 1 + 0.6 * (muscle - 1)

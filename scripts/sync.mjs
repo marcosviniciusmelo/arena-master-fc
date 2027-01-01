@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
@@ -197,6 +198,8 @@ const metadata = {
   players: ids.size,
   ignored,
 }
+const appearance = JSON.parse(await readFile(join(root, 'data', 'appearance.json'), 'utf8'))
+const review = []
 // A mesma foto pode precisar de uma moldura diferente dependendo do fundo.
 for (const team of clubs) {
   await readFile(join(root, 'public', team.logo))
@@ -206,6 +209,8 @@ for (const team of clubs) {
       throw Error('Falta o retrato de ' + p.name + ' em ' + path)
     })
     if (bytes.length < 26 || bytes.readUInt32BE(0) !== 0x89504e47) throw Error('PNG inválido em ' + path)
+    const photo = createHash('sha256').update(bytes).digest('hex').slice(0, 12)
+    if (appearance[p.id]?.photo !== photo) review.push({ id: p.id, name: p.name, photo })
     p.cutout = bytes[25] === 6 || bytes[25] === 4 || (bytes[25] === 3 && bytes.includes('tRNS'))
   }
 }
@@ -215,4 +220,9 @@ for (const [name, object] of Object.entries({ clubs, sync: metadata })) {
   await writeFile(destination + '.tmp', JSON.stringify(object, null, 2) + '\n')
   await rename(destination + '.tmp', destination)
 }
+if (review.length)
+  console.warn(
+    'Confira as cores e os cortes em data/appearance.json para os retratos novos ou alterados',
+    review,
+  )
 console.log(metadata)

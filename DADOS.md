@@ -16,7 +16,11 @@ Há 312 pesos cadastrados. A fonte indicada como `FIFA 2026` corresponde a 185 r
 
 A altura modifica a escala do corpo, o alcance e o ritmo da passada. O peso ajusta as proporções de tronco e membros. Os 112 jogadores sem peso conhecido mantêm proporções neutras para sua altura e a ficha omite esse campo. O pé preferido orienta os chutes preparados. As medidas afetam a apresentação da partida e preservam o resultado da simulação.
 
-As feições, os cabelos e as barbas são combinações originais e estilizadas associadas ao identificador do jogador. A aparência acompanha o jogador nas transferências. Os retratos das fichas ficam separados do modelo animado.
+## Cores e cabelo no campo
+
+As fotos locais em `public/players` servem de referência visual para as cores e o corte em `data/appearance.json`. Os dois modos de renderização consultam os mesmos dados pelo identificador do jogador, inclusive após trocar de clube ou de posição. Os modelos têm feições genéricas. As cores são aproximadas e variam sob a iluminação do estádio. O jogo não processa as imagens durante a simulação.
+
+Para revisar um retrato novo, use o aviso de `node scripts/sync.mjs`. Confira a cor da pele nas partes iluminadas sem reflexos fortes e o tom predominante do cabelo. Preencha `skin` e `hair` com cores hexadecimais de seis dígitos, `cut` com um dos cortes de `lib/player-look.ts` e, se necessário, `roots` com a cor da raiz. Copie a identificação curta `photo` informada pelo script para o registro correspondente. Ela contém os primeiros 12 caracteres hexadecimais do SHA-256 do PNG para sinalizar trocas futuras. Rode os testes para conferir se cada jogador está associado à foto atual.
 
 ## Fotos e escudos
 

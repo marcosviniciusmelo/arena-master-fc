@@ -1,3 +1,4 @@
+import { playerLook } from '@/lib/player-look'
 import type { PitchActor } from '@/lib/pitch-motion'
 import { clamp, type Project } from '@/lib/camera'
 
@@ -44,7 +45,6 @@ export const keepers: Kit[] = [
   { shirt: '#ff871e', shorts: '#421c32', trim: '#231834', socks: '#f87128' },
   { shirt: '#ebf63a', shorts: '#151e28', trim: '#172135', socks: '#f4fa3c' },
 ]
-const skins = ['#b56840', '#fec091', '#e8a679', '#915135', '#d38a63', '#ffcc9d', '#834c36', '#f3b380']
 const boots = ['#fc7522', '#161624', '#fff', '#f1fe60', '#ff3f63', '#171928']
 
 // Pose a small articulated figure in its own forward, lateral and vertical axes.
@@ -79,7 +79,7 @@ export function footballer(
     lean = 1.26 * a.dive
   const sf = Math.sin(lean),
     cf = Math.cos(lean)
-  const modelScale = 1.49
+  const modelScale = 1.49 * ((a.physique?.height ?? 182) / 182)
   const t = a.stride
   const step = Math.sin(t) * gait
   const bob = (0.035 * Math.cos(2 * t) - 0.015) * gait + 0.014 * Math.sin(phase * 5 + a.slot) * (1 - gait)
@@ -111,15 +111,16 @@ export function footballer(
     c.fill()
   }
   const shade = '#050c2390'
-  const pos = a.slot * 17 + (a.dir === 1 ? 3 : 14)
-  const skin = skins[pos % skins.length],
-    shoe = boots[pos % boots.length]
+  const { skin, hair, cut } = playerLook(a.id)
+  const shoe = boots[(a.physique?.seed ?? 0) % boots.length]
+  // The canvas lateral vector points right, opposite the 3D avatar's local X.
+  const kickSide = -(a.strike?.foot || a.physique?.side || -1)
   const tilt = 0.105 * gait - 0.14 * kick
   const hips = 0.96 + bob - 0.095 * kick - 0.08 * dive
   const chest = 1.38 + bob - 0.1 * kick - 0.13 * gait * 0.35
   const near = dx >= 0 ? 1 : -1
   function leg(side: number) {
-    const strike = side > 0 ? kick : 0
+    const strike = side === kickSide ? kick : 0
     const cycle = side * step
     const rise = Math.max(0, side * Math.cos(t)) * gait
     const hip = J(0, 0.097 * side, hips)
@@ -174,7 +175,7 @@ export function footballer(
   arm(-near)
   const collar = J(tilt, 0, chest + 0.028),
     lower = J(0.018, 0, hips + 0.105)
-  const bodyW = 0.345 + 0.086 * Math.abs(dy)
+  const bodyW = (0.345 + 0.086 * Math.abs(dy)) * (a.physique?.build ?? 1)
   line(lower, collar, bodyW + 0.046, shade)
   line(lower, collar, bodyW, kit.shirt)
   line(J(0.03, 0.127 * near, hips + 0.12), J(tilt, 0.14 * near, chest), 0.074, '#0719363f')
@@ -190,6 +191,14 @@ export function footballer(
   const head = J(tilt + 0.042, 0, chest + 0.295)
   dot(head, 0.154, shade)
   dot(head, 0.13, skin)
-  dot(J(tilt + 0.002, 0, chest + 0.36), 0.126, pos % 7 === 0 ? '#795237' : '#211c25')
-  if (pos % 5 === 0) dot(J(tilt - 0.075, 0, chest + 0.391), 0.077, '#1e1b24')
+  if (cut === 'bald') return
+  const short = cut === 'buzz' || cut === 'shaved'
+  const volume = cut === 'coils' ? 0.163 : cut === 'curls' ? 0.144 : short ? 0.103 : 0.126
+  dot(
+    J(tilt + (cut === 'quiff' ? 0.046 : 0.002), 0, chest + (short ? 0.348 : 0.36)),
+    volume,
+    cut === 'shaved' ? hair + '91' : hair,
+  )
+  if (cut === 'bun') dot(J(tilt - 0.115, 0, chest + 0.38), 0.069, hair)
+  if (cut === 'locks') line(J(tilt - 0.076, 0, chest + 0.33), J(tilt - 0.084, 0, chest + 0.14), 0.13, hair)
 }

@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { PitchFrame } from '@/lib/pitch-motion'
 import type { Player } from '@/lib/types'
 import { keepers, type Kit } from './footballer'
+import { playerLook } from '@/lib/player-look'
 import { createAthleteModel } from './athlete-model'
 import { buildSeed, createPoseSolver, newPose } from './athlete-pose'
 import { pitchShadows } from './pitch-shadows'
@@ -34,6 +35,7 @@ export function createAthletes(scene: T.Scene) {
           players[a.id]?.number || a.slot + 1,
           seed,
           a.slot === 0,
+          playerLook(a.id),
           a.physique?.build,
         )
         shadows.draw(pose)
