@@ -1,13 +1,16 @@
 {
   "snapshotDate": "2026-11-19",
-  "syncedAt": "2026-12-31T17:41:22.548Z",
+  "syncedAt": "2027-01-01T19:48:29.899Z",
   "source": "https://huggingface.co/datasets/minmaxxxer/transfermarkt-player-market-values-2026-11",
+  "supplement": "Transfermarkt · Portugal e Turquia · data/supplement.csv",
   "season": "2026/27",
-  "clubs": 16,
-  "players": 424,
+  "clubs": 32,
+  "players": 852,
   "ignored": [
     "Dermot Mee",
     "Warren Bondo",
-    "Ndjicoura Bomba"
+    "Ndjicoura Bomba",
+    "Benno Kaltefleiter",
+    "Jelle Van Neck"
   ]
 }

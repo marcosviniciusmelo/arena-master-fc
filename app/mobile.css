@@ -480,10 +480,6 @@
   .head h2 {
     font-size: 23px;
   }
-  .fixture .kicker {
-    font-size: 10px;
-    letter-spacing: 0.75px;
-  }
   .versus {
     padding: 2px 0;
   }
@@ -796,15 +792,6 @@
   }
 }
 @media (max-width: 590px) {
-  .fixture.scheduled > .glass,
-  .fixture.scheduled .kicker {
-    display: none;
-  }
-  .calendar-link {
-    display: flex;
-    font-size: 12px;
-    gap: 5px;
-  }
   .fixture.scheduled {
     gap: 10px;
     padding: 13px 16px 15px;

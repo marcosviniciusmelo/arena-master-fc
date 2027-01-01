@@ -128,8 +128,23 @@ function jersey(g: Ink, kit: Kit, no: number, compact = false) {
   g.fillRect(0, 0, 512, 256)
   if (kit.stripe) {
     g.fillStyle = kit.stripe
-    for (const x of [34, 96, 158, 220]) g.fillRect(x, 0, 32, 256)
-    for (const x of [280, 456]) g.fillRect(x, 0, 32, 256)
+    if (kit.pattern === 'hoops') {
+      for (let y = 24; y < 256; y += 64) g.fillRect(0, y, 512, 28)
+    } else if (kit.pattern === 'band') {
+      g.fillRect(0, 84, 256, 44)
+    } else if (kit.pattern === 'sash') {
+      g.beginPath()
+      g.moveTo(0, 0)
+      g.lineTo(256, 256)
+      g.lineTo(0, 256)
+      g.fill()
+    } else if (kit.pattern === 'halves') {
+      g.fillRect(0, 0, 128, 256)
+      g.fillRect(384, 0, 128, 256)
+    } else {
+      for (const x of [34, 96, 158, 220]) g.fillRect(x, 0, 32, 256)
+      for (const x of [280, 456]) g.fillRect(x, 0, 32, 256)
+    }
   }
   // Double seams down each side, shoulder panels, hem and tonal knit.
   g.fillStyle = kit.trim
@@ -181,6 +196,9 @@ function jersey(g: Ink, kit: Kit, no: number, compact = false) {
   g.fillText(String(no), 82, 83, 40)
   g.fillStyle = kit.trim
   g.font = 'bold 17px Arial'
+  g.strokeStyle = kit.shirt
+  g.lineWidth = 3
+  g.strokeText('A R E N A', 384, 51, 93)
   g.fillText('A R E N A', 384, 51, 93)
   g.save()
   g.translate(384, 58)
@@ -832,7 +850,7 @@ function mobileModel(scene: T.Scene) {
       // Draw order may change every frame when the camera culls distant players.
       // Only change the index attribute. Repainting the entire atlas here stalls mobile GPUs.
       slots.setX(shirt.count, fixedSlot)
-      const stamp = shirtNo + kit.shirt + kit.trim + (kit.stripe ?? '')
+      const stamp = shirtNo + kit.shirt + kit.trim + (kit.stripe ?? '') + (kit.pattern ?? '')
       if (stamps[fixedSlot] !== stamp) {
         stamps[fixedSlot] = stamp
         fabric.paint(fixedSlot, (g) => jersey(g, kit, shirtNo, true))
@@ -859,7 +877,7 @@ function mobileModel(scene: T.Scene) {
         foot.compose(ankle, orientation, scale.setScalar(1)).premultiply(body)
         put(boot, foot, bootsTint)
         along(body, shoulder, elbow, 0.31)
-        upperArm(kit.shirt, sleeve, 1 + 0.64 * muscle)
+        upperArm(kit.sleeve ?? kit.shirt, sleeve, 1 + 0.64 * muscle)
         along(body, elbow, wrist, 0.262)
         forearm(sleeve, keeper ? '#fffce6' : skin, keeper ? 1.16 : 1 + 0.82 * muscle)
       }
@@ -1259,7 +1277,18 @@ export function createAthleteModel(scene: T.Scene, mobile = false) {
       const slot = jerseyMesh.count
       const { skin, hair, cut: style } = look
       const shoes = boots[(seed >> 3) % boots.length]
-      const stamp = [seed, skin, hair, style, look.roots, shirtNo, kit.shirt, kit.trim, kit.stripe].join('/')
+      const stamp = [
+        seed,
+        skin,
+        hair,
+        style,
+        look.roots,
+        shirtNo,
+        kit.shirt,
+        kit.trim,
+        kit.stripe,
+        kit.pattern,
+      ].join('/')
       if (stamps[slot] !== stamp) {
         stamps[slot] = stamp
         fabric.paint(slot, (g) => jersey(g, kit, shirtNo))
@@ -1320,7 +1349,7 @@ export function createAthleteModel(scene: T.Scene, mobile = false) {
           )
         }
         along(body, shoulder, elbow, 0.31)
-        put(deltoid, segment, kit.shirt, 0, 0, 0, sleeve, 1, sleeve)
+        put(deltoid, segment, kit.sleeve ?? kit.shirt, 0, 0, 0, sleeve, 1, sleeve)
         put(cuff, segment, kit.trim, 0, 0, 0, sleeve, 1, sleeve)
         put(bicep, segment, keeper ? kit.shirt : skin, 0, 0, 0, arm, 1, arm)
         along(body, elbow, wrist, 0.262)

@@ -34,7 +34,7 @@ Crie `.env.local` a partir de [.env.example](.env.example) e reinicie o servidor
 
 1. Digite seu e-mail e toque em **Receber código**. Se estiver vendo uma liga como visitante, toque em **Entrar com e-mail** primeiro. No primeiro acesso, você pode informar seu nome ou apelido. O código de seis dígitos vale por 10 minutos, admite até cinco tentativas e pode ser usado uma vez. Após 60 segundos, você pode pedir outro.
 2. Como administrador, abra **Perfil → Autorizar criadores** para conceder ou revogar a permissão por e-mail. A revogação preserva a gestão das ligas já criadas.
-3. Em **Criar campeonato**, escolha o orçamento, a duração da janela e o clube. Compartilhe o convite e inicie a disputa quando houver de 2 a 16 participantes. Cada conta escolhe um clube disponível.
+3. Em **Criar campeonato**, escolha o orçamento, a duração da janela e o clube. Compartilhe o convite e inicie a disputa quando houver de 2 a 32 participantes. Cada conta escolhe um clube disponível.
 4. Em **Clubes**, confira elencos e saldos. O convite abre a liga para acompanhamento. Os nomes de exibição, as escalações, os caixas e as negociações são públicos.
 
 ### Participantes e donos
@@ -112,9 +112,9 @@ São duas rodadas consecutivas de 5 minutos. A final dura 5 minutos. O mercado f
 
 Escolha um formato ao criar o campeonato ou em **Gerenciar liga → Editar campeonato** antes da primeira partida. Alterar o formato depois do sorteio gera novos confrontos e preserva os clubes, saldos e prazos. Mudar apenas os valores mantém o calendário. Campeonatos antigos sem formato continuam com a fase de liga e o mata-mata anteriores.
 
-Em **pontos corridos**, de 2 a 16 clubes jogam entre si em turno e returno. Ao fim do último jogo, vence o primeiro colocado. A vitória rende € 5 mi por padrão e o empate rende € 2 mi para cada time. O organizador pode ajustar os dois valores antes da estreia. A derrota e a folga não pagam prêmio.
+Em **pontos corridos**, de 2 a 32 clubes jogam entre si em turno e returno. Ao fim do último jogo, vence o primeiro colocado. A vitória rende € 5 mi por padrão e o empate rende € 2 mi para cada time. O organizador pode ajustar os dois valores antes da estreia. A derrota e a folga não pagam prêmio.
 
-Na **fase de grupos**, de 4 a 16 clubes são sorteados em grupos equilibrados de até quatro. Cada grupo joga em turno e returno. Somente o primeiro e o segundo de cada grupo avançam. Os demais recebem o prêmio da posição e ficam fora do mata-mata. O 1º, 2º, 3º e 4º de cada grupo recebem, respectivamente, € 25 mi, € 20 mi, € 15 mi e € 10 mi. Os confrontos usam a posição de cada clube no grupo e o desempenho por partida para comparar grupos de tamanhos diferentes. O melhor classificado faz a volta em casa. Com um grupo, os classificados disputam a final. Com dois, começam nas semifinais. Com três grupos, os dois melhores líderes passam direto às semifinais e os outros quatro classificados disputam as quartas. Com quatro grupos, os oito classificados disputam as quartas. Mata-matas já sorteados antes da mudança preservam seus participantes e pagamentos.
+Na **fase de grupos**, de 4 a 32 clubes são sorteados em grupos equilibrados de até quatro. Cada grupo joga em turno e returno. Somente o primeiro e o segundo de cada grupo avançam. Os demais recebem o prêmio da posição e ficam fora do mata-mata. O 1º, 2º, 3º e 4º de cada grupo recebem, respectivamente, € 25 mi, € 20 mi, € 15 mi e € 10 mi. Os confrontos usam a posição de cada clube no grupo e o desempenho por partida para comparar grupos de tamanhos diferentes. O melhor classificado faz a volta em casa. Com um grupo, os classificados disputam a final. Com dois, começam nas semifinais. Com três grupos, os dois melhores líderes passam direto às semifinais e os outros quatro classificados disputam as quartas. Com quatro grupos, os oito classificados disputam as quartas. Com cinco, seis ou sete grupos, os melhores classificados recebem as vagas diretas para completar as quartas. Com 32 clubes, os 16 primeiros e segundos colocados dos oito grupos disputam as oitavas. Mata-matas já sorteados antes da mudança preservam seus participantes e pagamentos.
 
 A classificação para cada fase rende um prêmio cumulativo a todos na chave, inclusive aos que avançam direto. As quartas rendem € 25 mi, as semifinais € 40 mi e a final € 50 mi. O mata-mata tem ida e volta e a final é única, em campo neutro. Ao fim da final, o vice recebe mais € 65 mi e o campeão mais € 100 mi. Cada empate no agregado é decidido nos pênaltis.
 
@@ -144,7 +144,7 @@ npm start
 
 ## Elencos, avaliações e imagens
 
-O catálogo da temporada 2026/27 tem 424 jogadores de 16 clubes, com referência em **19/11/2026**. A ficha exibe a data da avaliação de cada atleta. O cálculo da nota combina 80% do valor da edição e 20% do pico histórico, com ajustes por posição.
+O catálogo da temporada 2026/27 tem 852 jogadores de 32 clubes, com avaliações até **19/11/2026**. A ficha exibe a data da avaliação de cada atleta. O cálculo da nota combina 80% do valor da edição e 20% do pico histórico, com ajustes por posição.
 
 Em **Clubes → Elencos reais**, a consulta opcional usa `API_FOOTBALL_KEY` no servidor e guarda o resultado por clube por 24 horas. Sem chave, aparece a base local. Essa consulta mantém os preços, os saldos e as transferências do campeonato. Atualize o catálogo jogável entre temporadas, em uma cópia separada do projeto e do banco.
 

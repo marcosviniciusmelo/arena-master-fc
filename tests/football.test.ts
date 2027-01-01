@@ -50,9 +50,10 @@ const squad = {
   })),
 }
 
-test('Sem credenciais, os 16 clubes usam o catálogo local e IDs externos são recusados', async () => {
+test('Sem credenciais, os 32 clubes usam o catálogo local e IDs externos são recusados', async () => {
   process.env.API_FOOTBALL_KEY = ''
-  assert.equal(new Set(Object.values(footballIds)).size, 16)
+  assert.equal(new Set(Object.values(footballIds)).size, clubs.length)
+  assert.deepEqual(Object.keys(footballIds).sort(), clubs.map((c) => c.id).sort())
   const query = (id: string) => GET(new Request('http://localhost/api/football?clubId=' + id))
   for (const c of clubs) {
     const body = await (await query(c.id)).json()

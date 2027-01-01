@@ -1,5 +1,6 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useClubFilter } from './club-filter'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, RefreshCw } from 'lucide-react'
 import {
   BadgePortrait,
@@ -166,27 +167,41 @@ function ReferenceRoster({ id }: { id: string }) {
 export function RealSquads() {
   const { mine } = useGame()
   const [id, select] = useState(mine?.clubId || clubs[0].id)
+  const { filters, visible } = useClubFilter()
+  const ribbon = useRef<HTMLDivElement>(null)
+  const showing = visible.some((team) => team.id === id)
+  useEffect(() => {
+    const strip = ribbon.current
+    if (!strip) return
+    const active = strip.querySelector<HTMLButtonElement>('[aria-pressed=true]')
+    const x = active
+      ? active.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft
+      : 0
+    strip.scrollLeft = active ? x - (strip.clientWidth - active.offsetWidth) / 2 : 0
+  }, [id, visible.length, showing])
   return (
     <>
-      <div className="club-ribbon" role="group" aria-label="Escolha o elenco real">
-        {clubs.map((c) => (
+      {filters}
+      <div ref={ribbon} className="club-ribbon" role="group" aria-label="Escolha o elenco real">
+        {visible.map((c) => (
           <button
             type="button"
             key={c.id}
             aria-label={c.name}
             title={c.name}
             aria-pressed={c.id === id}
-            onClick={(e) => {
-              select(c.id)
-              e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center' })
-            }}
+            onClick={() => select(c.id)}
           >
             <Crest id={c.id} size={35} />
             <span>{c.code}</span>
           </button>
         ))}
       </div>
-      <ReferenceRoster id={id} key={id} />
+      {showing ? (
+        <ReferenceRoster id={id} key={id} />
+      ) : (
+        visible.length > 0 && <small>Toque no escudo para ver o elenco.</small>
+      )}
     </>
   )
 }

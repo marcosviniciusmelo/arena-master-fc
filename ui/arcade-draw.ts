@@ -1,4 +1,5 @@
 import type { Arcade, Side } from '@/lib/arcade'
+import { keepers, uniforms, type Kit } from './footballer'
 
 type Ink = CanvasRenderingContext2D
 type Point = { x: number; y: number }
@@ -229,17 +230,10 @@ function goal(c: Ink, P: Project, x: number) {
 }
 
 // Stylized figures, with no dependency on photos or the player identity.
-const kits = [
-  { shirt: '#43deff', trim: '#b9f7ff', shade: '#087dd6', shorts: '#112848', ink: '#102b48' },
-  { shirt: '#ff534b', trim: '#ffb592', shade: '#ba1940', shorts: '#fffbf0', ink: '#ffffff' },
-  { shirt: '#ffbd29', trim: '#fff2a0', shade: '#eb6910', shorts: '#12223b', ink: '#172239' },
-  { shirt: '#b58bff', trim: '#f4d9ff', shade: '#6d43ba', shorts: '#3c2869', ink: '#211338' },
-]
 const skin = ['#c88a64', '#fac598', '#8a513f', '#efac7c', '#714737', '#cb875c']
 const hair = ['#28191c', '#4c302a', '#291d22', '#d4a363', '#1c1620']
 type Pose = Point & { heading: number; stride: number; kick: number; dive: number }
-function player(c: Ink, p: Screen, a: Pose, r: Runner, index: number, mirrored: boolean) {
-  const kit = kits[r.side + (index % 11 === 0 ? 2 : 0)]
+function player(c: Ink, p: Screen, a: Pose, r: Runner, index: number, mirrored: boolean, kit: Kit) {
   const tone = skin[index % skin.length]
   const s = clamp(p.s * 1.06, 9.5, 21)
   const direction = a.heading + (mirrored ? Math.PI : 0)
@@ -268,7 +262,7 @@ function player(c: Ink, p: Screen, a: Pose, r: Runner, index: number, mirrored: 
     const ankle = joint(0.53 * swingOut - 0.32 * lift + reach, 0.17 * side, 0.1 + lift + 0.59 * reach)
     const toe = joint(0.53 * swingOut - 0.32 * lift + 0.16 + reach, 0.17 * side, 0.055 + lift + 0.71 * reach)
     segment(c, knee, ankle, '#132038', s * 0.245)
-    segment(c, knee, ankle, kit.shirt, s * 0.185)
+    segment(c, knee, ankle, kit.socks, s * 0.185)
     segment(c, hip, knee, tone, s * 0.268)
     segment(c, hip, joint(0.075 + 0.16 * swingOut, 0.16 * side, 0.79), kit.shorts, s * 0.34)
     segment(c, ankle, toe, index % 3 ? '#10152a' : '#fff5dc', s * 0.19)
@@ -282,8 +276,8 @@ function player(c: Ink, p: Screen, a: Pose, r: Runner, index: number, mirrored: 
       1.14 + 0.42 * speed + 0.22 * kick + 0.66 * Math.abs(dive),
     )
     segment(c, elbow, wrist, tone, s * 0.172)
-    segment(c, top, elbow, kit.shade, s * 0.26)
-    segment(c, top, elbow, kit.shirt, s * 0.18)
+    segment(c, top, elbow, '#132038', s * 0.26)
+    segment(c, top, elbow, kit.sleeve ?? kit.shirt, s * 0.18)
     if (index % 11 === 0) spot(c, wrist.x, wrist.y, s * 0.134, s * 0.134, '#fff')
   }
   const back = fx >= 0 ? 1 : -1
@@ -291,16 +285,36 @@ function player(c: Ink, p: Screen, a: Pose, r: Runner, index: number, mirrored: 
   leg(back)
   leg(-back)
   segment(c, pelvis, shoulder, '#0a193198', s * 0.79)
-  segment(c, pelvis, shoulder, kit.shade, s * 0.69)
+  segment(c, pelvis, shoulder, kit.shorts, s * 0.69)
   segment(c, joint(0.02, 0, 1.22), shoulder, kit.shirt, s * 0.69)
+  if (kit.stripe) {
+    if (kit.pattern === 'band' || kit.pattern === 'hoops') {
+      segment(c, joint(lean, -0.22, 1.5), joint(lean, 0.22, 1.5), kit.stripe, s * 0.13)
+      if (kit.pattern === 'hoops')
+        segment(c, joint(0, -0.22, 1.18), joint(0, 0.22, 1.18), kit.stripe, s * 0.13)
+    } else {
+      const offset = kit.pattern ? 0.14 : 0
+      segment(
+        c,
+        joint(0.02, offset, 1.22),
+        joint(lean, kit.pattern === 'sash' ? -offset : offset, 1.71),
+        kit.stripe,
+        s * 0.2,
+      )
+    }
+  }
   segment(c, joint(lean, -0.27, 1.76), joint(lean, 0.27, 1.76), kit.trim, s * 0.19)
   arm(-back)
   if (s >= 11.5 && Math.abs(fy) > 0.4) {
     const badge = joint(lean * 0.6, 0, 1.29)
-    c.fillStyle = kit.ink
+    c.fillStyle = kit.trim
     c.font = '900 ' + Math.round(s * 0.46) + 'px Arial, sans-serif'
     c.textAlign = 'center'
-    c.fillText(String((index % 11) + 1), badge.x, badge.y + s * 0.13)
+    const number = String((index % 11) + 1)
+    c.strokeStyle = kit.shirt
+    c.lineWidth = 1.5
+    c.strokeText(number, badge.x, badge.y + s * 0.13)
+    c.fillText(number, badge.x, badge.y + s * 0.13)
   }
   const head = joint(lean + 0.045, 0, 2.14)
   spot(c, head.x, head.y, s * 0.317, s * 0.34, '#20183196')
@@ -395,6 +409,7 @@ function football(c: Ink, P: Project, b: Point & { z: number }, v: Arcade['ball'
 /** Presentation smoothing is independent of the 20 Hz authoritative game. */
 export function createPitchRenderer(c: Ink, side: Side) {
   const art = stadium(c)
+  let kits: Kit[] | undefined
   const poses: Pose[] = []
   const ball = { x: 52.5, y: 34, z: 0 }
   let camX = 52.5,
@@ -403,6 +418,7 @@ export function createPitchRenderer(c: Ink, side: Side) {
     spin = 0,
     lastTick = -1
   return (game: Arcade, w: number, h: number, dt: number) => {
+    kits ??= uniforms(...game.teams)
     const b = game.ball
     const snap =
       dt > 0.2 ||
@@ -493,7 +509,8 @@ export function createPitchRenderer(c: Ink, side: Side) {
     for (const i of order) {
       const p = points[i]
       if (p.x < -40 || p.x > w + 40 || p.y < -24 || p.y > h + 72) continue
-      player(c, p, poses[i], game.players[i], i, !!side)
+      const runner = game.players[i]
+      player(c, p, poses[i], runner, i, !!side, i % 11 === 0 ? keepers[runner.side] : kits[runner.side])
     }
     if (points[sel]) indicator(c, points[sel], w, h)
     football(c, P, ball, b, spin)

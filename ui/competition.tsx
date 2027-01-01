@@ -89,18 +89,16 @@ export function Upcoming() {
                   : 'Próximo jogo'}
         </h2>
         {round && (
-          <>
-            <span className="kicker">{label}</span>
-            <button
-              className="calendar-link text-btn"
-              aria-label="Ver calendário"
-              onClick={() => go('league', 'games')}
-            >
-              <CalendarDays size={15} />
-              {label}
-              <ChevronRight size={15} />
-            </button>
-          </>
+          <button
+            className="calendar-link text-btn"
+            title="Ver calendário"
+            aria-label="Ver calendário"
+            onClick={() => go('league', 'games')}
+          >
+            <CalendarDays size={16} />
+            <span>{label}</span>
+            <ChevronRight size={14} />
+          </button>
         )}
       </div>
       {match ? (
@@ -128,17 +126,17 @@ export function Upcoming() {
       {practice && (
         <div className="pg-choice">
           <small>
-            Treino <span>Sem pontos</span>
+            Treino <span>sem pontos</span>
           </small>
           <button className="primary" onClick={() => train(true)}>
-            <Gamepad2 size={18} /> Jogar
+            <Gamepad2 size={21} /> Jogar
           </button>
           <button className="secondary" onClick={() => train(false)}>
-            <Play size={15} /> Simular
+            <Play size={17} fill="currentColor" /> Simular
           </button>
         </div>
       )}
-      {!(lobby && league.joinBlocked) && (
+      {!round && !(lobby && league.joinBlocked) && (
         <button
           className="full glass row"
           onClick={() => (lobby ? show({ kind: lobbyAction }) : go('league', winner ? 'results' : 'games'))}

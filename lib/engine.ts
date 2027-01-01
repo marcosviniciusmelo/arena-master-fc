@@ -8,7 +8,14 @@ import {
 } from './simulation'
 import { arrange, effectiveRating, formationOf, formations, styles, validTactics } from './tactics'
 import { bidDeadline, DEFAULT_BID_MINUTES, lotOf } from './auction'
-import { marketPaused, canEditFormat, DEFAULT_DRAW_PRIZE, DEFAULT_WIN_PRIZE, MAX_PRIZE } from './formats'
+import {
+  marketPaused,
+  canEditFormat,
+  DEFAULT_DRAW_PRIZE,
+  DEFAULT_WIN_PRIZE,
+  MAX_GROUP_CLUBS,
+  MAX_PRIZE,
+} from './formats'
 import { drawFormat } from './tournament'
 import { hasManager, isOwner } from './ownership'
 import { euros } from './money'
@@ -112,7 +119,10 @@ function configureFormat(league: League, config: Create | Extract<Action, { type
 function schedule(league: League, rng: () => number) {
   check(league.teams.length >= 2, 'São necessários pelo menos dois clubes.')
   if (league.format === 'groups') {
-    check(league.teams.length >= 4 && league.teams.length <= 16, 'A fase de grupos requer de 4 a 16 clubes.')
+    check(
+      league.teams.length >= 4 && league.teams.length <= MAX_GROUP_CLUBS,
+      `A fase de grupos requer de 4 a ${MAX_GROUP_CLUBS} clubes.`,
+    )
   }
   if (league.format) drawFormat(league, rng)
   else league.rounds = drawLeague(league.teams, rng)

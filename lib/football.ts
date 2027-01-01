@@ -20,6 +20,22 @@ export const footballIds: Record<string, number> = {
   juventus: 496,
   napoli: 492,
   leverkusen: 168,
+  newcastle: 34,
+  'aston-villa': 66,
+  tottenham: 47,
+  roma: 497,
+  atalanta: 499,
+  villarreal: 533,
+  betis: 543,
+  'real-sociedad': 548,
+  leipzig: 173,
+  stuttgart: 172,
+  marseille: 81,
+  monaco: 91,
+  sporting: 228,
+  benfica: 211,
+  porto: 212,
+  galatasaray: 645,
 }
 
 type FootballPlayer = {

@@ -1,20 +1,22 @@
 # Elencos da temporada 2026/27
 
-O catálogo inicial inclui 424 jogadores de 16 clubes da Alemanha, Espanha, França, Inglaterra e Itália. A referência dos elencos é **19 de novembro de 2026**. Cada jogador tem uma data de avaliação própria em `valueDate`. O valor em euros é uma estimativa de mercado. A negociação no campeonato pode terminar em outro preço.
+O catálogo inicial inclui 852 jogadores de 32 clubes da Alemanha, Espanha, França, Inglaterra, Itália, Portugal e Turquia. A data de corte das avaliações é **19 de novembro de 2026**. Cada jogador tem uma data de avaliação própria em `valueDate`. O valor em euros é uma estimativa de mercado. A negociação no campeonato pode terminar em outro preço.
 
 ## Fonte e adaptações
 
-Os dados vêm de [Transfermarkt Player Market Values, Top 5 Leagues, novembro de 2026](https://huggingface.co/datasets/minmaxxxer/transfermarkt-player-market-values-2026-11), por minmaxxxer, com valores do Transfermarkt. O autor publicou a base sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A [edição no Kaggle](https://www.kaggle.com/datasets/minmaxer/transfermarkt-player-market-values-2026-11) também está disponível.
+Para 28 clubes, os dados vêm de [Transfermarkt Player Market Values, Top 5 Leagues, novembro de 2026](https://huggingface.co/datasets/minmaxxxer/transfermarkt-player-market-values-2026-11), por minmaxxxer, com valores do Transfermarkt. O autor publicou a base sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A [edição no Kaggle](https://www.kaggle.com/datasets/minmaxer/transfermarkt-player-market-values-2026-11) também está disponível.
 
-O jogo seleciona 16 clubes, adapta nomes de exibição e agrupa posições em GOL, DEF, MEI e ATA. A escala de força é própria do jogo. Usa 80% do valor atual, 20% do pico histórico e fatores de posição para equilibrar a diferença de preços entre setores. Os jogadores sem valor ou camisa ficam fora do catálogo. Na edição inicial, faltava a avaliação de Dermot Mee e o número de Warren Bondo e Ndjicoura Bomba.
+Os elencos 2026/27 de [Sporting CP](https://www.transfermarkt.com/sporting-cp/kader/verein/336/saison_id/2026/plus/1), [Benfica](https://www.transfermarkt.com/benfica-lissabon/kader/verein/294/saison_id/2026/plus/1), [FC Porto](https://www.transfermarkt.com/fc-porto/kader/verein/720/saison_id/2026/plus/1) e [Galatasaray](https://www.transfermarkt.com/galatasaray/kader/verein/141/saison_id/2026/plus/1) complementam a edição com 115 atletas. O arquivo `data/supplement.csv` inclui a URL de cada ficha no Transfermarkt, a última avaliação até a data de corte e o maior valor até aquela data. Os direitos desse complemento e das fotos são independentes da licença do CSV das cinco ligas.
+
+O jogo seleciona 32 clubes, adapta nomes de exibição e agrupa posições em GOL, DEF, MEI e ATA. A escala de força é própria do jogo. Usa 80% do valor atual, 20% do pico histórico e fatores de posição para equilibrar a diferença de preços entre setores. Os jogadores sem valor ou camisa ficam fora do catálogo. O importador registra em `ignored` os nomes descartados nos arquivos de entrada.
 
 ## Medidas e movimento no campo 3D
 
-Nesta edição, os 424 atletas têm altura e pé preferido. O importador lê `height_cm` e `foot` do CSV e completa dados ausentes com `data/physical.json`, pelo identificador do atleta. A altura de [Claudio Pugliese](https://www.sofascore.com/football/player/claudio-pugliese/2220248) e o pé de [Mahdi Nicoll-Jazuli](https://www.fotmob.com/en-GB/players/1720243/mahdi-nicoll-jazuli) vêm de fichas suplementares.
+Nesta edição, os 852 atletas têm altura e pé preferido. O importador lê `height_cm` e `foot` do CSV e completa dados ausentes com `data/physical.json`, pelo identificador do atleta. A altura de [Claudio Pugliese](https://www.sofascore.com/football/player/claudio-pugliese/2220248) e o pé de [Mahdi Nicoll-Jazuli](https://www.fotmob.com/en-GB/players/1720243/mahdi-nicoll-jazuli) vêm de fichas suplementares. Também usamos as fichas de [Modou Kéba Cissé](https://www.sofascore.com/fr/football/player/modou-keba-cisse/1944705), [Ertugrul Yigit](https://www.vfb.de/de/vfb/profis/kader/2627/ertugrul-yigit/spielerprofil/), [Anis Soubeir](https://www.sofascore.com/football/player/anis-soubeir/2676521) e [Ada Yüzgeç](https://www.sofascore.com/tr/football/player/ada-yuzgec/2128081).
 
-Há 312 pesos cadastrados. A fonte indicada como `FIFA 2026` corresponde a 185 registros da [compilação de jogadores da Copa de 2026](https://github.com/stiles/world-cup/blob/main/data/processed/2026/players.csv). Outros 88 registros trazem o endereço individual do [Wikidata](https://www.wikidata.org/) e 39 vêm do [TheSportsDB](https://www.thesportsdb.com/API.php). São pesos de cadastro que podem variar conforme a temporada. Para atualizar, revise os dados suplementares e suas fontes. Um peso válido na coluna opcional `weight_kg` do CSV tem prioridade.
+Há 313 pesos cadastrados. A fonte indicada como `FIFA 2026` corresponde a 185 registros da [compilação de jogadores da Copa de 2026](https://github.com/stiles/world-cup/blob/main/data/processed/2026/players.csv). Outros 88 registros trazem o endereço individual do [Wikidata](https://www.wikidata.org/) e 39 vêm do [TheSportsDB](https://www.thesportsdb.com/API.php). O VfB Stuttgart informa o peso de Yigit. São pesos de cadastro que podem variar conforme a temporada. Para atualizar, revise os dados suplementares e suas fontes. Um peso válido na coluna opcional `weight_kg` do CSV tem prioridade.
 
-A altura modifica a escala do corpo, o alcance e o ritmo da passada. O peso ajusta as proporções de tronco e membros. Os 112 jogadores sem peso conhecido mantêm proporções neutras para sua altura e a ficha omite esse campo. O pé preferido orienta os chutes preparados. As medidas afetam a apresentação da partida e preservam o resultado da simulação.
+A altura modifica a escala do corpo, o alcance e o ritmo da passada. O peso ajusta as proporções de tronco e membros. Os 539 jogadores sem peso conhecido mantêm proporções neutras para sua altura e a ficha omite esse campo. O pé preferido orienta os chutes preparados. As medidas afetam a apresentação da partida e preservam o resultado da simulação.
 
 ## Cores e cabelo no campo
 
@@ -24,7 +26,7 @@ Para revisar um retrato novo, use o aviso de `node scripts/sync.mjs`. Confira a 
 
 ## Fotos e escudos
 
-O cache de desenvolvimento em `public/players` e `public/clubs` permite gerar imagens de compartilhamento sem buscar arquivos durante a partida. A lista de origens por arquivo está em `data/media.json`. Os escudos e parte dos retratos vêm da [API TheSportsDB](https://www.thesportsdb.com/API.php). Os demais retratos vêm do [365Scores](https://www.365scores.com/) e a foto de Claudio Pugliese vem do [SSC Napoli](https://sscnapoli.it/en/stagione/rosa/claudio-pugliese). O campo `cutout` permite exibir a foto sobre um fundo colorido quando o PNG tem transparência.
+O cache de desenvolvimento em `public/players` e `public/clubs` permite gerar imagens de compartilhamento sem buscar arquivos durante a partida. A lista de origens por arquivo está em `data/media.json`. Os escudos e retratos vêm da [API TheSportsDB](https://www.thesportsdb.com/API.php) e do [365Scores](https://www.365scores.com/). Há também retratos do [Transfermarkt](https://www.transfermarkt.com/) e do [SSC Napoli](https://sscnapoli.it/en/stagione/rosa/claudio-pugliese). O campo `cutout` permite exibir a foto sobre um fundo colorido quando o PNG tem transparência.
 
 A licença do conjunto de dados cobre os dados tabulares. Fotos, escudos e marcas têm direitos próprios. Antes de publicar, confira os direitos de uso com cada fornecedor ou substitua os arquivos por materiais autorizados. Consulte os [termos do TheSportsDB](https://www.thesportsdb.com/docs_terms_of_use.php) para o cache de desenvolvimento e os [termos do 365Scores](https://365scores.info/pages/terms).
 
@@ -46,7 +48,7 @@ Para reconstruir a edição inicial, execute na raiz do projeto com Node.js 22 o
 node scripts/sync.mjs
 ```
 
-Para adotar uma edição mais recente, obtenha um CSV UTF-8 autorizado com as mesmas colunas da base. Coloque o retrato de cada atleta novo em `public/players/ID.png` usando o identificador numérico do Transfermarkt e registre a origem em `data/media.json`. Informe o arquivo, a data de coleta e o crédito da fonte.
+Para adotar uma edição mais recente, obtenha um CSV UTF-8 autorizado com as mesmas colunas da base e os 32 clubes. O complemento local só é incluído ao usar a edição de referência. Coloque o retrato de cada atleta novo em `public/players/ID.png` usando o identificador numérico do Transfermarkt e registre a origem em `data/media.json`. Informe o arquivo, a data de coleta e o crédito da fonte.
 
 ```sh
 node scripts/sync.mjs elenco.csv AAAA-MM-DD "Autor e URL da fonte"

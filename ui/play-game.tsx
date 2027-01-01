@@ -154,8 +154,7 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
   const { match, clubId, live } = modal
   const view = usePlayView()
   const kits = uniforms(match.home, match.away)
-  const colors =
-    view.status === 'light' || view.status === 'fallback' ? ['#43deff', '#ff675e'] : kits.map((k) => k.shirt)
+  const colors = kits.map((k) => k.shirt)
   const contrast = (color: string) => {
     const n = parseInt(color.slice(1), 16)
     return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 145 ? '#071725' : '#fff'
