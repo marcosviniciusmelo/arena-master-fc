@@ -1,3 +1,4 @@
+import { settleFormat } from './tournament'
 import { arrange, effectiveRating, formationOf, formations, rolePosition, styles } from './tactics'
 import type {
   Club,
@@ -498,7 +499,8 @@ export function finishRound(league: League, now: number): void {
   const round = league.rounds.find((r) => r.playedAt === undefined)
   if (!round || round.matches.some((m) => m.hg === undefined || m.ag === undefined)) return
   round.playedAt = now
-  if (round === league.rounds.at(-1)) nextStage(league)
+  if (league.format) settleFormat(league, round, standings(league))
+  else if (round === league.rounds.at(-1)) nextStage(league)
 }
 
 export function playTwo(league: League, clubs: Club[], now: number, rng: Random) {

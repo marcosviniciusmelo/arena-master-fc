@@ -2,9 +2,13 @@
 import { useState } from 'react'
 import {
   ArrowRight,
+  LockKeyhole,
+  LockKeyholeOpen,
+  Play,
   ChevronRight,
   Copy,
   LogOut,
+  PencilLine,
   Plus,
   ShieldCheck,
   Trash2,
@@ -34,6 +38,9 @@ import { fromMillions } from '@/lib/money'
 import { EmailLogin } from './email-login'
 import { Notifications } from './bidding'
 import { DEFAULT_BID_MINUTES } from '@/lib/auction'
+import { canEditFormat, formatLabel, marketPaused } from '@/lib/formats'
+import { FormatPicker, FormatEditor, useFormatPicker } from './format-picker'
+import { PrizeRules } from './prizes'
 
 function Profile() {
   const { state, league, show, act, busy, motion, setMotion, systemReduced } = useGame()
@@ -221,6 +228,7 @@ function Signup({ create }: { create: boolean }) {
     [windowHours, hours] = useState('48'),
     [bidMinutes, setBidMinutes] = useState(String(DEFAULT_BID_MINUTES))
   const [clubId, pick] = useState('')
+  const picker = useFormatPicker()
   if (!state.user)
     return (
       <button className="primary full" onClick={() => show({ kind: 'profile' })}>
@@ -232,10 +240,12 @@ function Signup({ create }: { create: boolean }) {
       className="stack"
       onSubmit={(e) => {
         e.preventDefault()
+        if (create && picker.error) return
         if (create)
           act(
             {
               type: 'create',
+              ...picker.config,
               name,
               clubId,
               budget: fromMillions(budget) ?? 0,
@@ -260,9 +270,10 @@ function Signup({ create }: { create: boolean }) {
               placeholder="Ex. Liga dos amigos"
             />
           </label>
+          <FormatPicker picker={picker} />
           <div className="two-grid">
             <label>
-              Caixa em milhões (€)
+              Caixa inicial (€ mi)
               <input
                 required
                 inputMode="decimal"
@@ -294,10 +305,16 @@ function Signup({ create }: { create: boolean }) {
               ))}
             </select>
           </label>
-          <small>Caixa igual para todos. Até duas rodadas de 5 minutos por janela.</small>
         </>
       ) : (
-        <p>Caixa inicial de {euros(league.budget)} por clube.</p>
+        <>
+          <p>
+            {formatLabel(league)} · {euros(league.budget)} por clube
+          </p>
+          {league.format && (
+            <PrizeRules format={league.format} winPrize={league.winPrize} drawPrize={league.drawPrize} />
+          )}
+        </>
       )}
       <h3>{clubId ? club[clubId].name : 'Escolha seu clube'}</h3>
       <div className="chooser">
@@ -320,7 +337,7 @@ function Signup({ create }: { create: boolean }) {
           )
         })}
       </div>
-      <button className="primary full" disabled={busy || !clubId}>
+      <button className="primary full" disabled={busy || !clubId || (create && !!picker.error)}>
         {create ? 'Criar campeonato' : mine ? 'Trocar de clube' : 'Confirmar participação'}{' '}
         <ArrowRight size={17} />
       </button>
@@ -336,61 +353,125 @@ function Signup({ create }: { create: boolean }) {
     </form>
   )
 }
+function MarketControls() {
+  const { league, act, busy } = useGame()
+  const [selected, choose] = useState<'startGames' | 'closeMarket'>()
+  const isOpen = league.status === 'open'
+  const next = league.rounds.find((r) => r.playedAt === undefined)
+  const pending = league.offers.filter((o) => o.status === 'pending').length
+  const expiry =
+    pending === 1 ? 'A proposta pendente vai expirar.' : pending + ' propostas pendentes vão expirar.'
+  if (selected) {
+    const play = selected === 'startGames'
+    return (
+      <div className="stack">
+        <h3>{play ? 'Iniciar jogos agora?' : 'Fechar o mercado?'}</h3>
+        <p>
+          {play
+            ? next?.stage === 'final'
+              ? 'A final começa agora e dura 5 minutos.'
+              : 'Serão duas rodadas seguidas de 5 minutos.'
+            : 'Os jogos ficam em espera até você iniciar as rodadas ou reabrir o mercado.'}
+        </p>
+        {isOpen && <small>O mercado e as escalações ficam bloqueados. {pending > 0 && expiry}</small>}
+        <button className="primary full" disabled={busy} onClick={() => void act({ type: selected })}>
+          {play ? 'Confirmar início dos jogos' : 'Confirmar fechamento'}
+        </button>
+        <button className="secondary full" disabled={busy} onClick={() => choose(undefined)}>
+          Cancelar
+        </button>
+      </div>
+    )
+  }
+  return (
+    <div className="stack">
+      <div className="row between wrap">
+        <b className={'status ' + league.status}>
+          <i />
+          {leagueStatus[league.status]}
+        </b>
+        {next && <small>{next.label}</small>}
+      </div>
+      <small>
+        {isOpen
+          ? 'Os jogos começam ao fim do prazo. Feche o mercado para colocar as rodadas em espera.'
+          : 'Jogos em espera. Ao reabrir, a nova janela dura ' + league.windowHours + 'h.'}
+      </small>
+      <button className="primary full" disabled={busy || !next} onClick={() => choose('startGames')}>
+        <Play size={17} fill="currentColor" /> Iniciar jogos
+      </button>
+      {isOpen ? (
+        <button className="secondary full" disabled={busy} onClick={() => choose('closeMarket')}>
+          <LockKeyhole size={17} /> Fechar mercado
+        </button>
+      ) : (
+        <button
+          className="secondary full"
+          disabled={busy}
+          onClick={() => void act({ type: 'reopen' }, 'Mercado aberto')}
+        >
+          <LockKeyholeOpen size={17} /> Abrir mercado
+        </button>
+      )}
+    </div>
+  )
+}
+
 function Control() {
-  const { league, act, busy, show, go } = useGame()
+  const { league, act, busy, show, go, state } = useGame()
+  const [editing, setEditing] = useState(false)
+  const editable = league.ownerId === state.user?.id && canEditFormat(league)
+  if (editing && editable) return <FormatEditor cancel={() => setEditing(false)} />
   const status = league.status
-  const next = status === 'lobby' ? 'start' : status === 'open' ? 'close' : 'reopen'
-  const enough = league.teams.length >= 2
+  if (league.ownerId !== state.user?.id) return null
+  const minimum = league.format === 'groups' ? 4 : 2
+  const enough = league.teams.length >= minimum
   return (
     <>
       <div>
         <h3>{league.name}</h3>
+        <p className="lime">{formatLabel(league)}</p>
         <p className="hint">
           {league.teams.length} {league.teams.length === 1 ? 'clube' : 'clubes'} · {euros(league.budget)} por
           clube · Janelas de {league.windowHours}h
         </p>
       </div>
-      <p>
-        {league.live
-          ? 'Rodada em andamento. O mercado reabre após os jogos, exceto na final.'
-          : status === 'lobby'
-            ? enough
-              ? 'Ao iniciar, as inscrições terminam, os jogos são sorteados e o mercado abre.'
-              : 'Convide pelo menos mais um participante para começar.'
-            : status === 'open'
-              ? 'As propostas pendentes expiram e as escalações ficam bloqueadas. Cada rodada dura 5 minutos, com até duas seguidas.'
-              : status === 'closed'
-                ? 'Reabra o mercado antes do fim do intervalo para iniciar uma nova janela.'
-                : 'Campeonato encerrado.'}
-      </p>
+      {editable && (
+        <button className="secondary full" disabled={busy} onClick={() => setEditing(true)}>
+          <PencilLine size={17} /> Editar campeonato
+        </button>
+      )}
       {league.live ? (
         <button className="primary full" onClick={() => go('live')}>
           Assistir ao vivo
         </button>
-      ) : (
-        status !== 'finished' && (
+      ) : status === 'lobby' ? (
+        <>
+          <p>
+            {enough
+              ? 'Ao iniciar, as inscrições terminam, os jogos são sorteados e o mercado abre.'
+              : `Convide mais participantes. São necessários pelo menos ${minimum} clubes para começar.`}
+          </p>
           <button
             className="primary full"
             disabled={busy || !enough}
-            onClick={() =>
-              act(
-                { type: next },
-                next === 'start'
-                  ? 'Campeonato iniciado'
-                  : next === 'close'
-                    ? 'Rodada iniciada'
-                    : 'Mercado aberto',
-              )
-            }
+            onClick={() => void act({ type: 'start' }, 'Campeonato iniciado')}
           >
-            {next === 'start'
-              ? 'Confirmar início'
-              : next === 'close'
-                ? 'Fechar mercado e iniciar jogos'
-                : 'Reabrir mercado'}{' '}
-            <ArrowRight size={17} />
+            Confirmar início <ArrowRight size={17} />
           </button>
-        )
+        </>
+      ) : status === 'open' || marketPaused(league) ? (
+        <MarketControls key={status} />
+      ) : status === 'closed' ? (
+        <button
+          className="primary full"
+          disabled={busy}
+          onClick={() => void act({ type: 'reopen' }, 'Mercado aberto')}
+        >
+          Abrir mercado
+        </button>
+      ) : (
+        <p>Campeonato encerrado.</p>
       )}
       <button className="secondary full" onClick={() => show({ kind: 'invite' })}>
         Compartilhar campeonato
@@ -493,6 +574,9 @@ export function Modals({ modal, message }: { modal: Modal; message: string }) {
             Escolha um clube europeu. Todos começam com o mesmo caixa. Negocie e salve a escalação antes de o
             mercado fechar.
           </p>
+          {league?.format && (
+            <PrizeRules format={league.format} winPrize={league.winPrize} drawPrize={league.drawPrize} />
+          )}
           <details>
             <summary>
               <b>Propostas e transferências</b>
@@ -530,17 +614,27 @@ export function Modals({ modal, message }: { modal: Modal; message: string }) {
               <b>Rodadas e classificação</b>
             </summary>
             <p>
-              Com o mercado fechado, os jogos da rodada acontecem simultaneamente. Acompanhe ao vivo por 5
-              minutos a cada rodada. O mercado reabre após duas rodadas, exceto no fim do torneio.
+              Ao fim do prazo, os jogos começam automaticamente. O organizador pode fechar o mercado e
+              aguardar, reabrir as negociações ou iniciar os jogos antes do prazo. O mercado reabre após duas
+              rodadas de 5 minutos, exceto no fim do torneio.
             </p>
             <p>
-              Vitórias valem 3 pontos e empates valem 1. Avançam os 8 melhores. Com 4 a 7 clubes, passam 4.
-              Com 2 ou 3, passam 2.
+              A vitória vale 3 pontos e o empate vale 1. Nos desempates, valem saldo de gols, gols marcados,
+              vitórias e ordem do sorteio.
             </p>
-            <p>
-              O mata-mata tem ida e volta. A final é única, em campo neutro. Em caso de empate no confronto, a
-              decisão vai para os pênaltis.
-            </p>
+            {league?.format === 'points' ? (
+              <p>O líder da tabela ao fim da última rodada é o campeão.</p>
+            ) : (
+              <>
+                {league && !league.format && (
+                  <p>Avançam os 8 melhores. Com 4 a 7 clubes, passam 4. Com 2 ou 3, passam 2.</p>
+                )}
+                <p>
+                  O mata-mata tem ida e volta. A final é única, em campo neutro. Em caso de empate no
+                  confronto, a decisão vai para os pênaltis.
+                </p>
+              </>
+            )}
           </details>
           <details>
             <summary>

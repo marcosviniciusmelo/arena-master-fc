@@ -1,6 +1,6 @@
 # ARENA MASTER FC
 
-Jogo de gestão de clubes europeus para celular e computador, feito com Next.js, React, TypeScript e MongoDB. Cada participante escolhe um clube, monta o time e negocia jogadores. A liga tem classificação geral, mata-mata e final única.
+Jogo de gestão de clubes europeus para celular e computador, feito com Next.js, React, TypeScript e MongoDB. Cada participante escolhe um clube, monta o time e negocia jogadores. O organizador escolhe entre fase de grupos com mata-mata e pontos corridos.
 
 ## Experimentar no computador
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev -- --hostname 127.0.0.1
 ```
 
-Sem SMTP, a demonstração local de desenvolvimento abre com oito clubes, duas rodadas concluídas e € 150 milhões por clube. Em **Perfil → Trocar perfil de demonstração**, alterne entre participantes para negociar. O perfil Marco administra a liga. Para ver os jogos imediatamente, toque no relógio do mercado e em **Fechar mercado e iniciar jogos**.
+Sem SMTP, a demonstração local de desenvolvimento abre com oito clubes, duas rodadas concluídas e € 150 milhões por clube. Em **Perfil → Trocar perfil de demonstração**, alterne entre participantes para negociar. O perfil Marco administra a liga. Para ver os jogos imediatamente, toque no relógio do mercado e em **Iniciar jogos → Confirmar início dos jogos**.
 
 Use um banco exclusivo de testes em `MONGODB_DB`. A demonstração grava apenas nas coleções `demo_leagues` e `demo_creators`. Se não houver `MONGODB_URI` e o MongoDB local estiver indisponível, a demonstração pode salvar em `.arena/demo.json`. Para testar a versão compilada em localhost, use `DEMO_MODE=true` e deixe a configuração SMTP vazia.
 
@@ -53,9 +53,27 @@ Todos começam com a mesma quantia, entre € 1 mi e € 1.000 mi. Os campos de 
 
 ## Acompanhar os jogos
 
-A janela dura de 1 a 168 horas. Quando fecha, as propostas pendentes expiram e as escalações ficam bloqueadas. São **duas rodadas consecutivas de 5 minutos**, com todos os jogos de cada rodada simultâneos. Se restar apenas a final, haverá uma partida de 5 minutos. O mercado reabre automaticamente após a segunda rodada, salvo no fim do torneio.
+### Mercado e início das rodadas
 
-Cada clube joga até oito partidas na fase de liga. Com número ímpar de clubes, há folgas. Avançam oito equipes, quatro quando há de quatro a sete participantes e duas quando há até três. O mata-mata tem ida e volta, final única e pênaltis em caso de empate no confronto.
+A janela dura de 1 a 168 horas. Ao fim do prazo, o mercado fecha e as partidas começam automaticamente. Em **Liga → Gerenciar liga**, só o dono do campeonato pode usar os controles manuais.
+
+- **Fechar mercado** expira propostas pendentes, bloqueia as escalações e suspende o relógio até a próxima decisão do organizador. Nenhum jogo começa nessa pausa.
+- **Abrir mercado** inicia uma nova janela completa. Propostas expiradas continuam no histórico.
+- **Iniciar jogos** funciona tanto com o mercado aberto quanto em pausa. O organizador confirma a ação e os jogos começam simultaneamente. Se o mercado estiver aberto, as propostas pendentes expiram.
+
+São duas rodadas consecutivas de 5 minutos. A final dura 5 minutos. O mercado fica bloqueado durante os jogos e reabre automaticamente após a segunda rodada, salvo no fim do torneio.
+
+### Formatos e prêmios
+
+Escolha um formato ao criar o campeonato ou em **Gerenciar liga → Editar campeonato** antes da primeira partida. Alterar o formato depois do sorteio gera novos confrontos e preserva os clubes, saldos e prazos. Mudar apenas os valores mantém o calendário. Campeonatos antigos sem formato continuam com a fase de liga e o mata-mata anteriores.
+
+Em **pontos corridos**, de 2 a 16 clubes jogam entre si em turno e returno. Ao fim do último jogo, vence o primeiro colocado. A vitória rende € 5 mi por padrão e o empate rende € 2 mi para cada time. O organizador pode ajustar os dois valores antes da estreia. A derrota e a folga não pagam prêmio.
+
+Na **fase de grupos**, de 4 a 16 clubes são sorteados em grupos equilibrados de até quatro. Cada grupo joga em turno e returno. Todos avançam. O 1º, 2º, 3º e 4º de cada grupo recebem, respectivamente, € 25 mi, € 20 mi, € 15 mi e € 10 mi. Os confrontos usam a posição de cada clube no grupo e o desempenho por partida para comparar grupos de tamanhos diferentes. O melhor classificado faz a volta em casa. Chaves incompletas dão passagem direta aos melhores classificados.
+
+A classificação para cada fase rende um prêmio cumulativo a todos na chave, inclusive aos que avançam direto. As oitavas rendem € 20 mi, as quartas € 25 mi, as semifinais € 40 mi e a final € 50 mi. O mata-mata tem ida e volta e a final é única, em campo neutro. Ao fim da final, o vice recebe mais € 65 mi e o campeão mais € 100 mi. Cada empate no agregado é decidido nos pênaltis.
+
+O servidor grava os créditos e o encerramento da rodada na mesma atualização do campeonato. Em **Liga → Classificação → Premiações**, selecione um clube para ver o total recebido e o histórico dos pagamentos.
 
 A simulação considera titulares, setores, formação, estilos e mando de campo fora da final. Em **Elenco**, use **Testar tática** antes de salvar. O amistoso usa a escalação em edição e começa pelos melhores lances. É um treino local sem pontos ou mudanças na liga. Um novo treino pode terminar com outro placar.
 

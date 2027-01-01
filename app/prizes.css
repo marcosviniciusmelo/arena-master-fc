@@ -1,0 +1,166 @@
+.payout-panel {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.payout-panel .head {
+  margin: 0;
+}
+.payout-rules,
+.payout-scores {
+  background: rgba(8, 20, 39, 0.58);
+  border: 1px solid #ffffff1c;
+  border-radius: 12px;
+  min-width: 0;
+}
+.payout-rules summary,
+.payout-log summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 10px 13px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+.payout-rules summary::-webkit-details-marker,
+.payout-log summary::-webkit-details-marker {
+  display: none;
+}
+.payout-rules summary svg:first-child,
+.payout-log summary {
+  color: var(--lime, #bcff39);
+}
+.payout-rules summary svg:last-child,
+.payout-log summary svg {
+  margin-left: auto;
+}
+.payout-rules[open] summary svg:last-child,
+.payout-log[open] summary svg {
+  transform: rotate(180deg);
+}
+.payout-rules > div {
+  padding: 0 13px 13px;
+  font-size: 0.84rem;
+}
+.payout-rules > div > b {
+  display: block;
+  margin: 8px 0;
+  color: #afc0d6;
+}
+.payout-rules > div p {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  margin: 10px 0;
+}
+.payout-rules > div p:last-child {
+  margin-bottom: 0;
+}
+.payout-scores,
+.payout-ranks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 12px;
+}
+.payout-ranks {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 6px 0;
+}
+.payout-ranks > div,
+.payout-scores > div {
+  display: grid;
+  gap: 4px;
+  text-align: center;
+  align-content: center;
+}
+.payout-ranks > div + div,
+.payout-scores > div + div {
+  border-left: 1px solid #ffffff20;
+}
+.payout-ranks > div span,
+.payout-scores > div span {
+  color: #becbe0;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.payout-ranks > div b {
+  font-size: clamp(0.68rem, 3vw, 0.86rem);
+  font-variant-numeric: tabular-nums;
+}
+.payout-ranks > div:first-child span,
+.payout-gold.payout-line b {
+  color: #ffda85;
+}
+.payout-scores strong,
+.payout-team strong,
+.payout-log .payout-line b,
+.payout-bonus strong {
+  color: var(--lime, #bcff39);
+}
+.payout-line,
+.payout-bonus {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #ffffff16;
+  padding: 9px 0;
+  font-size: 0.84rem;
+}
+.payout-line b {
+  white-space: nowrap;
+}
+.payout-line small {
+  display: block;
+  font-size: 0.72rem;
+}
+.payout-team {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+.payout-team strong {
+  font-size: 0.94rem;
+}
+.payout-team label {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+.payout-team label span {
+  font-size: 0.72rem;
+  color: #afc0d6;
+}
+.payout-team select {
+  padding: 3px 0;
+  min-height: 32px;
+  height: auto;
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  font-weight: 800;
+  font-size: 0.86rem;
+  border: none;
+  background: transparent;
+}
+.payout-team select option {
+  background: #101e33;
+  color: white;
+}
+.payout-log summary {
+  padding: 0;
+  border-top: 1px solid #ffffff16;
+}
+.payout-bonus {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #bbff3933;
+  background: #bbff3909;
+}
+.payout-bonus span {
+  margin-right: auto;
+}

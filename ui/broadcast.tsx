@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ChevronRight, Eye, EyeOff, Pause, Play, Trophy, TvMinimalPlay } from 'lucide-react'
-import { club, Crest, ClubLink, Sheet, useGame, type RoundSummary } from './common'
+import { ChevronRight, Coins, Eye, EyeOff, Pause, Play, Trophy, TvMinimalPlay } from 'lucide-react'
+import { club, euros, Crest, ClubLink, Sheet, useGame, type RoundSummary } from './common'
 import type { Match } from '@/lib/types'
 
 function hasClub(m: Match, id: string) {
@@ -106,6 +106,9 @@ export function ReplayRail() {
 export function RoundShowcase({ summary }: { summary: RoundSummary }) {
   const { league, mine, show, go, motion } = useGame()
   const rounds = league.rounds.filter((r) => r.playedAt).slice(summary.first)
+  const reward = rounds
+    .flatMap((r) => r.prizes ?? [])
+    .reduce((sum, p) => sum + (p.clubId === mine?.clubId ? p.amount : 0), 0)
   const [revealed, reveal] = useState(summary.revealed ?? !motion)
   return (
     <Sheet title={league.champion ? 'Decisão da taça' : 'Fim dos jogos'} close={() => show(null)}>
@@ -135,6 +138,13 @@ export function RoundShowcase({ summary }: { summary: RoundSummary }) {
             </button>
           )
         })}
+        {revealed && reward > 0 && (
+          <div className="payout-bonus">
+            <Coins size={19} className="lime" />
+            <span>Prêmios no caixa</span>
+            <strong>+ {euros(reward)}</strong>
+          </div>
+        )}
         {revealed && league.champion && (
           <div className="round-cup row">
             <ClubLink id={league.champion} className="row">

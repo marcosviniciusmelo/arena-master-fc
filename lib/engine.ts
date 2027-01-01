@@ -1,6 +1,8 @@
 import { bestLineup, drawLeague, finishRound, simulateRound, validLineup } from './simulation'
 import { arrange, effectiveRating, formationOf, formations, styles, validTactics } from './tactics'
 import { bidDeadline, DEFAULT_BID_MINUTES, lotOf } from './auction'
+import { marketPaused, canEditFormat, DEFAULT_DRAW_PRIZE, DEFAULT_WIN_PRIZE, MAX_PRIZE } from './formats'
+import { drawFormat } from './tournament'
 import { euros } from './money'
 import type { Action, Club, Create, League, Offer, Player, Team, User } from './types'
 
@@ -71,6 +73,43 @@ function selectClub(league: League, user: User, clubId: string, clubs: Club[], c
   league.teams[changing ? index : league.teams.length] = team
 }
 
+function configureFormat(league: League, config: Create | Extract<Action, { type: 'edit' }>) {
+  check(
+    config.format === 'points' || config.format === 'groups',
+    'Escolha fase de grupos ou pontos corridos.',
+  )
+  if (config.format === 'points') {
+    const defaults = league.format === 'points' ? league : undefined
+    const {
+      winPrize = defaults?.winPrize ?? DEFAULT_WIN_PRIZE,
+      drawPrize = defaults?.drawPrize ?? DEFAULT_DRAW_PRIZE,
+    } = config
+    check(
+      Number.isSafeInteger(winPrize) &&
+        Number.isSafeInteger(drawPrize) &&
+        drawPrize > 0 &&
+        winPrize > drawPrize &&
+        winPrize <= MAX_PRIZE,
+      'O empate deve pagar mais de zero e a vitória deve pagar mais que o empate, até € 1.000 mi.',
+    )
+    league.winPrize = winPrize
+    league.drawPrize = drawPrize
+  } else {
+    delete league.winPrize
+    delete league.drawPrize
+  }
+  league.format = config.format
+}
+
+function schedule(league: League, rng: () => number) {
+  check(league.teams.length >= 2, 'São necessários pelo menos dois clubes.')
+  if (league.format === 'groups') {
+    check(league.teams.length >= 4 && league.teams.length <= 16, 'A fase de grupos requer de 4 a 16 clubes.')
+  }
+  if (league.format) drawFormat(league, rng)
+  else league.rounds = drawLeague(league.teams, rng)
+}
+
 export function createLeague(
   id: string,
   config: Create,
@@ -111,6 +150,7 @@ export function createLeague(
     offers: [],
     version: 0,
   }
+  if (config.format !== undefined) configureFormat(league, config)
   selectClub(league, user, config.clubId, clubs)
   return league
 }
@@ -140,10 +180,16 @@ function kickOff(league: League, clubs: Club[], startsAt: number, rng: () => num
   }
 }
 
-function close(league: League, clubs: Club[], now: number, rng: () => number) {
+function closeMarket(league: League, now: number) {
+  league.status = 'closed'
+  league.deadline = null
   for (const offer of league.offers) {
     if (offer.status === 'pending') resolve(offer, 'expired', now)
   }
+}
+
+function startGames(league: League, clubs: Club[], now: number, rng: () => number) {
+  closeMarket(league, now)
   kickOff(league, clubs, now, rng, 2)
 }
 
@@ -168,7 +214,7 @@ export function tick(league: League, clubs: Club[], now = Date.now(), rng = Math
   if (league.deadline === null || league.deadline > now) return league
   const copy = structuredClone(league)
   while (copy.deadline !== null && copy.deadline <= now) {
-    if (copy.status === 'open') close(copy, clubs, copy.deadline, rng)
+    if (copy.status === 'open') startGames(copy, clubs, copy.deadline, rng)
     else if (copy.status === 'closed') fullTime(copy, clubs, copy.deadline, rng)
     else break
   }
@@ -390,17 +436,35 @@ export function applyAction(
       check(team && next.status === 'lobby', 'Só é possível sair antes do início do campeonato.', 409)
       next.teams = next.teams.filter((t) => t !== team)
       break
+    case 'edit': {
+      check(owner, 'Só o organizador pode editar o campeonato.', 403)
+      check(canEditFormat(next), 'O formato fica definido a partir do início dos jogos.', 409)
+      const previous = next.format
+      configureFormat(next, action)
+      // Editing a reward never redraws matches or extends the transfer window.
+      if (next.status !== 'lobby' && next.format !== previous) schedule(next, rng)
+      break
+    }
     case 'start':
       check(owner, 'Só o organizador pode iniciar o campeonato.', 403)
       check(next.status === 'lobby', 'O campeonato já começou.', 409)
-      check(next.teams.length >= 2, 'São necessários pelo menos dois clubes.')
-      next.rounds = drawLeague(next.teams, rng)
+      schedule(next, rng)
       open(next, now)
       break
-    case 'close':
-      check(owner, 'Só o organizador pode adiantar as rodadas.', 403)
-      check(next.status === 'open', 'O mercado já está fechado.', 409)
-      close(next, clubs, now, rng)
+    case 'closeMarket':
+      check(owner, 'Só o organizador pode fechar o mercado.', 403)
+      check(next.status === 'open' && !next.live, 'O mercado já está fechado.', 409)
+      closeMarket(next, now)
+      break
+    case 'close': // Older clients combine closing the market with starting the games.
+    case 'startGames':
+      check(owner, 'Só o organizador pode iniciar as rodadas.', 403)
+      check(
+        !next.live && (next.status === 'open' || (action.type === 'startGames' && marketPaused(next))),
+        'Não é possível iniciar jogos agora.',
+        409,
+      )
+      startGames(next, clubs, now, rng)
       break
     case 'reopen':
       check(owner, 'Só o organizador pode reabrir o mercado.', 403)

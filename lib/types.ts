@@ -64,12 +64,15 @@ export type Match = {
   winner?: string
   penalties?: [number, number]
 }
+export type LeagueFormat = 'groups' | 'points'
+export type Prize = { clubId: string; amount: number; reason: string }
 export type Round = {
   number: number
   label: string
   stage: 'league' | 'knockout' | 'final'
   matches: Match[]
   playedAt?: number
+  prizes?: Prize[]
 }
 export type LivePulse = {
   version: number
@@ -95,6 +98,11 @@ export type Offer = {
 }
 // team references use club IDs. money > 0 means sender pays. Timestamps are epoch ms.
 export type League = {
+  // Seasons created before selectable formats retain the original league + playoffs.
+  format?: LeagueFormat
+  winPrize?: number
+  drawPrize?: number
+  groups?: string[][]
   id: string
   name: string
   ownerId: string
@@ -112,9 +120,10 @@ export type League = {
   version: number
 }
 export type Action =
+  | { type: 'edit'; format: LeagueFormat; winPrize?: number; drawPrize?: number }
   | { type: 'join'; clubId: string }
   | { type: 'switch'; clubId: string }
-  | { type: 'leave' | 'start' | 'close' | 'reopen' }
+  | { type: 'leave' | 'start' | 'close' | 'closeMarket' | 'startGames' | 'reopen' }
   | { type: 'lineup'; players: string[]; formation?: string; style?: Style }
   | {
       type: 'offer'
@@ -128,6 +137,9 @@ export type Action =
   | { type: 'accept' | 'decline' | 'cancel'; offerId: string }
 export type Create = {
   type: 'create'
+  format?: LeagueFormat
+  winPrize?: number
+  drawPrize?: number
   name: string
   budget: number
   windowHours: number

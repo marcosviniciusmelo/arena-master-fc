@@ -29,6 +29,7 @@ import {
   Crest,
 } from '@/ui/common'
 import { MobileBack, replaceGameUrl } from '@/ui/mobile-back'
+import { formatLabel, marketPaused } from '@/lib/formats'
 import { Home } from '@/ui/home'
 import { Competition } from '@/ui/competition'
 import { Market } from '@/ui/market'
@@ -159,7 +160,13 @@ function Timer({ deadline }: { deadline: number }) {
 function Topbar() {
   const { show, league, state } = useGame()
   const next = league.rounds.find((r) => !r.playedAt)
-  const phase = next?.stage === 'league' ? 'Fase de liga' : 'Mata-mata'
+  const phase = league.champion
+    ? 'Encerrado'
+    : !next || next.stage === 'league'
+      ? formatLabel(league)
+      : next.stage === 'final'
+        ? 'Final'
+        : 'Mata-mata'
   const manages = state.user?.id === league.ownerId && league.status !== 'finished'
   return (
     <div className="topbar row between">
@@ -347,6 +354,8 @@ export default function Page() {
           : 'Oferta superada. Confira o sino.',
       )
     } else if (arrived) toast(club[arrived.from].name + ' enviou uma proposta')
+    else if (prior.league.status === 'open' && marketPaused(current))
+      toast('Mercado fechado pelo organizador')
     else if (prior.league.status === 'closed' && current.status === 'open')
       toast('Mercado reaberto para negociações')
   }, [state, modal, toast, preview, view])
@@ -363,10 +372,10 @@ export default function Page() {
     if (ok) {
       if (['create', 'demo', 'logout', 'join', 'switch', 'leave', 'start', 'reopen'].includes(action.type))
         go('home')
-      else if (action.type === 'close') go('live')
+      else if (action.type === 'close' || action.type === 'startGames') go('live')
       else if (action.type === 'offer') go('market', 'offers')
       else if (!['grant', 'revoke', 'readAlerts'].includes(action.type)) show(null)
-      if (s && action.type !== 'close') toast(s)
+      if (s && action.type !== 'close' && action.type !== 'startGames') toast(s)
     }
     return ok
   }

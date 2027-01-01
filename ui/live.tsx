@@ -15,7 +15,7 @@ import {
   Maximize,
   Minimize,
 } from 'lucide-react'
-import type { Match, MatchSide, MatchEvent, League } from '@/lib/types'
+import type { Match, MatchSide, MatchEvent, League, Round } from '@/lib/types'
 import { styles, formations, formationOf } from '@/lib/tactics'
 import {
   BadgePortrait,
@@ -38,6 +38,16 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 const catalog = new Map(Object.entries(players))
 const tally = (match: Match, id: string) => match.goals?.filter((g) => g.team === id).length ?? 0
 export const score = (match: Match) => tally(match, match.home) + ' – ' + tally(match, match.away)
+
+export function groupLabel(league: League, id: string) {
+  const index = league.groups?.findIndex((ids) => ids.includes(id)) ?? -1
+  return index < 0 ? '' : 'Grupo ' + String.fromCharCode(65 + index)
+}
+
+export function fixtureLabel(league: League, round: Round, match: Match) {
+  const group = round.stage === 'league' && league.format === 'groups' && groupLabel(league, match.home)
+  return group ? group + ' · Rodada ' + round.number : round.label
+}
 
 function useTime(live: WindowInfo, offset: number) {
   const [now, set] = useState(Date.now())
@@ -433,6 +443,7 @@ export function LiveCenter() {
     round.matches[0]
   const clock = useTime(live, offset)
   const visible = liveSnapshot(featured, clock.playhead)
+  const lastPointsRound = league.format === 'points' && round.number === league.rounds.at(-1)?.number
   const expandTitle = expanded ? 'Reduzir partida' : 'Ampliar partida'
   const home = featured.home,
     away = featured.away
@@ -442,7 +453,7 @@ export function LiveCenter() {
         <button onClick={() => go('home')}>
           <ArrowLeft size={17} /> Início
         </button>
-        <h2>{round.label}</h2>
+        <h2>{fixtureLabel(league, round, featured)}</h2>
         <button onClick={() => go('league', 'results')}>
           Resultados
           <ChevronRight size={16} />
@@ -498,9 +509,11 @@ export function LiveCenter() {
           </div>
           {clock.minute >= 85 && !reconnecting && round.stage !== 'final' && (
             <small className="match-caption">
-              {live.remaining === 2
-                ? 'A próxima rodada começa em seguida.'
-                : 'O mercado reabre após o apito.'}
+              {lastPointsRound
+                ? 'O campeonato termina ao apito final.'
+                : live.remaining === 2
+                  ? 'A próxima rodada começa em seguida.'
+                  : 'O mercado reabre após o apito.'}
             </small>
           )}
         </section>

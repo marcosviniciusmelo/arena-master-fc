@@ -1,7 +1,10 @@
 'use client'
 import { CalendarDays, ChevronRight, CircleHelp, Play, Settings2, Trophy, Users } from 'lucide-react'
+import { useState } from 'react'
+import { formatLabel } from '@/lib/formats'
+import { LeaguePrizes } from './prizes'
 import { standings } from '@/lib/simulation'
-import { score } from './live'
+import { fixtureLabel, groupLabel, score } from './live'
 import {
   useGame,
   Head,
@@ -48,6 +51,7 @@ function Duel({ id }: { id: string }) {
 export function Upcoming() {
   const { league, team, go, show, mine, state } = useGame()
   const { round, match } = nextFixture(league, team)
+  const label = round && match ? fixtureLabel(league, round, match) : undefined
   const winner = league.champion
   const lobby = league.status === 'lobby'
   const lobbyAction = mine ? 'invite' : state.user ? 'join' : 'profile'
@@ -61,18 +65,20 @@ export function Upcoming() {
               ? 'Participantes'
               : !match && league.live
                 ? 'Na disputa'
-                : 'Próximo jogo'}
+                : match && mine && ![match.home, match.away].includes(mine.clubId)
+                  ? 'Em destaque'
+                  : 'Próximo jogo'}
         </h2>
         {round && (
           <>
-            <span className="kicker">{round.label}</span>
+            <span className="kicker">{label}</span>
             <button
               className="calendar-link text-btn"
               aria-label="Ver calendário"
               onClick={() => go('league', 'games')}
             >
               <CalendarDays size={15} />
-              {round.label}
+              {label}
               <ChevronRight size={15} />
             </button>
           </>
@@ -111,14 +117,60 @@ export function Upcoming() {
     </section>
   )
 }
+function directPlace(league: League, id: string) {
+  if (league.format !== 'groups') return
+  const first = league.rounds.find((r) => r.stage === 'knockout')
+  if (!first || first.matches.some((m) => m.home === id || m.away === id)) return
+  return league.teams.length > 8 ? 'Direto às quartas' : 'Direto à semifinal'
+}
+
 export function Table({ mini = false }: { mini?: boolean }) {
   const { league, mine, visit, go } = useGame()
-  const rows = standings(league)
+  const [selected, select] = useState<number>()
+  const groups = league.format === 'groups' ? (league.groups ?? []) : []
+  const ownGroup = groups.findIndex((ids) => ids.includes(mine?.clubId ?? ''))
+  const index = !mini && selected !== undefined && groups[selected] ? selected : Math.max(0, ownGroup)
+  const group = groups[index]
+  const rank = standings(league)
+  const rows = group ? rank.filter((row) => group.includes(row.clubId)) : rank
+  const title =
+    group && (mini || groups.length === 1)
+      ? groupLabel(league, group[0])
+      : league.format === 'points'
+        ? 'Pontos corridos'
+        : 'Classificação'
+
+  if (league.format === 'groups' && league.status === 'lobby')
+    return (
+      <section className="panel block">
+        <Head title="Fase de grupos" />
+        <small>Os grupos serão sorteados no início do campeonato.</small>
+        <div className="group-entries">
+          {league.teams.map(({ clubId }) => (
+            <ClubLink key={clubId} id={clubId} className="row">
+              <Crest id={clubId} size={24} />
+              {club[clubId].name}
+            </ClubLink>
+          ))}
+        </div>
+      </section>
+    )
+
   return (
     <section className={'panel table-card ' + (mini ? 'mini' : '')}>
-      <Head title="Classificação" link={mini ? 'Ver tudo' : undefined} onClick={() => go('league')} />
+      <Head title={title} link={mini ? 'Ver tudo' : undefined} onClick={() => go('league')} />
+      {!mini && groups.length > 1 && (
+        <div className="group-picker" role="group" aria-label="Escolher grupo">
+          {groups.map((ids, i) => (
+            <button key={ids[0]} aria-pressed={index === i} onClick={() => select(i)}>
+              {groupLabel(league, ids[0])}
+              {ownGroup === i && <i aria-label="Seu grupo" />}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="table-scroll">
-        <table>
+        <table aria-label={group ? groupLabel(league, group[0]) : title}>
           <thead>
             <tr>
               <th>#</th>
@@ -140,6 +192,7 @@ export function Table({ mini = false }: { mini?: boolean }) {
           <tbody>
             {rows.slice(0, mini ? 5 : undefined).map((r, i) => {
               const team = league.teams.find((t) => t.clubId === r.clubId)!
+              const place = !mini && directPlace(league, r.clubId)
               return (
                 <tr
                   key={r.clubId}
@@ -150,7 +203,10 @@ export function Table({ mini = false }: { mini?: boolean }) {
                   <td>
                     <button className="row">
                       <Crest id={r.clubId} size={23} />
-                      {club[r.clubId].name}
+                      <span>
+                        {club[r.clubId].name}
+                        {place && <small className="direct-place">{place}</small>}
+                      </span>
                     </button>
                   </td>
                   <td>{r.played}</td>
@@ -187,6 +243,15 @@ export function Table({ mini = false }: { mini?: boolean }) {
 function Games({ round }: { round: Round }) {
   const { mine, show, league, go } = useGame()
   const live = league.live?.round === round.number
+  const absent = mine && !round.matches.some((m) => m.home === mine.clubId || m.away === mine.clubId)
+  const first = league.rounds.find((r) => r.stage === 'knockout')
+  const bye =
+    mine &&
+    absent &&
+    league.format &&
+    (round.stage === 'league'
+      ? 'Folga nesta rodada'
+      : first && round.number <= first.number + 1 && directPlace(league, mine.clubId))
   return (
     <section className="panel block">
       <Head title={round.label}>
@@ -194,11 +259,21 @@ function Games({ round }: { round: Round }) {
           {live ? 'Ao vivo' : round.playedAt ? 'Encerrada' : 'A disputar'}
         </span>
       </Head>
+      {mine && bye && (
+        <ClubLink id={mine.clubId} className="row round-bye">
+          <Crest id={mine.clubId} size={24} />
+          <b>{club[mine.clubId].name}</b>
+          <span>{bye}</span>
+        </ClubLink>
+      )}
       {round.matches.map((m) => (
         <div
           className={'game ' + ([m.home, m.away].includes(mine?.clubId ?? '') ? 'mygame' : '')}
           key={m.home}
         >
+          {round.stage === 'league' && league.format === 'groups' && (
+            <small className="game-group">{groupLabel(league, m.home)}</small>
+          )}
           <div className="scores">
             <ClubLink className="fixture-club" id={m.home}>
               <span>{club[m.home].name}</span>
@@ -226,7 +301,7 @@ function Games({ round }: { round: Round }) {
           {m.hg !== undefined && m.ag !== undefined && (
             <button
               className="watch-replay"
-              onClick={() => show({ kind: 'replay', match: m, label: round.label })}
+              onClick={() => show({ kind: 'replay', match: m, label: fixtureLabel(league, round, m) })}
               aria-label={'Ver lances de ' + club[m.home].name + ' e ' + club[m.away].name}
             >
               <Play fill="currentColor" size={12} /> Ver lances
@@ -295,7 +370,10 @@ export function Competition() {
       <div className="columns">
         <div className="stack">
           {view === 'table' ? (
-            <Table />
+            <>
+              <Table key={league.groups?.flat().join(',') ?? league.format} />
+              {league.format && <LeaguePrizes />}
+            </>
           ) : view === 'games' ? (
             upcoming.length ? (
               upcoming.map((r) => <Games key={r.number} round={r} />)
@@ -316,6 +394,10 @@ export function Competition() {
           {view === 'table' && !league.champion && <Upcoming />}
           <section className="panel block">
             <Head title="Campeonato" />
+            <div className="statline">
+              <span>Formato</span>
+              <b>{formatLabel(league)}</b>
+            </div>
             <div className="statline">
               <span>Clubes</span>
               <b>{league.teams.length}</b>

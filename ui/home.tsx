@@ -1,5 +1,5 @@
 'use client'
-import { ArrowRight, ChevronRight, UserPlus } from 'lucide-react'
+import { ArrowRight, ChevronRight, Settings2, UserPlus } from 'lucide-react'
 import {
   club,
   players,
@@ -17,6 +17,7 @@ import {
 import { Upcoming, Table } from './competition'
 import { ReplayRail } from './broadcast'
 import { BidClock } from './bidding'
+import { formatLabel, marketPaused } from '@/lib/formats'
 import type { Player, Team } from '@/lib/types'
 
 export function PlayerCard({ p, team }: { p: Player; team: Team }) {
@@ -115,16 +116,23 @@ export function Home() {
   const { mine, league, team, show, state, go, incoming } = useGame()
   const lobby = league.status === 'lobby'
   const owner = league.ownerId === state.user?.id
+  const needed = (league.format === 'groups' ? 4 : 2) - league.teams.length
   const cards = roster(team).slice(0, 4)
   const offer =
     league.status === 'open' && league.offers.find((o) => o.to === mine?.clubId && o.status === 'pending')
   return (
     <>
       {lobby && (
-        <div className="notice row between wrap">
+        <div className="notice row between wrap lobby-info">
           <div>
-            <b>{owner && league.teams.length < 2 ? 'Convide mais um participante' : 'Caixa inicial'}</b>
-            <small>{owner && league.teams.length < 2 ? 'Mínimo de 2 clubes' : euros(league.budget)}</small>
+            <b>{formatLabel(league)}</b>
+            <small>
+              {needed > 0
+                ? needed === 1
+                  ? 'Falta 1 clube para começar'
+                  : 'Faltam ' + needed + ' clubes para começar'
+                : 'Caixa inicial de ' + euros(league.budget) + ' por clube'}
+            </small>
           </div>
           <div className="row wrap">
             {!mine && (
@@ -138,19 +146,35 @@ export function Home() {
                 Trocar clube
               </button>
             )}
-            {owner && league.teams.length >= 2 && (
+            {owner && (
               <button className="primary" onClick={() => show({ kind: 'control' })}>
-                Iniciar liga <ArrowRight size={16} />
+                <Settings2 size={16} /> Gerenciar liga
               </button>
             )}
           </div>
         </div>
       )}
-      {league.status === 'closed' && !league.live && (
-        <button className="notice row between full" onClick={() => go('league', 'results')}>
-          <b>Ver resultados</b>
-          <ChevronRight size={18} />
-        </button>
+      {marketPaused(league) ? (
+        <div className="notice row between wrap">
+          <div>
+            <b>Mercado fechado</b>
+            <small>Aguardando o organizador iniciar os jogos ou reabrir o mercado.</small>
+          </div>
+          {owner && (
+            <button className="primary" onClick={() => show({ kind: 'control' })}>
+              <Settings2 size={16} />
+              Gerenciar liga
+            </button>
+          )}
+        </div>
+      ) : (
+        league.status === 'closed' &&
+        !league.live && (
+          <button className="notice row between full" onClick={() => go('league', 'results')}>
+            <b>Ver resultados</b>
+            <ChevronRight size={18} />
+          </button>
+        )
       )}
       {offer && (
         <section className="panel block home-offer">
