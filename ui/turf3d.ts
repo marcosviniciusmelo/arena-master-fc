@@ -9,7 +9,7 @@ const bar = 2.44
 const pi = Math.PI
 
 /** Bake the grass and the paint together so the lines cannot flicker at a low angle. */
-function grassMap() {
+function grassMap(day: boolean) {
   const image = document.createElement('canvas')
   image.width = 2048
   image.height = Math.round((image.width * (width + 2 * border)) / (length + 2 * border))
@@ -51,7 +51,7 @@ function grassMap() {
       .map((x) => length - x),
   )
   for (let i = 0; i < edges.length - 1; i++) {
-    g.fillStyle = i % 2 ? '#478041' : '#386f39'
+    g.fillStyle = day ? (i % 2 ? '#398948' : '#2d7842') : i % 2 ? '#478041' : '#386f39'
     g.fillRect(edges[i], 0, edges[i + 1] - edges[i], width)
   }
   for (let z = 0; z < width; z += 8.5) {
@@ -159,6 +159,27 @@ function grassMap() {
     for (const z of [-0.52, width + 0.2]) g.fillRect(10.15, z, 0.11, 0.32)
     g.restore()
   }
+  if (day) {
+    // Diagonal shadows from the canopy. Baked once with the chalk and the grass.
+    g.save()
+    const light = g.createLinearGradient(0, 0, 0, 68)
+    light.addColorStop(0, '#00144050')
+    light.addColorStop(0.29, '#00144008')
+    light.addColorStop(0.63, '#ffee7209')
+    light.addColorStop(1, '#05213431')
+    g.fillStyle = light
+    g.fillRect(-5, -5, 115, 78)
+    g.transform(1, 0.082, -0.42, 1, 0, -2)
+    g.fillStyle = '#061d3b3b'
+    g.fillRect(-8, -20, 155, 24)
+    g.fillRect(-8, 4.3, 155, 0.16)
+    g.fillRect(-8, 4.86, 155, 0.23)
+    for (let x = -5; x < 145; x += 7.5) {
+      g.fillRect(x, 3.9, 0.24, 1.4)
+      g.fillRect(x + 0.28, 4.82, 1.38, 0.34)
+    }
+    g.restore()
+  }
   const map = new THREE.CanvasTexture(image)
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 8
@@ -258,10 +279,10 @@ function makeNet(side: number) {
   return { grid, update }
 }
 
-export function buildTurf(scene: THREE.Scene) {
+export function buildTurf(scene: THREE.Scene, day = false) {
   const group = new THREE.Group()
   group.name = 'Arena • Campo'
-  const map = grassMap()
+  const map = grassMap(day)
   const detail = bladeMap()
   const grass = new THREE.Mesh(
     new THREE.PlaneGeometry(length + 2 * border, width + 2 * border),

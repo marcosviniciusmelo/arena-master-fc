@@ -1,67 +1,234 @@
 'use client'
 
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import { Camera } from 'lucide-react'
 import type { Arcade, Side } from '@/lib/arcade'
-import { createPitchRenderer } from './arcade-draw'
+import type { createPlayScene } from './arcade-scene'
+import type { createPitchRenderer } from './arcade-draw'
 
-export function ArcadeField({ game, side }: { game: RefObject<Arcade | null>; side: Side }) {
-  const ref = useRef<HTMLCanvasElement>(null)
+export type FieldMode = 'tv' | 'close' | 'light'
+type Status = 'loading' | '3d' | 'light' | 'fallback'
+const storageKey = 'arena:play-camera'
+
+export function usePlayView() {
+  const [mode, change] = useState<FieldMode>('tv')
+  const [status, setStatus] = useState<Status>('loading')
   useEffect(() => {
-    const canvas = ref.current
-    const ctx = canvas?.getContext('2d', { alpha: false })
-    if (!canvas || !ctx) return
+    try {
+      const value = localStorage.getItem(storageKey)
+      if (value === 'light' || value === 'close') change(value)
+    } catch {}
+  }, [])
+  function choose(value: FieldMode) {
+    change(value)
+    try {
+      localStorage.setItem(storageKey, value)
+    } catch {}
+  }
+  return { mode, choose, status, setStatus }
+}
+type View = ReturnType<typeof usePlayView>
+export function CameraButton({ view }: { view: View }) {
+  if (view.status === 'loading') return null
+  const close = view.mode === 'close',
+    light = view.status !== '3d'
+  const next = light || close ? 'tv' : 'close'
+  const label = light ? 'Ativar câmera 3D' : close ? 'Abrir câmera de TV' : 'Aproximar câmera'
+  if (view.status === 'fallback') return <span className="pg-fallback">Modo leve</span>
+  return (
+    <button
+      type="button"
+      className="pg-camera"
+      title={label}
+      aria-label={label}
+      onClick={() => view.choose(next)}
+    >
+      <Camera size={16} aria-hidden />
+      {light ? 'Leve' : close ? 'Perto' : 'TV 3D'}
+    </button>
+  )
+}
+export function CameraSettings({ view }: { view: View }) {
+  return (
+    <div className="pg-settings">
+      <div role="group" aria-label="Câmera">
+        {(['tv', 'close', 'light'] as const).map((id) => (
+          <button
+            key={id}
+            type="button"
+            disabled={view.status === 'fallback' && id !== 'light'}
+            aria-pressed={view.status === 'fallback' ? id === 'light' : id === view.mode}
+            onClick={() => view.choose(id)}
+          >
+            {id === 'tv' ? 'TV 3D' : id === 'close' ? 'Perto' : 'Leve'}
+          </button>
+        ))}
+      </div>
+      {view.status === 'fallback' && (
+        <small>O 3D ficou indisponível. Você pode continuar no modo leve.</small>
+      )}
+    </div>
+  )
+}
 
-    const draw = createPitchRenderer(ctx, side)
+export function ArcadeField({
+  game,
+  side,
+  view,
+  watch = false,
+}: {
+  game: RefObject<Arcade | null>
+  side: Side
+  view: View
+  watch?: boolean
+}) {
+  const holder = useRef<HTMLDivElement>(null)
+  const marker = useRef<HTMLSpanElement>(null)
+  const { mode, status, setStatus } = view
+  const angle = useRef(mode)
+  const light = mode === 'light'
+  useEffect(() => {
+    angle.current = mode
+  }, [mode])
+  useEffect(() => {
+    const root = holder.current!,
+      pointer = marker.current!
+    let stopped = false,
+      ready = false,
+      pending = false
     let width = 0,
       height = 0,
-      frame = 0,
+      raf = 0,
       last = 0,
       tick = -1,
-      changed = 0
-    const resize = () => {
-      width = canvas.clientWidth
-      height = canvas.clientHeight
+      changed = 0,
+      previous = angle.current
+    let scene: ReturnType<typeof createPlayScene> | undefined
+    let ctx: CanvasRenderingContext2D | null = null
+    let draw: ReturnType<typeof createPitchRenderer> | undefined
+    let canvas: HTMLCanvasElement | undefined
+    setStatus('loading')
+    function attach() {
+      canvas = document.createElement('canvas')
+      root.appendChild(canvas)
+      return canvas
+    }
+    function resize() {
+      width = root.clientWidth
+      height = root.clientHeight
       if (!width || !height) return
-      // Leave room on the GPU for touch controls and the rest of the page.
-      const ratio = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2250000 / (width * height)))
-      canvas.width = Math.round(width * ratio)
-      canvas.height = Math.round(height * ratio)
-      ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0)
+      if (scene) scene.resize(width, height)
+      if (ctx && canvas) {
+        const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2250000 / (width * height)))
+        canvas.width = Math.round(width * dpr)
+        canvas.height = Math.round(height * dpr)
+        ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0)
+      }
       last = 0
     }
+    function clear() {
+      canvas?.removeEventListener('webglcontextlost', lost)
+      scene?.dispose()
+      scene = undefined
+      canvas?.remove()
+      canvas = undefined
+      ctx = null
+      draw = undefined
+      pointer.hidden = true
+      ready = false
+    }
+    // Swap only the renderer. Losing the GL context must never reset the score,
+    // controls, match clock or the participant's connection to the league.
+    async function fallback() {
+      pending = true
+      clear()
+      const mod = await import('./arcade-draw')
+      if (stopped) return
+      ctx = attach().getContext('2d', { alpha: false })
+      if (!ctx) return
+      draw = mod.createPitchRenderer(ctx, side)
+      resize()
+      pending = false
+    }
+    function lost(e: Event) {
+      e.preventDefault()
+      if (!stopped) void fallback()
+    }
+    async function launch() {
+      if (light || !window.WebGL2RenderingContext) return fallback()
+      pending = true
+      try {
+        const { createPlayScene } = await import('./arcade-scene')
+        if (stopped) return
+        scene = createPlayScene(attach(), pointer, side)
+        canvas!.addEventListener('webglcontextlost', lost)
+        resize()
+        pending = false
+      } catch {
+        if (!stopped) await fallback()
+      }
+    }
     function paint(now: number) {
-      frame = requestAnimationFrame(paint)
-      if (!width || !height || !game.current || document.hidden || now - last < 14) return
-      if (tick !== game.current.tick || !last) {
-        tick = game.current.tick
+      raf = requestAnimationFrame(paint)
+      const state = game.current
+      if (!width || !height || !state || document.hidden || now - last < 14 || pending) return
+      if (watch && document.querySelector('dialog.pg-game[open]')) return
+      if (!scene && !draw) {
+        void launch()
+        return
+      }
+      const mode = angle.current
+      if (tick !== state.tick || !last || previous !== mode) {
+        tick = state.tick
         changed = now
-      } else if (now - changed > 750) return
-      draw(game.current, width, height, last ? (now - last) / 1000 : 1)
+        previous = mode
+      } else if (now - changed > 780) return
+      const dt = last ? (now - last) / 1000 : 1
       last = now
+      if (scene) {
+        try {
+          scene.render(state, mode === 'close' ? 'close' : 'tv', dt, watch)
+        } catch {
+          void fallback()
+          return
+        }
+      } else draw?.(state, width, height, dt)
+      if (!ready) {
+        ready = true
+        setStatus(scene ? '3d' : light ? 'light' : 'fallback')
+      }
     }
-    const observer = new ResizeObserver(resize)
-    observer.observe(canvas)
+    const resizeObserver = new ResizeObserver(resize)
+    resizeObserver.observe(root)
     resize()
-    frame = requestAnimationFrame(paint)
+    raf = requestAnimationFrame(paint)
     return () => {
-      cancelAnimationFrame(frame)
-      observer.disconnect()
+      stopped = true
+      cancelAnimationFrame(raf)
+      resizeObserver.disconnect()
+      clear()
     }
-  }, [game, side])
+  }, [game, side, light, watch, setStatus])
 
   return (
-    <canvas
-      ref={ref}
-      style={{
-        position: 'absolute',
-        inset: 0,
-        display: 'block',
-        width: '100%',
-        height: '100%',
-        pointerEvents: 'none',
-      }}
-      role="img"
-      aria-label="Campo de jogo. Seu time ataca para a direita. A seta verde indica quem você controla."
-    />
+    <>
+      <div
+        className="pg-surface"
+        data-render={status}
+        data-camera={mode}
+        ref={holder}
+        role="img"
+        aria-label={
+          watch ? 'Partida ao vivo' : 'Seu time ataca para a direita. A seta verde indica quem você controla.'
+        }
+      />
+      <span className="pg-selector" ref={marker} hidden aria-hidden />
+      {status === 'loading' && (
+        <div className="pg-boot" role="status">
+          <i />
+          Preparando o campo…
+        </div>
+      )}
+    </>
   )
 }

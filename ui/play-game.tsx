@@ -13,7 +13,8 @@ import {
   X,
 } from 'lucide-react'
 import type { Arcade, Side } from '@/lib/arcade'
-import { ArcadeField } from './arcade-field'
+import { uniforms } from './footballer'
+import { ArcadeField, CameraButton, CameraSettings, usePlayView } from './arcade-field'
 import { PlayPad } from './play-pad'
 import { usePlaySession } from './play-session'
 import { club, players, Crest, useGame, type Modal } from './common'
@@ -25,6 +26,7 @@ type PlayModal = Extract<Modal, { kind: 'play' }>
 
 export function WatchPlay({ match, live }: { match: Match; live: NonNullable<League['live']> }) {
   const { league } = useGame()
+  const view = usePlayView()
   const video = useVideoFullscreen()
   const { game, warning } = usePlaySession({ match, live, leagueId: league.id, side: 0, watch: true })
   return (
@@ -39,7 +41,8 @@ export function WatchPlay({ match, live }: { match: Match; live: NonNullable<Lea
         if (video.active && (e.key === 'Enter' || e.key === ' ')) video.reveal()
       }}
     >
-      <ArcadeField game={game} side={0} />
+      <ArcadeField game={game} side={0} view={view} watch />
+      {!video.active && <CameraButton view={view} />}
       {warning && <small>{warning}</small>}
       <button
         style={{ opacity: video.active && !video.visible ? 0 : 1 }}
@@ -66,7 +69,17 @@ export function WatchPlay({ match, live }: { match: Match; live: NonNullable<Lea
 }
 
 // Compact overview for choosing a pass even when the camera is zoomed in on a phone.
-function MiniPitch({ game, side }: { game: RefObject<Arcade | null>; side: Side }) {
+function MiniPitch({
+  game,
+  side,
+  home,
+  away,
+}: {
+  game: RefObject<Arcade | null>
+  side: Side
+  home: string
+  away: string
+}) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const ctx = ref.current?.getContext('2d')
@@ -94,14 +107,14 @@ function MiniPitch({ game, side }: { game: RefObject<Arcade | null>; side: Side 
       }
       state.players.forEach((p, i) => {
         const active = i === state.selected[side]
-        mark(p.x, p.y, active ? '#baff39' : p.side === 0 ? '#43deff' : '#ff675e', active ? 7 : 4.5)
+        mark(p.x, p.y, active ? '#baff39' : p.side === 0 ? home : away, active ? 7 : 4.5)
       })
       mark(state.ball.x, state.ball.y, 'white', 3.5)
     }
     draw()
     const timer = setInterval(draw, 120)
     return () => clearInterval(timer)
-  }, [game, side])
+  }, [game, side, home, away])
   return (
     <canvas className="pg-overview" ref={ref} width={230} height={148} aria-label="Posições dos dois times" />
   )
@@ -139,6 +152,14 @@ function Guide() {
 function Session({ modal, close, restart }: { modal: PlayModal; close: () => void; restart: () => void }) {
   const { league, mine } = useGame()
   const { match, clubId, live } = modal
+  const view = usePlayView()
+  const kits = uniforms(match.home, match.away)
+  const colors =
+    view.status === 'light' || view.status === 'fallback' ? ['#43deff', '#ff675e'] : kits.map((k) => k.shirt)
+  const contrast = (color: string) => {
+    const n = parseInt(color.slice(1), 16)
+    return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 145 ? '#071725' : '#fff'
+  }
   const side = match.home === clubId ? 0 : 1
   const [menu, pause] = useState(false)
   const { game, input, hud, started, warning, ended } = usePlaySession({
@@ -197,8 +218,9 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
     >
       <div className="pg-scene">
         <div className="pg-pitch">
-          <ArcadeField game={game} side={side} />
+          <ArcadeField game={game} side={side} view={view} />
         </div>
+        <CameraButton view={view} />
         <div className="pg-hud">
           <button
             aria-label={live ? 'Controles e menu' : 'Pausar e ver controles'}
@@ -207,14 +229,14 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
             {live ? <CircleHelp /> : <Pause />}
           </button>
           <div className="pg-board">
-            <span data-side={side}>
+            <span data-side={side} style={{ '--kit': colors[side] } as React.CSSProperties}>
               <Crest id={clubId} size={24} />
               {club[clubId].code}
             </span>
             <b>
               {score[side]} <i>–</i> {score[right]}
             </b>
-            <span data-side={right}>
+            <span data-side={right} style={{ '--kit': colors[right] } as React.CSSProperties}>
               {club[ids[right]].code}
               <Crest id={ids[right]} size={24} />
             </span>
@@ -227,10 +249,15 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
           <b>{finished ? '90' : minute}′</b>
           <span>{live ? (hud?.rival ? '1 x 1 online' : 'Ao vivo · IA') : 'Treino · IA'}</span>
         </div>
-        {hud && <MiniPitch game={game} side={side} />}
+        {hud && <MiniPitch game={game} side={side} home={colors[0]} away={colors[1]} />}
         {hud && (
           <div className="pg-player">
-            <b data-side={side}>{runner?.number}</b>
+            <b
+              data-side={side}
+              style={{ '--kit': colors[side], color: contrast(colors[side]) } as React.CSSProperties}
+            >
+              {runner?.number}
+            </b>
             <strong>
               {runner?.shortName}
               <i>
@@ -240,7 +267,7 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
             <ArrowRight size={14} />
           </div>
         )}
-        {!started && !live && !menu && (
+        {!started && !live && !menu && view.status !== 'loading' && (
           <div className="pg-hint">
             <span className="pg-touch">Mova o joystick para começar</span>
             <span className="pg-keys">Use WASD ou as setas para começar</span>
@@ -253,12 +280,16 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
             <span>{goal.shortName}</span>
           </div>
         )}
-        {(warning || (!hud && !finished)) && (
+        {warning && (
           <div className="pg-warning" role="status">
-            {warning || 'Entrando em campo…'}
+            {warning}
           </div>
         )}
-        <PlayPad input={input} attack={attack} disabled={!!(menu || finished || !hud || !yours)} />
+        <PlayPad
+          input={input}
+          attack={attack}
+          disabled={!!(menu || finished || !hud || !yours || view.status === 'loading')}
+        />
         {(menu || finished) && (
           <div className="pg-shade">
             <section className="pg-menu">
@@ -285,7 +316,10 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
                   <Crest id={ids[right]} size={44} />
                 </div>
               ) : (
-                <Guide />
+                <>
+                  <CameraSettings view={view} />
+                  <Guide />
+                </>
               )}
               {finalMatch?.penalties && (
                 <p>

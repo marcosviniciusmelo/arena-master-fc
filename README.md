@@ -72,7 +72,7 @@ Na publicação, instale as dependências do arquivo de lock com `npm ci`, gere 
 - **Treino** fica em **Início → Próximo jogo**. Toque em **Jogar** para treinar contra a IA ou **Simular** para assistir. Para testar uma escalação sem salvá-la, abra **Meu elenco** e use **Jogar treino com esta escalação**. O treino não altera pontos, caixa ou calendário.
 - **Partida oficial** começa em simulação automática. Enquanto a bola estiver rolando, abra a partida do seu clube e toque em **Jogar ao vivo**. Na primeira entrada o jogo recomeça no meio-campo com o tempo, os gols e os lances já publicados. O resultado futuro passa a depender do jogo em campo. Se o outro participante entrar, cada um controla seu clube. O visitante vê o campo invertido para também atacar para a direita.
 - **Sair ou perder a conexão** entrega o time à IA. É possível retornar até o apito final. A partida oficial de cinco minutos continua enquanto você consulta a ajuda. Apenas o treino permite pausa.
-- **Acompanhar** mostra o campo jogável em 2,5D quando alguém assume o controle. A simulação automática e o replay em 3D continuam disponíveis. O replay reconstrói os principais lances a partir dos eventos registrados.
+- **Acompanhar** mostra o mesmo campo 3D de quem está jogando, inclusive em tela cheia. A simulação automática e o replay em 3D continuam disponíveis. O replay reconstrói os principais lances a partir dos eventos registrados.
 
 | Ação | Celular | Teclado |
 | --- | --- | --- |
@@ -81,6 +81,8 @@ Na publicação, instale as dependências do arquivo de lock com `npm ci`, gere 
 | Passar / trocar o marcador | Passe / Trocar | J |
 | Finalizar / desarmar | Chute / Desarme | K |
 | Ver os controles | Botão no canto superior esquerdo | Esc |
+
+**Câmera** começa em **TV 3D**. Toque no botão da câmera para alternar entre a visão de TV e **Perto** sem sair da partida. Em **Pausa → Como jogar**, escolha **Leve** se preferir economizar bateria. O navegador guarda sua escolha. Quando o WebGL 2 não está disponível, o jogo usa o campo em 2,5D automaticamente, sem reiniciar a partida.
 
 A seta verde marca o jogador controlado. Aponte antes de passar. Segure o chute e solte para definir a força. A barra sob o nome indica o fôlego. Use o minimapa para encontrar colegas fora da câmera.
 
