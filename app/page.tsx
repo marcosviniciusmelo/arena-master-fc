@@ -36,6 +36,7 @@ import { Home } from '@/ui/home'
 import { Competition } from '@/ui/competition'
 import { Market } from '@/ui/market'
 import { Clubs, Squad } from '@/ui/squad'
+import { PushSettings, useOfferPush } from '@/ui/push-settings'
 import { Modals } from '@/ui/modals'
 import { EmailLogin } from '@/ui/email-login'
 import { OfferReminder, marketNotices, lot, outbidNotices } from '@/ui/bidding'
@@ -204,9 +205,11 @@ function Topbar() {
 
 export default function Page() {
   const [state, setState] = useState<State | null>(null)
+  const push = useOfferPush(state?.emailAuth && !state.demo ? state.user?.id : undefined)
   const [view, setView] = useState<View>('home')
   const [tab, setTab] = useState('')
   const [modal, show] = useState<Modal | null>(null)
+  const [notification, setNotification] = useState<{ leagueId: string; offerId: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
   const [info, setInfo] = useState('')
@@ -284,8 +287,28 @@ export default function Page() {
             : json,
         )
         setFailure('')
-        if (!background)
-          replaceGameUrl(json.league ? '/?leagueId=' + encodeURIComponent(json.league.id) : '/')
+        if (!background) {
+          let path = json.league ? '/?leagueId=' + encodeURIComponent(json.league.id) : '/'
+          const query = new URLSearchParams(location.search)
+          const offerId = query.get('offerId')
+          if (
+            !action &&
+            id &&
+            id === json.league?.id &&
+            query.get('leagueId') === id &&
+            offerId &&
+            /^[a-zA-Z0-9_-]{1,80}$/.test(offerId)
+          ) {
+            setPreview('')
+            if (json.user) show({ kind: 'inbox', offerId })
+            else {
+              // The email login reloads this URL after verification.
+              path += '&offerId=' + encodeURIComponent(offerId)
+              show({ kind: 'profile' })
+            }
+          }
+          replaceGameUrl(path)
+        }
         return true
       } catch (err) {
         if (token !== ref.current) return false
@@ -310,7 +333,26 @@ export default function Page() {
   useEffect(() => {
     const query = new URLSearchParams(location.search)
     void load(query.get('leagueId') || undefined)
-  }, [load, toast])
+    if (!('serviceWorker' in navigator)) return
+    function openNotification({ data }: MessageEvent) {
+      if (
+        data?.type !== 'arena:offer' ||
+        ![data.leagueId, data.offerId].every(
+          (id) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(id),
+        )
+      )
+        return
+      setNotification({ leagueId: data.leagueId, offerId: data.offerId })
+    }
+    navigator.serviceWorker.addEventListener('message', openNotification)
+    return () => navigator.serviceWorker.removeEventListener('message', openNotification)
+  }, [load])
+  useEffect(() => {
+    if (!notification || busy || lock.current) return
+    replaceGameUrl('/?' + new URLSearchParams(notification))
+    setNotification(null)
+    void load(notification.leagueId)
+  }, [busy, notification, load])
   const id = state?.league?.id
   const reconnecting = useLeagueFeed(state, setState, load, offset)
   useEffect(() => {
@@ -431,6 +473,7 @@ export default function Page() {
   const mine = league?.teams.find((t) => t.manager.id === state.user?.id)
   const team = league?.teams.find((t) => t.clubId === focus) ?? mine ?? league?.teams[0]
   const ctx: Game = {
+    push,
     state,
     league,
     mine,
@@ -471,6 +514,7 @@ export default function Page() {
         {league && !(view === 'live' && league.live) && <Topbar />}
         {league?.live && view !== 'live' && <LiveStrip />}
         {ctx.incoming > 0 && !(view === 'market' && tab === 'offers') && <OfferReminder />}
+        {mine && view === 'home' && !league.live && league.status !== 'finished' && <PushSettings hint />}
         {!team && !league ? (
           <section className="arena-entry">
             <div className="entry-cover">

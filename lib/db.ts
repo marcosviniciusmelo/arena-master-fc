@@ -24,6 +24,8 @@ async function connect(): Promise<Connection> {
     await Promise.all([
       db.collection('sessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
       db.collection('sessions').createIndex({ 'profile.email': 1 }),
+      db.collection('push_devices').createIndex({ userId: 1, scope: 1 }),
+      db.collection('push_devices').createIndex({ sessionId: 1 }),
       db.collection('login_codes').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
       db.collection('login_limits').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
       db.collection('leagues').createIndex({ deadline: 1 }),

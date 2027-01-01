@@ -188,16 +188,20 @@ function Trade({ offer: o, leader = false }: { offer: Offer; leader?: boolean })
     </section>
   )
 }
-export function IncomingOffers() {
+export function IncomingOffers({ offerId }: { offerId?: string }) {
   const { league, mine, go } = useGame()
   const pending = league.offers.filter((o) => o.status === 'pending' && o.to === mine?.clubId)
+  const selected = pending.find((o) => o.id === offerId)
   return (
     <>
-      {pending.length ? (
-        pending.map((o) => <Trade key={o.id} offer={o} />)
-      ) : (
-        <p>Seu clube não tem propostas pendentes.</p>
-      )}
+      {offerId && !selected && <p>Esta proposta não está mais disponível para você.</p>}
+      {selected && <Trade key={selected.id} offer={selected} />}
+      {pending
+        .filter((o) => o !== selected)
+        .map((o) => (
+          <Trade key={o.id} offer={o} />
+        ))}
+      {!offerId && !pending.length && <p>Seu clube não tem propostas pendentes.</p>}
       <button className="text-btn" onClick={() => go('market', 'offers')}>
         Ver propostas da liga <ChevronRight size={16} />
       </button>

@@ -59,6 +59,14 @@ Todos começam com a mesma quantia, entre € 1 mi e € 1.000 mi. Os campos de 
 - A proposta anterior fica marcada como **Superada** e permanece encerrada mesmo que o novo líder desista. Quem enviou uma proposta pendente pode retirá-la. Quem recebeu pode aceitar, recusar ou negociar. A venda só ocorre com o aceite. O servidor confere os saldos e os elencos antes de registrar a transferência em uma única operação no MongoDB.
 - Quando dois clubes fecham uma compra, venda ou troca, cada outro time com treinador recebe uma notificação no **sino** daquela liga. Ela mostra o que cada clube recebeu e fica salva até mesmo se o treinador estava desconectado. Abrir o sino marca apenas os avisos daquele clube como lidos. Quem negocia pode consultar o acordo em **Mercado → Transferências**.
 
+### Ofertas no celular
+
+Entre com seu e-mail e toque em **Ativar** em **Ofertas no celular**. A opção aparece no início, no sino e no perfil. Permita as notificações em cada aparelho. No iPhone ou iPad com iOS/iPadOS 16.4 ou mais recente, primeiro abra o site no Safari, use **Compartilhar → Adicionar à Tela de Início** e entre pelo ícone do ARENA.
+
+Cada nova proposta, contraproposta ou lance gera um aviso para o participante do clube destinatário, inclusive com o jogo fechado. Toque para abrir a proposta. Os ajustes do aparelho, a rede e o serviço de notificações podem afetar a entrega. Para parar os avisos neste aparelho, toque em **Desativar** ou encerre a sessão. O modo demonstração não envia notificações.
+
+Na publicação, instale as dependências do arquivo de lock com `npm ci`, gere o build e reinicie a aplicação. Use a origem HTTPS pública em `APP_URL`. O servidor deve servir `/sw.js` na raiz sem redirecionamento, expor `/manifest.webmanifest` e permitir conexões HTTPS de saída para os serviços push dos navegadores. As chaves VAPID são geradas no primeiro uso e persistidas em `push_config` no MongoDB, compartilhadas entre instâncias. Proteja essa coleção e `push_devices` nos backups e preserve-as nos próximos deploys. Nunca publique a chave privada ou os dados das inscrições.
+
 ## Acompanhar os jogos
 
 Toque em **Tela cheia** no campo para assistir só ao vídeo do jogo ao vivo, treino ou replay. Toque no vídeo para revelar os controles e sair. Também é possível voltar com Esc ou o botão Voltar do celular. Quando o navegador não oferece tela cheia nativa, o campo ocupa a área disponível da página.

@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import clubData from '../data/clubs.json'
 import type { Action, Club, League, Offer, RequestAction, Round, State, User } from './types'
 import { applyAction, createLeague, GameError, tick, ROUND_MS } from './engine'
+import { offerPush } from './push-offer'
 import { receivesDealNotice } from './deal-notices'
 import { standings } from './simulation'
 import {
@@ -272,7 +273,10 @@ async function resolveAction(
   return { type: 'addParticipant', manager, clubId: body.clubId }
 }
 
-export async function game(req: NextRequest) {
+export async function game(
+  req: NextRequest,
+  notify?: (notice: NonNullable<ReturnType<typeof offerPush>>, auth: ReturnType<typeof mode>) => void,
+) {
   try {
     const auth = mode(req)
     const { emailAuth, demo, mailtrap } = auth
@@ -318,6 +322,15 @@ export async function game(req: NextRequest) {
         const action = await resolveAction(body, current, user, auth)
         league = applyAction(current, action, user, clubs)
         if (!(await store.replace(current.version, league))) throw conflict()
+        if (notify && action.type === 'offer' && !demo) {
+          // Only the successful writer schedules a push. Delivery must never undo a saved bid.
+          try {
+            const notice = offerPush(league, league.offers.at(-1)!.id)
+            if (notice) notify(notice, auth)
+          } catch {
+            console.error('Não foi possível agendar o aviso da oferta.')
+          }
+        }
       }
     }
     if (!league && id) league = await refresh(store, id)

@@ -135,9 +135,17 @@ export async function currentUser(req: NextRequest, store: Store): Promise<User 
   return { ...profile, admin, canCreate }
 }
 
-export async function signOut(req: NextRequest) {
+export function sessionIdFor(req: NextRequest) {
   const token = req.cookies.get(sessionCookie)?.value
-  if (mode(req).emailAuth && token) await (await sessions()).deleteOne({ _id: digest(token) })
+  return token ? digest(token) : undefined
+}
+
+export async function signOut(req: NextRequest) {
+  const sessionId = sessionIdFor(req)
+  if (!mode(req).emailAuth || !sessionId) return
+  const db = await database()
+  await db.collection('push_devices').deleteMany({ sessionId })
+  await (await sessions()).deleteOne({ _id: sessionId })
 }
 
 export function setLoginCookie(req: NextRequest, res: NextResponse, demoId: string | null) {

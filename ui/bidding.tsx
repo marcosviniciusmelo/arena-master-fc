@@ -1,4 +1,5 @@
 'use client'
+import { PushSettings } from './push-settings'
 import { dealNotices } from '@/lib/deal-notices'
 import { hasManager } from '@/lib/ownership'
 import { useEffect, useState } from 'react'
@@ -325,6 +326,7 @@ export function Notifications() {
           <ChevronRight size={16} />
         </button>
       )}
+      <PushSettings />
       {unread.length > 0 && (
         <button
           className="text-btn"

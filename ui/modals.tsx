@@ -1,4 +1,5 @@
 'use client'
+import { PushSettings } from './push-settings'
 import { isOwner } from '@/lib/ownership'
 import { useState } from 'react'
 import {
@@ -58,6 +59,7 @@ function Profile() {
           </div>
         </div>
       )}
+      <PushSettings />
       {state.emailAuth && !u && <EmailLogin mailtrap={state.mailtrap} />}
       {!state.emailAuth && !state.demo && !u && (
         <p>O administrador ainda precisa configurar o login por e-mail.</p>
@@ -608,7 +610,7 @@ export function Modals({ modal, message }: { modal: Modal; message: string }) {
       {modal.kind === 'notifications' ? (
         <Notifications />
       ) : modal.kind === 'inbox' ? (
-        <IncomingOffers />
+        <IncomingOffers offerId={modal.offerId} />
       ) : modal.kind === 'profile' ? (
         <Profile />
       ) : modal.kind === 'leagues' ? (

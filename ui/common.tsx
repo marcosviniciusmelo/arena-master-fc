@@ -1,4 +1,5 @@
 'use client'
+import type { useOfferPush } from './push-settings'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowRight,
@@ -77,13 +78,14 @@ export type Modal =
         | 'invite'
         | 'admin'
         | 'notifications'
-        | 'inbox'
     }
+  | { kind: 'inbox'; offerId?: string }
   | { kind: 'player'; id: string }
   | { kind: 'offer'; target?: string; give?: string; want?: string; counter?: Offer; bid?: Offer }
   | { kind: 'print'; team: Team }
 export type Command = RequestAction | { type: 'demo'; userId: string } | { type: 'logout' }
 export type Game = {
+  push: ReturnType<typeof useOfferPush>
   state: State
   league: League
   mine?: Team

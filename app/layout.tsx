@@ -18,9 +18,11 @@ import './format-picker.css'
 import './groups.css'
 import './prizes.css'
 import './members.css'
+import './push.css'
 
 export const metadata: Metadata = {
   title: 'ARENA MASTER FC • Futebol europeu',
+  icons: { apple: '/arena-192.png' },
   applicationName: 'ARENA MASTER FC',
   description: 'Monte seu elenco, negocie jogadores e dispute a taça com seus amigos.',
 }
