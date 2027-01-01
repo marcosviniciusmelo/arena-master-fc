@@ -6,10 +6,13 @@ import { angles, initialOrbit, type Angle } from '@/lib/camera3d'
 import type { createMatchScene } from './match-view3d'
 import { makePitch } from '@/lib/pitch-motion'
 import { uniforms } from './footballer'
+import { useVideoFullscreen } from './video-fullscreen'
 import { createStadium } from './stadium'
 import { openStadiumAudio } from './crowd'
 import {
   Camera,
+  Maximize,
+  Minimize,
   Play,
   Pause,
   RotateCcw,
@@ -143,6 +146,7 @@ export function ActionField({
   const away = league.teams.find((t) => t.clubId === match.away)
   const sample = useMemo(() => makePitch(match, home, away, catalogue, club), [match, home, away])
   const kits = useMemo(() => uniforms(match.home, match.away), [match.home, match.away])
+  const video = useVideoFullscreen()
   const canvas = useRef<HTMLCanvasElement>(null)
   const label = useRef<HTMLSpanElement>(null)
   const scene3d = useRef<ReturnType<typeof createMatchScene> | null>(null)
@@ -180,7 +184,10 @@ export function ActionField({
     redraw.current()
   }
   const tap = () => {
-    if (!moved.current) onToggle?.()
+    if (!moved.current) {
+      if (video.active) video.reveal()
+      else onToggle?.()
+    }
     moved.current = false
   }
   const retry = () => {
@@ -306,7 +313,15 @@ export function ActionField({
       if (scene3d.current) scene3d.current.render(frame, showTime, focus, mode, orbit.current, kits, players)
       else if (stadium.current) {
         const simple: CameraMode = mode === 'TV 3D' || mode === 'Gol' ? 'TV' : mode
-        stadium.current.render(frame, showTime, broadcastCamera(simple, focus), simple, kits, players)
+        stadium.current.render(
+          frame,
+          showTime,
+          broadcastCamera(simple, focus),
+          simple,
+          kits,
+          players,
+          !video.active,
+        )
       }
     }
     redraw.current = draw
@@ -315,15 +330,36 @@ export function ActionField({
   })
   return (
     <div className="af-root" data-side={actors[first].dir === 1 ? 'home' : 'away'}>
-      <div className="af-pitch" data-camera={mode} data-render={status} data-orbit={turned} onClick={tap}>
+      <div
+        className="af-pitch"
+        ref={video.pitch}
+        data-full-video={video.active || undefined}
+        tabIndex={-1}
+        data-camera={mode}
+        data-render={status}
+        data-orbit={turned}
+        onClick={tap}
+        onPointerMove={(e) => {
+          if (video.active && e.pointerType === 'mouse' && !e.buttons) video.reveal()
+        }}
+        onKeyDown={(e) => {
+          if (video.active && e.target === e.currentTarget && (e.key === ' ' || e.key === 'Enter')) {
+            e.preventDefault()
+            ;(onToggle ?? onLiveMotion)?.()
+            video.reveal()
+          }
+        }}
+      >
         <canvas
           ref={canvas}
           key={compatibility ? 'plan' : 'world'}
           tabIndex={compatibility ? -1 : 0}
           title={
-            compatibility
-              ? 'Campo 2D'
-              : 'Arraste para girar a câmera. Use as setas para girar e + ou − para ajustar a distância.'
+            video.active
+              ? undefined
+              : compatibility
+                ? 'Campo 2D'
+                : 'Arraste para girar a câmera. Use as setas para girar e + ou − para ajustar a distância.'
           }
           onPointerDown={(e) => {
             if (!e.isPrimary || e.button !== 0) return
@@ -382,7 +418,8 @@ export function ActionField({
                 break
               case ' ':
               case 'Enter':
-                onToggle?.()
+                ;(onToggle ?? onLiveMotion)?.()
+                if (video.active) video.reveal()
                 break
               default:
                 return
@@ -468,6 +505,43 @@ export function ActionField({
             {sound ? <Volume2 size={16} /> : <VolumeX size={16} />}
           </button>
         </div>
+        <button
+          type="button"
+          className="af-full"
+          title="Tela cheia · só o vídeo"
+          aria-label="Tela cheia"
+          disabled={status === 'loading'}
+          onClick={(e) => {
+            e.stopPropagation()
+            video.enter()
+          }}
+        >
+          <Maximize size={16} aria-hidden="true" /> Tela cheia
+        </button>
+        {video.active && (
+          <div
+            className="af-video-controls"
+            data-visible={video.visible}
+            onClick={(e) => e.stopPropagation()}
+            onFocus={video.reveal}
+          >
+            {(onToggle || onLiveMotion) && (
+              <button
+                type="button"
+                aria-label={(onToggle ? paused : !motion) ? 'Reproduzir' : 'Pausar'}
+                onClick={() => {
+                  ;(onToggle ?? onLiveMotion)?.()
+                  video.reveal()
+                }}
+              >
+                {(onToggle ? paused : !motion) ? <Play size={20} /> : <Pause size={20} />}
+              </button>
+            )}
+            <button type="button" aria-label="Sair da tela cheia" data-exit-video onClick={video.leave}>
+              <Minimize size={20} />
+            </button>
+          </div>
+        )}
         {scored && (
           <div className="af-goal" role="status">
             GOL!

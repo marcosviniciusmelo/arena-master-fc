@@ -379,6 +379,7 @@ export function createStadium(canvas: HTMLCanvasElement) {
     mode: CameraMode,
     kits: Kit[],
     players: Record<string, Player>,
+    showLabels = true,
   ) => {
     if (!width) size()
     const g = ctx
@@ -437,7 +438,7 @@ export function createStadium(canvas: HTMLCanvasElement) {
     for (const x of [0, 105]) goal(g, project, x, true, ripple(x))
     drawBall(g, high, ball.z, ball.x * 1.24 + ball.y * 0.67, width < 520)
     const subject: PitchActor | undefined = actors[active]
-    if (subject && !radar) {
+    if (showLabels && subject && !radar) {
       const head = project(subject.x, subject.y, 2.84 - Math.abs(subject.dive) * 1.15)
       tag(g, head, players[subject.id]?.shortName || String(subject.slot + 1), width < 520, lime)
     }

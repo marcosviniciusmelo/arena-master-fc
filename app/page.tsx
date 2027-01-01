@@ -1,4 +1,5 @@
 'use client'
+import { dealNotices } from '@/lib/deal-notices'
 import { isOwner } from '@/lib/ownership'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -37,7 +38,7 @@ import { Market } from '@/ui/market'
 import { Clubs, Squad } from '@/ui/squad'
 import { Modals } from '@/ui/modals'
 import { EmailLogin } from '@/ui/email-login'
-import { lot, outbidNotices } from '@/ui/bidding'
+import { OfferReminder, marketNotices, lot, outbidNotices } from '@/ui/bidding'
 import { useLeagueFeed } from '@/ui/feed'
 import { LiveCenter, LiveStrip, ClubPreview } from '@/ui/live'
 
@@ -63,7 +64,7 @@ function Brand() {
 function Header({ view }: { view: View }) {
   const { state, go, show, incoming, mine, act, toast } = useGame()
   const u = state.user
-  const alerts = mine && state.league ? outbidNotices(state.league.offers, mine.clubId) : []
+  const alerts = mine && state.league ? marketNotices(state.league.offers, mine.clubId) : []
   const unread = alerts.filter((a) => a.unread)
   const count = incoming + unread.length
   return (
@@ -78,10 +79,18 @@ function Header({ view }: { view: View }) {
               <button
                 key={id}
                 aria-current={view === id || (id === 'league' && view === 'live') ? 'page' : undefined}
-                onClick={() => go(id)}
+                aria-label={
+                  id === 'market' && incoming ? 'Mercado · ' + incoming + ' para responder' : undefined
+                }
+                onClick={() => go(id, id === 'market' && incoming ? 'offers' : '')}
               >
                 <Icon size={20} />
                 <span>{name}</span>
+                {id === 'market' && incoming > 0 && (
+                  <b className="market-pending" aria-hidden="true">
+                    {incoming > 99 ? '99+' : incoming}
+                  </b>
+                )}
                 <span>{short}</span>
               </button>
             ))}
@@ -91,12 +100,9 @@ function Header({ view }: { view: View }) {
           {mine && (state.league?.status === 'open' || alerts.length > 0) && (
             <button
               className="bell"
+              data-incoming={incoming > 0 || undefined}
               aria-label={
-                'Notificações · ' +
-                incoming +
-                ' propostas recebidas e ' +
-                unread.length +
-                ' ofertas superadas não lidas'
+                'Notificações · ' + incoming + ' propostas recebidas e ' + unread.length + ' avisos não lidos'
               }
               onClick={() => {
                 toast('')
@@ -347,7 +353,21 @@ export default function Page() {
           a.unread &&
           !prior.league!.offers.some((prev) => prev.id === a.offer.id && prev.status === 'outbid'),
       )
-    if (beaten) {
+    const done = own
+      ? dealNotices(current.offers, own.clubId).filter(
+          (a) =>
+            a.unread &&
+            !prior.league!.offers.some((prev) => prev.id === a.offer.id && prev.status === 'accepted'),
+        )
+      : []
+    if (done.length) {
+      const { from, to } = done[0].offer
+      toast(
+        done.length === 1
+          ? 'Transferência concluída · ' + club[from].name + ' e ' + club[to].name
+          : done.length + ' transferências concluídas. Confira o sino.',
+      )
+    } else if (beaten) {
       const challenger = beaten.replacement
       toast(
         challenger
@@ -450,6 +470,7 @@ export default function Page() {
         <span key={tab + ':' + focus} className="arena-transition" aria-hidden="true" />
         {league && !(view === 'live' && league.live) && <Topbar />}
         {league?.live && view !== 'live' && <LiveStrip />}
+        {ctx.incoming > 0 && !(view === 'market' && tab === 'offers') && <OfferReminder />}
         {!team && !league ? (
           <section className="arena-entry">
             <div className="entry-cover">

@@ -90,7 +90,7 @@ export function createMatchScene(canvas: HTMLCanvasElement, tag: HTMLSpanElement
     const width = canvas.clientWidth,
       height = canvas.clientHeight
     if (!width || !height) return
-    const density = Math.min(2.1, Math.max(1.15, devicePixelRatio || 1), 1560 / width)
+    const density = Math.min(2.1, Math.max(1.15, devicePixelRatio || 1), 1560 / Math.max(width, height))
     const nextW = Math.round(width * density),
       nextH = Math.round(height * density)
     if (nextW === w && nextH === h) return
@@ -112,8 +112,10 @@ export function createMatchScene(canvas: HTMLCanvasElement, tag: HTMLSpanElement
   ) => {
     if (!w) size()
     const rig = matchRig(mode, focus, frame.ball, orbit)
-    if (camera.fov !== rig.fov) {
-      camera.fov = rig.fov
+    // Leave room for a pass on a tall phone without stretching the pitch.
+    const fov = camera.aspect < 1 ? Math.min(72, rig.fov / Math.sqrt(camera.aspect)) : rig.fov
+    if (camera.fov !== fov) {
+      camera.fov = fov
       camera.updateProjectionMatrix()
     }
     camera.position.set(...rig.eye)

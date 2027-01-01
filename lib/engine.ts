@@ -302,6 +302,10 @@ function accept(league: League, offer: Offer, catalog: Catalog, now: number) {
     t.clubId === offer.from ? sender : t.clubId === offer.to ? recipient : t,
   )
   resolve(offer, 'accepted', now)
+  // Persist the audience with the transfer. A failed or retried write cannot send a second notice.
+  offer.notifyClubs = league.teams
+    .filter((t) => hasManager(t) && t.clubId !== offer.from && t.clubId !== offer.to)
+    .map((t) => t.clubId)
   for (const other of league.offers) {
     if (other.status !== 'pending') continue
     if (![other.from, other.to].some((id) => id === offer.from || id === offer.to)) continue
@@ -456,6 +460,11 @@ function manageMembership(league: League, action: MembershipAction, clubs: Club[
       // Once drawn, the slot, squad, finances and fixtures belong to the club.
       team.manager = { id: '', name: 'Sem treinador' }
       for (const offer of league.offers) {
+        // A successor should not inherit the previous manager's notification inbox.
+        if (offer.notifyClubs?.includes(team.clubId)) {
+          offer.notifyClubs = offer.notifyClubs.filter((clubId) => clubId !== team.clubId)
+          if (offer.seenBy) offer.seenBy = offer.seenBy.filter((clubId) => clubId !== team.clubId)
+        }
         if (offer.from !== team.clubId && offer.to !== team.clubId) continue
         if (offer.status === 'pending') resolve(offer, 'expired', now)
         if (offer.status === 'outbid' && !offer.seenBy?.includes(team.clubId)) {

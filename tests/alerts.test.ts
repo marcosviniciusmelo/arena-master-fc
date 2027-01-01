@@ -5,6 +5,7 @@ import { NextRequest } from 'next/server'
 import type { Club, League, State } from '../lib/types'
 import catalog from '../data/clubs.json'
 import { applyAction } from '../lib/engine'
+import { dealNotices } from '../lib/deal-notices'
 import { bidDeadline } from '../lib/auction'
 
 // Configure a fresh database before loading the server's connection module.
@@ -179,3 +180,101 @@ test(
     }
   },
 )
+
+test('o aceite avisa somente os clubes de terceiros e ordena os avisos pela conclusão', async () => {
+  const { second, seller, other, visibleLeague } = await scenario()
+  const winner = second.offers.at(-1)!
+  const at = bidDeadline(second, winner)
+  const action = { type: 'accept', offerId: winner.id } as const
+  assert.throws(() => applyAction(second, action, seller, clubs, at - 1))
+  const settled = applyAction(second, action, seller, clubs, at)
+  const deal = settled.offers.at(-1)!
+  assert.equal(deal.updatedAt, at)
+  assert.equal(deal.status, 'accepted')
+  for (const { clubId } of settled.teams) {
+    const expected = [deal.from, deal.to].includes(clubId) ? [] : [{ offer: deal, unread: true }]
+    assert.deepEqual(dealNotices(second.offers, clubId), [])
+    assert.deepEqual(dealNotices(settled.offers, clubId), expected)
+  }
+  assert.deepEqual(dealNotices(settled.offers, 'outro-campeonato'), [])
+  for (const viewer of [null, seller, other]) {
+    const publicDeal = visibleLeague(settled, viewer, at).offers.at(-1)!
+    assert.equal(publicDeal.status, 'accepted')
+    assert.ok(!Object.hasOwn(publicDeal, 'notifyClubs'))
+    assert.ok(!Object.hasOwn(publicDeal, 'seenBy'))
+  }
+  const recipient = deal.notifyClubs![0]
+  const legacy = { ...deal, id: 'legacy' }
+  delete legacy.notifyClubs
+  const latest = { ...deal, id: 'latest', createdAt: deal.createdAt - 1, updatedAt: at + 1 }
+  assert.deepEqual(
+    dealNotices([latest, legacy, deal], recipient).map((a) => a.offer.id),
+    ['latest', deal.id],
+  )
+  assert.throws(() => applyAction(settled, action, seller, clubs, at + 1))
+})
+
+test('leituras de lances e transferências são privadas, atômicas e idempotentes', async () => {
+  const { second, seller, other, buyer, rival, readAlerts, visibleLeague } = await scenario()
+  const [one, two, winner] = second.offers
+  let record = applyAction(
+    second,
+    { type: 'accept', offerId: winner.id },
+    seller,
+    clubs,
+    bidDeadline(second, winner),
+  )
+  const store = {
+    async get() {
+      return record
+    },
+    async replace(version: number, next: League) {
+      assert.equal(version, record.version)
+      record = next
+      return true
+    },
+  }
+  for (const actor of [seller, other, { ...seller, id: 'outsider' }]) {
+    await assert.rejects(readAlerts(store, record.id, actor, [winner.id]), { status: 403 })
+  }
+  await assert.rejects(readAlerts(store, record.id, buyer, [winner.id, two.id]), { status: 403 })
+  assert.ok(record.offers.every((o) => !o.seenBy))
+  const marked = await readAlerts(store, record.id, buyer, [winner.id, one.id, winner.id])
+  assert.equal(await readAlerts(store, record.id, buyer, [winner.id]), marked)
+  const notice = (viewer: typeof buyer, clubId: string) =>
+    dealNotices(visibleLeague(record, viewer).offers, clubId)[0]
+  assert.equal(notice(buyer, one.from).unread, false)
+  assert.equal(notice(rival, two.from).unread, true)
+  assert.deepEqual(notice(rival, two.from).offer.notifyClubs, [two.from])
+  assert.ok(!Object.hasOwn(notice(rival, two.from).offer, 'seenBy'))
+  await readAlerts(store, record.id, rival, [winner.id])
+  assert.deepEqual(notice(buyer, one.from).offer.seenBy, [one.from])
+  assert.deepEqual(notice(rival, two.from).offer.seenBy, [two.from])
+  assert.ok(!Object.hasOwn(visibleLeague(record, seller).offers.at(-1)!, 'seenBy'))
+  assert.ok(!Object.hasOwn(visibleLeague(record, null).offers.at(-1)!, 'seenBy'))
+  assert.deepEqual(record.offers.at(-1)!.seenBy, [one.from, two.from])
+  delete record.offers.at(-1)!.notifyClubs
+  await assert.rejects(readAlerts(store, record.id, buyer, [winner.id]), { status: 403 })
+})
+
+test('uma vaga ou troca de treinador não entrega alertas antigos ao substituto', async () => {
+  const { initial, seller, rival } = await scenario()
+  const vacantId = initial.teams.find((t) => t.manager.id === rival.id)!.clubId
+  const deal = initial.offers[0]
+  const now = bidDeadline(initial, deal)
+  const settle = (league: League) =>
+    applyAction(league, { type: 'accept', offerId: deal.id }, seller, clubs, now)
+  const remove = (league: League) =>
+    applyAction(league, { type: 'removeParticipant', userId: rival.id }, seller, clubs, now)
+  for (const vacant of [settle(remove(initial)), remove(settle(initial))]) {
+    const filled = applyAction(
+      vacant,
+      { type: 'addParticipant', clubId: vacantId, manager: { id: 'new', name: 'Novo' } },
+      seller,
+      clubs,
+      now,
+    )
+    assert.deepEqual(dealNotices(filled.offers, vacantId), [])
+    assert.equal(filled.offers[0].status, 'accepted')
+  }
+})

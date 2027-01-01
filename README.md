@@ -51,13 +51,17 @@ Todos começam com a mesma quantia, entre € 1 mi e € 1.000 mi. Os campos de 
 
 - Em **Mercado → Propostas**, todos podem acompanhar ofertas e negociações. Cada lado pode incluir até três jogadores, com ou sem dinheiro.
 - Toda proposta abre uma contagem de **2 minutos** por padrão. Ao criar o campeonato, você pode escolher de 1 a 15 minutos. Uma cobertura ou contraproposta inicia uma nova contagem completa. Na virada do relógio, o servidor encerra os lances e libera o aceite manual. Não é preciso recarregar a página.
+- **Proposta recebida** mantém o aviso em destaque até a negociação ser resolvida. Toque em **Responder** para ver o que cada clube oferece, negociar, recusar ou aceitar depois do prazo de cobertura. O número em **Mercado** conta as propostas que aguardam resposta, mesmo depois de abrir o sino.
 - Quando superam sua oferta, o jogo mostra um aviso e registra o lance no **sino** da liga. Abra o sino para ver os jogadores, o novo clube e o valor. Se ainda houver tempo, toque em **Cobrir oferta**. Os avisos ficam salvos mesmo com o jogo fechado e a leitura é individual.
 - No fim da janela, o servidor recusa novas propostas que não teriam tempo para ser aceitas. Ofertas já liberadas continuam disponíveis até o fechamento do mercado.
 - Um terceiro clube pode tocar em **Cobrir oferta** e disputar o mesmo grupo de atletas. O valor líquido para o vendedor soma o dinheiro e a avaliação dos jogadores recebidos, descontando o dinheiro que ele paga. O lance precisa superar o atual. Por exemplo, € 40 milhões mais um jogador de € 20 milhões valem € 60 milhões. Para cobrir, ofereça mais de € 60 milhões.
 - Quem cobre a oferta pode combinar dinheiro com jogadores. A sugestão inicial é acrescentar € 1 mi se houver saldo. Qualquer valor superior ao lance atual é válido. Se dois clubes cobrirem a mesma oferta ao mesmo tempo, o primeiro lance válido registrado assume a liderança. O outro precisa conferir a nova oferta antes de tentar novamente.
 - A proposta anterior fica marcada como **Superada** e permanece encerrada mesmo que o novo líder desista. Quem enviou uma proposta pendente pode retirá-la. Quem recebeu pode aceitar, recusar ou negociar. A venda só ocorre com o aceite. O servidor confere os saldos e os elencos antes de registrar a transferência em uma única operação no MongoDB.
+- Quando dois clubes fecham uma compra, venda ou troca, cada outro time com treinador recebe uma notificação no **sino** daquela liga. Ela mostra o que cada clube recebeu e fica salva até mesmo se o treinador estava desconectado. Abrir o sino marca apenas os avisos daquele clube como lidos. Quem negocia pode consultar o acordo em **Mercado → Transferências**.
 
 ## Acompanhar os jogos
+
+Toque em **Tela cheia** no campo para assistir só ao vídeo do jogo ao vivo, treino ou replay. Toque no vídeo para revelar os controles e sair. Também é possível voltar com Esc ou o botão Voltar do celular. Quando o navegador não oferece tela cheia nativa, o campo ocupa a área disponível da página.
 
 ### Mercado e início das rodadas
 
@@ -75,9 +79,9 @@ Escolha um formato ao criar o campeonato ou em **Gerenciar liga → Editar campe
 
 Em **pontos corridos**, de 2 a 16 clubes jogam entre si em turno e returno. Ao fim do último jogo, vence o primeiro colocado. A vitória rende € 5 mi por padrão e o empate rende € 2 mi para cada time. O organizador pode ajustar os dois valores antes da estreia. A derrota e a folga não pagam prêmio.
 
-Na **fase de grupos**, de 4 a 16 clubes são sorteados em grupos equilibrados de até quatro. Cada grupo joga em turno e returno. Todos avançam. O 1º, 2º, 3º e 4º de cada grupo recebem, respectivamente, € 25 mi, € 20 mi, € 15 mi e € 10 mi. Os confrontos usam a posição de cada clube no grupo e o desempenho por partida para comparar grupos de tamanhos diferentes. O melhor classificado faz a volta em casa. Chaves incompletas dão passagem direta aos melhores classificados.
+Na **fase de grupos**, de 4 a 16 clubes são sorteados em grupos equilibrados de até quatro. Cada grupo joga em turno e returno. Somente o primeiro e o segundo de cada grupo avançam. Os demais recebem o prêmio da posição e ficam fora do mata-mata. O 1º, 2º, 3º e 4º de cada grupo recebem, respectivamente, € 25 mi, € 20 mi, € 15 mi e € 10 mi. Os confrontos usam a posição de cada clube no grupo e o desempenho por partida para comparar grupos de tamanhos diferentes. O melhor classificado faz a volta em casa. Com um grupo, os classificados disputam a final. Com dois, começam nas semifinais. Com três grupos, os dois melhores líderes passam direto às semifinais e os outros quatro classificados disputam as quartas. Com quatro grupos, os oito classificados disputam as quartas. Mata-matas já sorteados antes da mudança preservam seus participantes e pagamentos.
 
-A classificação para cada fase rende um prêmio cumulativo a todos na chave, inclusive aos que avançam direto. As oitavas rendem € 20 mi, as quartas € 25 mi, as semifinais € 40 mi e a final € 50 mi. O mata-mata tem ida e volta e a final é única, em campo neutro. Ao fim da final, o vice recebe mais € 65 mi e o campeão mais € 100 mi. Cada empate no agregado é decidido nos pênaltis.
+A classificação para cada fase rende um prêmio cumulativo a todos na chave, inclusive aos que avançam direto. As quartas rendem € 25 mi, as semifinais € 40 mi e a final € 50 mi. O mata-mata tem ida e volta e a final é única, em campo neutro. Ao fim da final, o vice recebe mais € 65 mi e o campeão mais € 100 mi. Cada empate no agregado é decidido nos pênaltis.
 
 O servidor grava os créditos e o encerramento da rodada na mesma atualização do campeonato. Em **Liga → Classificação → Premiações**, selecione um clube para ver o total recebido e o histórico dos pagamentos.
 

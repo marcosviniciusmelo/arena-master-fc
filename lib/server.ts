@@ -1,8 +1,9 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { type NextRequest, NextResponse } from 'next/server'
 import clubData from '../data/clubs.json'
-import type { Action, Club, League, RequestAction, Round, State, User } from './types'
+import type { Action, Club, League, Offer, RequestAction, Round, State, User } from './types'
 import { applyAction, createLeague, GameError, tick, ROUND_MS } from './engine'
+import { receivesDealNotice } from './deal-notices'
 import { standings } from './simulation'
 import {
   adminEmails,
@@ -109,6 +110,22 @@ function announced(round: Round, pending?: Round) {
   )
 }
 
+function receivesAlert(offer: Offer, clubId: string) {
+  if (offer.status === 'outbid') return offer.from === clubId || offer.to === clubId
+  return receivesDealNotice(offer, clubId)
+}
+
+// The deal itself is public. Neither its delivery list nor other readers' receipts are.
+function visibleOffer(offer: Offer, clubId?: string | null): Offer {
+  const { notifyClubs, seenBy, ...details } = offer
+  const visible: Offer = details
+  if (clubId && receivesAlert(offer, clubId)) {
+    if (notifyClubs) visible.notifyClubs = [clubId]
+    if (seenBy?.includes(clubId)) visible.seenBy = [clubId]
+  }
+  return visible
+}
+
 /** Shared projection for every HTTP and streaming client, including the organizer. */
 export function visibleLeague(league: League, user: User | null, now = Date.now()): League {
   const club = user && league.teams.find((t) => t.manager.id === user.id)?.clubId
@@ -119,15 +136,7 @@ export function visibleLeague(league: League, user: User | null, now = Date.now(
   const safe: League = {
     ...league,
     coOwners: league.coOwners?.map(({ id, name }) => ({ id, name })),
-    // Bids and their successors are public. Only a party can see its own receipt.
-    offers: league.offers.map(({ seenBy, ...offer }) =>
-      club &&
-      offer.status === 'outbid' &&
-      (offer.from === club || offer.to === club) &&
-      seenBy?.includes(club)
-        ? { ...offer, seenBy: [club] }
-        : offer,
-    ),
+    offers: league.offers.map((offer) => visibleOffer(offer, club)),
     // Negotiations are public. A manager's account fields never belong to a league response.
     teams: league.teams.map(({ manager, ...team }) => ({
       ...team,
@@ -204,12 +213,13 @@ export async function readAlerts(store: LeagueStore, id: string, user: User, off
     const current = await refresh(store, id)
     const club = current.teams.find((t) => t.manager.id === user.id)?.clubId
     const selected = current.offers.filter((o) => requested.has(o.id))
-    if (!club || selected.some((o) => o.from !== club && o.to !== club)) {
-      throw new RequestError('Você só pode marcar os avisos do seu clube.', 403)
-    }
+    if (!club) throw new RequestError('Você só pode marcar os avisos do seu clube.', 403)
     if (selected.length !== requested.size) throw new RequestError('Proposta não encontrada.', 404)
-    if (selected.some((o) => o.status !== 'outbid')) {
-      throw new RequestError('Só é possível marcar avisos de propostas superadas.', 409)
+    if (selected.some((o) => o.status !== 'outbid' && o.status !== 'accepted')) {
+      throw new RequestError('Esta proposta não tem um aviso de leitura.', 409)
+    }
+    if (selected.some((o) => !receivesAlert(o, club))) {
+      throw new RequestError('Você só pode marcar os avisos do seu clube.', 403)
     }
     const unread = new Set(selected.filter((o) => !o.seenBy?.includes(club)).map((o) => o.id))
     if (!unread.size) return current

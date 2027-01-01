@@ -2,7 +2,7 @@
 import { isOwner } from '@/lib/ownership'
 import { CalendarDays, ChevronRight, CircleHelp, Play, Settings2, Trophy, Users } from 'lucide-react'
 import { useState } from 'react'
-import { formatLabel } from '@/lib/formats'
+import { formatLabel, GROUP_SPOTS, legacyGroupDraw, STAGES } from '@/lib/formats'
 import { LeaguePrizes } from './prizes'
 import { standings } from '@/lib/simulation'
 import { fixtureLabel, groupLabel, score } from './live'
@@ -130,7 +130,12 @@ function directPlace(league: League, id: string) {
   if (league.format !== 'groups') return
   const first = league.rounds.find((r) => r.stage === 'knockout')
   if (!first || first.matches.some((m) => m.home === id || m.away === id)) return
-  return league.teams.length > 8 ? 'Direto às quartas' : 'Direto à semifinal'
+  // Only clubs that entered this stage without a fixture have a bye.
+  const initial = league.rounds
+    .findLast((r) => r.stage === 'league')
+    ?.prizes?.find((p) => p.clubId === id && STAGES.some((s) => s.label === p.reason))
+  if (!initial) return
+  return initial.reason === STAGES[0].label ? 'Direto às quartas' : 'Direto à semifinal'
 }
 
 export function Table({ mini = false }: { mini?: boolean }) {
@@ -140,6 +145,8 @@ export function Table({ mini = false }: { mini?: boolean }) {
   const ownGroup = groups.findIndex((ids) => ids.includes(mine?.clubId ?? ''))
   const index = !mini && selected !== undefined && groups[selected] ? selected : Math.max(0, ownGroup)
   const group = groups[index]
+  const topTwo = !!group && !legacyGroupDraw(league)
+  const settled = league.rounds.some((r) => r.stage !== 'league')
   const rank = standings(league)
   const rows = group ? rank.filter((row) => group.includes(row.clubId)) : rank
   const title =
@@ -153,7 +160,7 @@ export function Table({ mini = false }: { mini?: boolean }) {
     return (
       <section className="panel block">
         <Head title="Fase de grupos" />
-        <small>Os grupos serão sorteados no início do campeonato.</small>
+        <small>Os grupos serão sorteados no início. Só o 1º e o 2º de cada grupo avançam.</small>
         <div className="group-entries">
           {league.teams.map(({ clubId }) => (
             <ClubLink key={clubId} id={clubId} className="row">
@@ -205,6 +212,7 @@ export function Table({ mini = false }: { mini?: boolean }) {
               return (
                 <tr
                   key={r.clubId}
+                  data-qualified={(topTwo && i < GROUP_SPOTS) || undefined}
                   className={r.clubId === mine?.clubId ? 'own' : ''}
                   onClick={() => visit(team)}
                 >
@@ -239,6 +247,12 @@ export function Table({ mini = false }: { mini?: boolean }) {
           </tbody>
         </table>
       </div>
+      {topTwo && (
+        <small className="group-cut">
+          <i aria-hidden="true" />
+          {settled ? 'Classificados na fase de grupos' : '1º e 2º de cada grupo avançam'}
+        </small>
+      )}
       {!mini && (
         <details className="hint">
           <summary>Critérios de desempate</summary>

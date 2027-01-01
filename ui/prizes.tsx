@@ -7,6 +7,8 @@ import {
   DEFAULT_DRAW_PRIZE,
   DEFAULT_WIN_PRIZE,
   GROUP_PRIZES,
+  GROUP_SPOTS,
+  legacyGroupDraw,
   RUNNER_UP,
   STAGES,
 } from '@/lib/formats'
@@ -17,7 +19,8 @@ export function PrizeRules({
   format,
   winPrize,
   drawPrize,
-}: Pick<League, 'format' | 'winPrize' | 'drawPrize'>) {
+  league,
+}: Pick<League, 'format' | 'winPrize' | 'drawPrize'> & { league?: League }) {
   if (!format) return null
   if (format === 'points')
     return (
@@ -32,6 +35,8 @@ export function PrizeRules({
         </div>
       </div>
     )
+  const legacy = league && legacyGroupDraw(league)
+  const entrants = legacy ? league.teams.length : (league?.groups?.length || 4) * GROUP_SPOTS
   return (
     <details className="payout-rules">
       <summary>
@@ -50,11 +55,13 @@ export function PrizeRules({
           ))}
         </div>
         <p>
-          Todos avançam. A posição define os confrontos. Se faltar clube para completar a chave, os melhores
-          passam direto.
+          {legacy
+            ? 'Este mata-mata já foi sorteado com todos os clubes.'
+            : 'Só o 1º e o 2º de cada grupo avançam.'}
+          {entrants === 6 && ' Os dois melhores líderes vão direto à semifinal.'}
         </p>
         <b>Por fase alcançada</b>
-        {STAGES.map((s) => (
+        {STAGES.filter((s) => s.size / 2 < entrants).map((s) => (
           <div className="payout-line" key={s.size}>
             <span>{s.label}</span>
             <b>+ {euros(s.amount)}</b>
@@ -92,7 +99,12 @@ export function LeaguePrizes() {
       <Head title="Premiações">
         <Trophy size={21} className="lime" />
       </Head>
-      <PrizeRules format={league.format} winPrize={league.winPrize} drawPrize={league.drawPrize} />
+      <PrizeRules
+        league={league}
+        format={league.format}
+        winPrize={league.winPrize}
+        drawPrize={league.drawPrize}
+      />
       {entries.length && id ? (
         <>
           <div className="payout-team">

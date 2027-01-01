@@ -11,6 +11,11 @@ export function replaceGameUrl(url: string) {
 function dismissTopLayer() {
   const dialogs = document.querySelectorAll<HTMLDialogElement>('dialog[open]')
   const top = dialogs[dialogs.length - 1]
+  const video = (top ?? document).querySelector<HTMLButtonElement>('button[data-exit-video]')
+  if (video) {
+    video.click()
+    return true
+  }
   if (top) {
     // Use the same React handler as a native Android dialog dismissal.
     top.dispatchEvent(new Event('cancel', { cancelable: true }))

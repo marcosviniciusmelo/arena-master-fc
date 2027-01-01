@@ -31,7 +31,7 @@ import {
   snapshot,
   type Modal,
 } from './common'
-import { PlayerInfo, OfferForm } from './market'
+import { PlayerInfo, OfferForm, IncomingOffers } from './market'
 import { PrintPreview } from './print'
 import { MatchReplay } from './replay'
 import { RoundShowcase } from './broadcast'
@@ -39,7 +39,7 @@ import { fromMillions } from '@/lib/money'
 import { EmailLogin } from './email-login'
 import { Notifications } from './bidding'
 import { DEFAULT_BID_MINUTES } from '@/lib/auction'
-import { canEditFormat, formatLabel, marketPaused } from '@/lib/formats'
+import { canEditFormat, formatLabel, legacyGroupDraw, marketPaused } from '@/lib/formats'
 import { FormatPicker, FormatEditor, useFormatPicker } from './format-picker'
 import { Members } from './members'
 import { PrizeRules } from './prizes'
@@ -315,7 +315,12 @@ function Signup({ create }: { create: boolean }) {
             {formatLabel(league)} · {euros(league.budget)} por clube
           </p>
           {league.format && (
-            <PrizeRules format={league.format} winPrize={league.winPrize} drawPrize={league.drawPrize} />
+            <PrizeRules
+              league={league}
+              format={league.format}
+              winPrize={league.winPrize}
+              drawPrize={league.drawPrize}
+            />
           )}
         </>
       )}
@@ -575,6 +580,7 @@ export function Modals({ modal, message }: { modal: Modal; message: string }) {
     admin: 'Autorizar criadores',
     profile: 'Minha conta',
     notifications: 'Notificações',
+    inbox: 'Propostas recebidas',
     invite: 'Compartilhar liga',
     control: 'Gerenciar liga',
     members: 'Participantes e donos',
@@ -601,6 +607,8 @@ export function Modals({ modal, message }: { modal: Modal; message: string }) {
       )}
       {modal.kind === 'notifications' ? (
         <Notifications />
+      ) : modal.kind === 'inbox' ? (
+        <IncomingOffers />
       ) : modal.kind === 'profile' ? (
         <Profile />
       ) : modal.kind === 'leagues' ? (
@@ -628,7 +636,12 @@ export function Modals({ modal, message }: { modal: Modal; message: string }) {
             mercado fechar.
           </p>
           {league?.format && (
-            <PrizeRules format={league.format} winPrize={league.winPrize} drawPrize={league.drawPrize} />
+            <PrizeRules
+              league={league}
+              format={league.format}
+              winPrize={league.winPrize}
+              drawPrize={league.drawPrize}
+            />
           )}
           <details>
             <summary>
@@ -679,6 +692,9 @@ export function Modals({ modal, message }: { modal: Modal; message: string }) {
               <p>O líder da tabela ao fim da última rodada é o campeão.</p>
             ) : (
               <>
+                {league?.format === 'groups' && !legacyGroupDraw(league) && (
+                  <p>Só os dois primeiros de cada grupo avançam ao mata-mata.</p>
+                )}
                 {league && !league.format && (
                   <p>Avançam os 8 melhores. Com 4 a 7 clubes, passam 4. Com 2 ou 3, passam 2.</p>
                 )}

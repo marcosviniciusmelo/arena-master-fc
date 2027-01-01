@@ -143,8 +143,8 @@ test('campeonatos sem formato mantêm regulamento e caixa da versão anterior', 
   assert.ok(league.teams.every((t) => t.cash === config.budget && total(league, t.clubId) === 0))
 })
 
-test('grupos equilibrados só jogam entre si e chegam à final com números variados de inscritos', () => {
-  for (const n of [4, 5, 7, 8, 10, 12, 13, 15, 16]) {
+test('de 4 a 16 clubes só os dois primeiros de cada grupo disputam o mata-mata', () => {
+  for (let n = 4; n <= 16; n++) {
     const league = tick(start(n, 'groups'), clubs, afterSeason, random)
     const groups = league.groups!
     const sizes = groups.map((g) => g.length)
@@ -152,6 +152,32 @@ test('grupos equilibrados só jogam entre si e chegam à final com números vari
     assert.ok(sizes.every((length) => length >= 2 && length <= 4))
     assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1)
     checkFixtures(league, groups)
+    const rank = standings(league).map((r) => r.clubId)
+    const ordered = groups.map((group) => rank.filter((id) => group.includes(id)))
+    const qualified = new Set(ordered.flatMap((group) => group.slice(0, 2)))
+    assert.equal(qualified.size, 2 * groups.length)
+    const bracket = league.rounds.filter((r) => r.stage !== 'league')
+    const entrants = bracket.flatMap((r) => r.matches.flatMap((m) => [m.home, m.away]))
+    assert.deepEqual(new Set(entrants), qualified, n + ' clubes')
+    const firstStage = groups.length === 1 ? 'Final' : groups.length === 2 ? 'Semifinal' : 'Quartas de final'
+    const firstPrize = groups.length === 1 ? 50e6 : groups.length === 2 ? 40e6 : 25e6
+    assert.equal(bracket[0].label, firstStage + (groups.length === 1 ? '' : ' · Ida'))
+    const groupEnd = league.rounds.findLast((r) => r.stage === 'league')!
+    const rewards = groupEnd.prizes ?? []
+    assert.equal(rewards.length, n + qualified.size)
+    for (const group of ordered) {
+      group.forEach((id, place) => {
+        const groupBonus = [25e6, 20e6, 15e6, 10e6][place]
+        const prizes = rewards.filter((p) => p.clubId === id)
+        assert.equal(prizes[0].amount, groupBonus)
+        if (place < 2) {
+          assert.deepEqual(prizes[1], { clubId: id, amount: firstPrize, reason: firstStage })
+        } else {
+          assert.equal(total(league, id), groupBonus)
+          assert.equal(cash(league, id), config.budget + groupBonus)
+        }
+      })
+    }
     const final = league.rounds.at(-1)!
     assert.equal(league.status, 'finished')
     assert.equal(final.stage, 'final')
@@ -178,7 +204,7 @@ test('prêmios de grupo, avanço e decisão entram uma vez por fase e por clube'
     const ordered = rank.filter((id) => group.includes(id))
     ordered.forEach((id, i) => {
       places.set(id, i)
-      const prize = [25e6, 20e6, 15e6, 10e6][i] + 20e6
+      const prize = [25e6, 20e6, 15e6, 10e6][i] + (i < 2 ? 25e6 : 0)
       expected.set(id, prize)
       assert.equal(cash(qualified, id), config.budget + prize)
     })
@@ -186,15 +212,19 @@ test('prêmios de grupo, avanço e decisão entram uma vez por fase e por clube'
   const rounds = finish.rounds.filter((r) => r.stage === 'knockout')
   assert.deepEqual(
     rounds.map((r) => r.matches.length),
-    [8, 8, 4, 4, 2, 2],
+    [4, 4, 2, 2],
   )
-  for (const [i, bonus] of [25e6, 40e6, 50e6].entries()) {
+  for (const [i, bonus] of [40e6, 50e6].entries()) {
     const firstLeg = rounds[2 * i]
     const secondLeg = rounds[2 * i + 1]
     assert.ok(!firstLeg.prizes?.length)
     for (const { home, away, winner } of secondLeg.matches) {
       assert.ok(firstLeg.matches.some((m) => m.home === away && m.away === home))
-      if (i === 0) assert.ok(places.get(home)! < places.get(away)!)
+      if (i === 0) {
+        assert.equal(places.get(home), 0)
+        assert.equal(places.get(away), 1)
+        assert.ok(!finish.groups!.some((g) => g.includes(home) && g.includes(away)))
+      }
       assert.ok(winner)
       expected.set(winner, expected.get(winner)! + bonus)
     }
@@ -210,16 +240,71 @@ test('prêmios de grupo, avanço e decisão entram uma vez por fase e por clube'
   assert.equal(tick(finish, clubs, afterSeason + 1), finish)
 })
 
-test('a vaga direta nas quartas conserva os dois prêmios de classificação', () => {
-  const league = tick(start(15, 'groups'), clubs, afterSeason, random)
-  const [first, second, quarters] = league.rounds.filter((r) => r.stage === 'knockout')
-  assert.equal(first.matches.length, 7)
+test('com três grupos, os dois melhores líderes por partida vão direto à semifinal', () => {
+  const opened = start(10, 'groups')
+  const [a, b, c] = opened.groups!
+  // O líder de A soma 14 em 6 jogos. Os de B e C somam 12 em 4 jogos cada.
+  for (const round of opened.rounds) {
+    for (const m of round.matches) {
+      const group = opened.groups!.find((g) => g.includes(m.home))!
+      const h = group.indexOf(m.home)
+      const v = group.indexOf(m.away)
+      const draw = group === a && Math.min(h, v) === 0 && Math.max(h, v) === 3
+      m.hg = !draw && h < v ? 1 : 0
+      m.ag = !draw && v < h ? 1 : 0
+    }
+  }
+  const league = tick(opened, clubs, afterSeason, random)
+  const [first, second, semis] = league.rounds.filter((r) => r.stage === 'knockout')
+  assert.equal(first.matches.length, 2)
   const playing = new Set(first.matches.flatMap((m) => [m.home, m.away]))
-  const bye = league.teams.find((team) => !playing.has(team.clubId))!.clubId
-  const group = league.groups!.find((g) => g.includes(bye))!
-  const top = standings(league).find((row) => group.includes(row.clubId))!
-  assert.equal(bye, top.clubId)
-  assert.ok(quarters.matches.some((m) => m.home === bye || m.away === bye))
-  const throughLast16 = { ...league, rounds: league.rounds.slice(0, second.number) }
-  assert.equal(total(throughLast16, bye), 25e6 + 20e6 + 25e6)
+  assert.deepEqual(playing, new Set([a[0], a[1], b[1], c[1]]))
+  const semifinalists = new Set(semis.matches.flatMap((m) => [m.home, m.away]))
+  assert.deepEqual(semifinalists, new Set([b[0], c[0], ...second.matches.map((m) => m.winner)]))
+  const throughQuarters = { ...league, rounds: league.rounds.slice(0, second.number) }
+  for (const id of [b[0], c[0]]) assert.equal(total(throughQuarters, id), 25e6 + 25e6 + 40e6)
+})
+
+test('mata-mata já sorteado pela regra antiga mantém os classificados e os prêmios pagos', () => {
+  const opened = start(4, 'groups')
+  const lastGroup = tick(opened, clubs, afterSeason, random).rounds.findLast((r) => r.stage === 'league')!
+  const legacy = tick(opened, clubs, lastGroup.playedAt!, random)
+  const [a, b, c, d] = standings(legacy).map((r) => r.clubId)
+  // Reproduz uma liga salva em que os quatro já receberam o prêmio da semifinal.
+  const round = legacy.rounds.findLast((r) => r.stage === 'league')!
+  round.prizes = round.prizes!.filter((p) => p.reason.includes('do grupo'))
+  for (const team of legacy.teams) {
+    round.prizes.push({ clubId: team.clubId, amount: 40e6, reason: 'Semifinal' })
+    team.cash = config.budget + round.prizes.find((p) => p.clubId === team.clubId)!.amount + 40e6
+  }
+  legacy.rounds = legacy.rounds.filter((r) => r.stage === 'league')
+  const ties = [
+    { home: d, away: a },
+    { home: c, away: b },
+  ]
+  legacy.rounds.push(
+    {
+      number: round.number + 1,
+      stage: 'knockout',
+      label: 'Semifinal · Ida',
+      matches: ties.map((m) => ({ ...m, hg: 1, ag: 0 })),
+    },
+    {
+      number: round.number + 2,
+      stage: 'knockout',
+      label: 'Semifinal · Volta',
+      matches: ties.map(({ home, away }) => ({ home: away, away: home, hg: 0, ag: 1, winner: home })),
+    },
+  )
+  const finished = tick(legacy, clubs, afterSeason, random)
+  const final = finished.rounds.at(-1)!
+  assert.equal(final.stage, 'final')
+  assert.deepEqual(new Set([final.matches[0].home, final.matches[0].away]), new Set([c, d]))
+  assert.deepEqual(finished.rounds.slice(0, round.number), legacy.rounds.slice(0, round.number))
+  for (const [id, groupPrize] of [
+    [c, 15e6],
+    [d, 10e6],
+  ] as const) {
+    assert.equal(total(finished, id), groupPrize + 40e6 + 50e6 + (id === finished.champion ? 100e6 : 65e6))
+  }
 })

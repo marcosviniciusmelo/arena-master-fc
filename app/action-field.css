@@ -344,3 +344,141 @@
   transform: none;
   font-size: 11px;
 }
+
+.af-full,
+.af-video-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #fff;
+  background: #051423d9;
+  border: 1px solid #d7ebff45;
+  box-shadow: 0 2px 7px #00162a38;
+  font: 800 clamp(11px, 2.7cqw, 14px)/1 var(--sans);
+  touch-action: manipulation;
+}
+.af-full {
+  position: absolute;
+  z-index: 2;
+  right: clamp(5px, 1.8cqw, 13px);
+  bottom: clamp(5px, 1.8cqw, 13px);
+  height: clamp(34px, 8.5cqw, 40px);
+  border-radius: 9px;
+  padding: 0 10px;
+}
+.af-full:hover,
+.af-video-controls button:hover {
+  color: var(--lime);
+}
+.af-pitch[data-render='loading'] .af-full {
+  display: none;
+}
+@container (max-width:410px) {
+  .af-pitch .af-swipe {
+    left: 8px;
+    transform: none;
+  }
+}
+@container (max-width:300px) {
+  .af-pitch .af-swipe {
+    display: none;
+  }
+  .af-full {
+    padding: 0 6px;
+  }
+}
+
+/* The pitch alone enters native fullscreen or fills the viewport on mobile. */
+body:has(.af-pitch[data-full-video]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+body:has(.af-pitch[data-full-video]) :is(header, main > footer, .toast, .dialog-message, .rp-fade) {
+  display: none;
+}
+dialog[open]:has(.af-pitch[data-full-video]) {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  animation: none;
+}
+dialog:has(.af-pitch[data-full-video]) :is(.sheet-title, .arena-rp > :not(.rp-screen)) {
+  display: none;
+}
+.live-panel:has(.af-pitch[data-full-video]),
+.rp-screen:has(.af-pitch[data-full-video]) {
+  isolation: auto;
+  overflow: visible;
+  transform: none;
+}
+.af-root:has(.af-pitch[data-full-video]) {
+  container-type: normal;
+  overflow: visible;
+}
+.af-pitch[data-full-video] {
+  position: fixed;
+  z-index: 9999;
+  inset: 0;
+  height: 100%;
+  height: 100dvh;
+  width: 100%;
+  aspect-ratio: auto;
+  background: #000;
+  outline: none;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+.af-pitch[data-full-video]::backdrop {
+  background: #000;
+}
+.af-pitch[data-full-video] > :not(canvas, .af-video-controls) {
+  display: none;
+}
+.af-pitch[data-full-video]::after {
+  content: none;
+}
+.af-pitch[data-full-video][data-render='2d'] canvas {
+  object-fit: contain;
+}
+.af-pitch[data-full-video] canvas {
+  outline: none;
+}
+.af-pitch[data-full-video] .af-video-controls {
+  position: absolute;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  right: max(16px, env(safe-area-inset-right));
+  display: flex;
+  gap: 12px;
+  z-index: 3;
+  transition: opacity 0.18s;
+}
+.af-video-controls button {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
+.af-video-controls[data-visible='false']:not(:has(:focus-visible)) {
+  opacity: 0;
+  pointer-events: none;
+}
+.af-pitch[data-full-video]:has(.af-video-controls[data-visible='false']) canvas:not(:active) {
+  cursor: none;
+}
+@media (max-aspect-ratio: 13/10) {
+  .af-pitch[data-full-video][data-camera='Tática'][data-render='3d'] canvas {
+    height: auto;
+    aspect-ratio: 700/384;
+    margin-block: auto;
+  }
+}

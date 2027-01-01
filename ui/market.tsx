@@ -96,17 +96,25 @@ function Trade({ offer: o, leader = false }: { offer: Offer; leader?: boolean })
         ? 'Contraproposta'
         : date(new Date(o.updatedAt ?? o.createdAt))
   return (
-    <section className="panel block trade" data-offer={o.id}>
+    <section
+      className="panel block trade"
+      data-offer={o.id}
+      data-needs-reply={(incoming && active) || undefined}
+    >
       <div className="row between">
-        <b>{direction}</b>
+        <b>{incoming && active ? 'Para o seu clube' : direction}</b>
         <span className={active ? 'lime' : 'muted'}>
-          {active && canAccept
-            ? 'Aguardando resposta'
-            : active && o.bidId
-              ? mineOffered
-                ? 'Você lidera'
-                : 'Melhor lance'
-              : statuses[o.status]}
+          {incoming && active
+            ? canAccept
+              ? 'Sua vez de responder'
+              : 'Em leilão'
+            : active && canAccept
+              ? 'Aguardando resposta'
+              : active && o.bidId
+                ? mineOffered
+                  ? 'Você lidera'
+                  : 'Melhor lance'
+                : statuses[o.status]}
         </span>
       </div>
       <Terms id={o.from} ids={o.give} money={o.money} />
@@ -180,6 +188,23 @@ function Trade({ offer: o, leader = false }: { offer: Offer; leader?: boolean })
     </section>
   )
 }
+export function IncomingOffers() {
+  const { league, mine, go } = useGame()
+  const pending = league.offers.filter((o) => o.status === 'pending' && o.to === mine?.clubId)
+  return (
+    <>
+      {pending.length ? (
+        pending.map((o) => <Trade key={o.id} offer={o} />)
+      ) : (
+        <p>Seu clube não tem propostas pendentes.</p>
+      )}
+      <button className="text-btn" onClick={() => go('market', 'offers')}>
+        Ver propostas da liga <ChevronRight size={16} />
+      </button>
+    </>
+  )
+}
+
 export function Market() {
   const { mine, league, go, tab, show } = useGame()
   const [personal, setPersonal] = useState(false)

@@ -93,6 +93,7 @@ export type Offer = {
   parentId?: string
   bidId?: string
   outbidBy?: string
+  notifyClubs?: string[] // Eligible third-party clubs at acceptance, absent for legacy deals.
   seenBy?: string[]
   seller?: string
 }

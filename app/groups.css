@@ -106,3 +106,36 @@
     font-size: 12px;
   }
 }
+
+.table-card tr[data-qualified] td:first-child {
+  color: var(--lime);
+  box-shadow: inset 3px 0 var(--lime);
+  background: linear-gradient(90deg, #baff3912, transparent);
+}
+.table-card tr[data-qualified] + tr:not([data-qualified]) td {
+  border-top: 1px dashed #baff3966;
+}
+.group-cut {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  font-size: 12px;
+}
+.group-cut i {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  background: var(--lime);
+  border-radius: 2px;
+}
+
+/* A user's own row stays highlighted without suggesting a qualifying place. */
+.table-card:has(.group-cut) tr.own {
+  box-shadow: none;
+  background: #83b2ff12;
+}
+.table-card:has(.group-cut) tr.own :is(td button, td:last-child),
+.table-card:has(.group-cut) tr.own:not([data-qualified]) td:first-child {
+  color: #aaceff;
+}

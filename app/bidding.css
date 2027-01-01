@@ -129,3 +129,264 @@
     font-size: 13px;
   }
 }
+
+.deal-notice {
+  background: linear-gradient(135deg, #192e33, #0d1828 62%);
+  border-color: #304753;
+  --photo-size: 36px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.deal-notice[data-read='false'] {
+  border-color: var(--lime);
+}
+.deal-notice strong {
+  color: var(--lime);
+}
+.deal-received {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.deal-received + .deal-received {
+  border-top: 1px solid #ffffff1c;
+  padding-top: 10px;
+}
+.deal-received .club-link {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.deal-received small {
+  font-size: 12px;
+}
+.deal-received .row {
+  gap: 7px;
+}
+.deal-received .wrap {
+  gap: 7px 14px;
+  padding-left: 32px;
+}
+.deal-received button:not(.club-link) {
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 40px;
+  text-align: left;
+}
+.deal-received b {
+  font-size: 15px;
+}
+.deal-received .badge-portrait {
+  margin-right: 4px;
+}
+
+/* A pending decision is separate from the read state of market news. */
+.offer-reminder,
+.alert-received,
+.trade[data-needs-reply] {
+  border: 1px solid #fbb745;
+  background: linear-gradient(110deg, #35291b, #1e1e24 75%);
+  box-shadow:
+    inset 3px 0 #ffbf53,
+    0 5px 15px #03061040;
+}
+.offer-reminder {
+  position: sticky;
+  top: max(6px, env(safe-area-inset-top));
+  z-index: 6;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border-radius: 14px;
+  margin-bottom: 16px;
+  padding: 6px 12px 6px 16px;
+  --photo-size: 44px;
+  isolation: isolate;
+}
+.reminder-face {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+}
+.reminder-open {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  min-height: 54px;
+}
+.reminder-open .grow {
+  padding-left: 4px;
+}
+.reminder-open strong {
+  display: block;
+  color: #ffcf76;
+  font: italic 800 23px/1.1 var(--cond);
+  text-transform: uppercase;
+}
+.reminder-open small {
+  color: #faf3e8;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.reminder-cta,
+.market-pending {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 850;
+  color: #211700;
+  background: #ffc658;
+}
+.reminder-cta {
+  padding: 0 13px;
+  gap: 2px;
+  border-radius: 9px;
+  min-height: 42px;
+}
+.reminder-open:hover .reminder-cta {
+  background: #ffda87;
+}
+.market-pending {
+  position: absolute;
+  right: -13px;
+  top: 9px;
+  min-width: 19px;
+  padding: 0 5px;
+  height: 19px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  border-radius: 12px;
+  box-shadow: 0 0 0 2px #090d15;
+}
+.bell[data-incoming],
+.alert-received,
+.trade[data-needs-reply] > .row:first-child b {
+  color: #ffcf76;
+}
+.bell[data-incoming] .bell-count {
+  background: #ffc658;
+}
+.reminder-open .bid-clock {
+  min-width: 150px;
+}
+.reminder-open .bid-clock strong {
+  font: 800 15px/1 var(--sans);
+}
+.trade[data-needs-reply] > .row:first-child {
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.trade[data-needs-reply] .row.wrap {
+  gap: 9px;
+}
+dialog:has(.trade[data-needs-reply]) .trade {
+  padding: 15px;
+  gap: 13px;
+}
+dialog:has(.trade[data-needs-reply]) .trade .row.wrap > button {
+  font-size: 13px;
+  padding-inline: 10px;
+}
+@media (max-width: 850px) {
+  .market-pending {
+    top: 4px;
+    left: calc(50% + 6px);
+    right: auto;
+  }
+}
+@media (max-width: 650px) {
+  .offer-reminder {
+    gap: 7px;
+    padding: 7px 9px 7px 10px;
+    --photo-size: 37px;
+  }
+  .reminder-open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1px 5px;
+  }
+  .reminder-open .grow {
+    padding-left: 2px;
+  }
+  .reminder-open strong {
+    font-size: 19px;
+  }
+  .reminder-open small {
+    font-size: 12px;
+  }
+  .reminder-open .bid-clock {
+    grid-area: 2/1;
+    background: none;
+    min-width: 0;
+    padding: 0 2px;
+    min-height: 18px;
+    gap: 4px;
+    font-size: 11px;
+    justify-content: flex-start;
+  }
+  .reminder-open .bid-clock strong {
+    font-size: 12px;
+    margin: 0;
+  }
+  .reminder-open .bid-clock svg {
+    width: 13px;
+    height: 13px;
+  }
+  .reminder-cta {
+    grid-area: 1/2/3/3;
+    min-height: 41px;
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 364px) {
+  .offer-reminder {
+    --photo-size: 33px;
+    padding-inline: 9px 7px;
+  }
+  .reminder-open strong {
+    font-size: 17px;
+  }
+  .reminder-cta svg {
+    display: none;
+  }
+  .reminder-cta {
+    font-size: 11px;
+    padding-inline: 7px;
+  }
+}
+@media (min-height: 460px) {
+  main:has(.offer-reminder) .roster aside {
+    top: 88px;
+  }
+}
+@media (max-height: 459px) {
+  .offer-reminder {
+    position: relative;
+    top: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion='on'] .offer-reminder {
+    animation: reminder-arrive 1.2s ease-out 2;
+  }
+}
+@keyframes reminder-arrive {
+  from {
+    box-shadow:
+      inset 3px 0 #ffbf53,
+      0 0 0 1px #ffc65888;
+  }
+  to {
+    box-shadow:
+      inset 3px 0 #ffbf53,
+      0 0 0 7px #ffc65800;
+  }
+}

@@ -77,6 +77,7 @@ export type Modal =
         | 'invite'
         | 'admin'
         | 'notifications'
+        | 'inbox'
     }
   | { kind: 'player'; id: string }
   | { kind: 'offer'; target?: string; give?: string; want?: string; counter?: Offer; bid?: Offer }

@@ -64,7 +64,10 @@ export function FormatPicker({ picker }: { picker: ReturnType<typeof useFormatPi
         </div>
       </fieldset>
       {format === 'groups' ? (
-        <PrizeRules format={format} />
+        <>
+          <small>O 1º e o 2º de cada grupo avançam ao mata-mata.</small>
+          <PrizeRules format={format} />
+        </>
       ) : (
         <fieldset>
           <legend>Prêmio por jogo em milhões de euros</legend>

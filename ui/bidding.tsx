@@ -1,7 +1,8 @@
 'use client'
+import { dealNotices } from '@/lib/deal-notices'
 import { hasManager } from '@/lib/ownership'
 import { useEffect, useState } from 'react'
-import { Timer, CheckCircle2, Gavel, ChevronRight, Bell } from 'lucide-react'
+import { Timer, CheckCircle2, Gavel, ChevronRight, Bell, ArrowLeftRight } from 'lucide-react'
 import { bidDeadline, DEFAULT_BID_MINUTES, lotOf } from '@/lib/auction'
 import type { Offer } from '@/lib/types'
 import { useGame, players, club, euros, ClubLink, Crest, BadgePortrait } from './common'
@@ -139,6 +140,66 @@ export function outbidNotices(offers: Offer[], id: string) {
     }))
 }
 
+export function marketNotices(offers: Offer[], clubId: string) {
+  return [
+    ...outbidNotices(offers, clubId).map((a) => ({ ...a, kind: 'bid' as const })),
+    ...dealNotices(offers, clubId).map((a) => ({ ...a, kind: 'deal' as const })),
+  ].sort((a, b) => (b.offer.updatedAt ?? b.offer.createdAt) - (a.offer.updatedAt ?? a.offer.createdAt))
+}
+
+function NoticeTime({ offer }: { offer: Offer }) {
+  const date = new Date(offer.updatedAt ?? offer.createdAt)
+  return (
+    <time dateTime={date.toISOString()}>
+      {date.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+    </time>
+  )
+}
+
+function Received({ id, ids, cash }: { id: string; ids: string[]; cash: number }) {
+  const { show } = useGame()
+  return (
+    <div className="deal-received">
+      <div className="row">
+        <ClubLink id={id} className="row">
+          <Crest id={id} size={25} />
+          {club[id].name}
+        </ClubLink>
+        <small>recebe</small>
+      </div>
+      <div className="row wrap">
+        {ids.map((pid) => (
+          <button type="button" key={pid} className="row" onClick={() => show({ kind: 'player', id: pid })}>
+            <BadgePortrait p={players[pid]} clubId={id} link />
+            {players[pid].shortName}
+          </button>
+        ))}
+        {cash > 0 && (
+          <b className="lime">
+            {ids.length > 0 && '+ '}
+            {euros(cash)}
+          </b>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function DealEntry({ offer, unread }: ReturnType<typeof dealNotices>[number]) {
+  return (
+    <article className="bid-notice deal-notice" data-read={!unread}>
+      <div className="row between">
+        <strong className="row">
+          <ArrowLeftRight size={16} /> Transferência concluída
+        </strong>
+        <NoticeTime offer={offer} />
+      </div>
+      <Received id={offer.from} ids={offer.want} cash={-offer.money} />
+      <Received id={offer.to} ids={offer.give} cash={offer.money} />
+    </article>
+  )
+}
+
 function OutbidEntry({
   offer,
   replacement,
@@ -156,14 +217,7 @@ function OutbidEntry({
         <strong className="row">
           <Gavel size={16} /> Oferta superada
         </strong>
-        <time>
-          {new Date(offer.updatedAt ?? offer.createdAt).toLocaleString('pt-BR', {
-            day: '2-digit',
-            month: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit',
-          })}
-        </time>
+        <NoticeTime offer={offer} />
       </div>
       <div className="row">
         <span className="offer-faces">
@@ -203,19 +257,70 @@ function OutbidEntry({
   )
 }
 
+// Opening the bell only acknowledges news. Offers stay actionable until resolved.
+export function OfferReminder() {
+  const { mine, league, show, toast } = useGame()
+  const pending = league.offers.filter((o) => o.status === 'pending' && o.to === mine?.clubId)
+  const first = pending[0]
+  if (!first || league.status !== 'open') return null
+  const count = pending.length
+  const ids = first.want.length ? first.want : first.give
+  const firstPlayer = players[ids[0]]
+  const codes = [...new Set(pending.map((o) => club[o.from].code))]
+  const text =
+    count === 1
+      ? club[first.from].code +
+        ' · ' +
+        firstPlayer.shortName +
+        (ids.length > 1 ? ' + ' + (ids.length - 1) : '') +
+        (first.money ? ' · ' + euros(Math.abs(first.money)) : '')
+      : codes.length === 1
+        ? club[first.from].name
+        : codes.join(' · ')
+  return (
+    <section className="offer-reminder" aria-label="Propostas pendentes" key={first.id}>
+      <ClubLink id={first.from} className="reminder-face">
+        {count === 1 ? (
+          <BadgePortrait p={firstPlayer} clubId={first.from} />
+        ) : (
+          <Crest id={first.from} size={36} />
+        )}
+      </ClubLink>
+      <button
+        className="reminder-open"
+        onClick={() => {
+          toast('')
+          show({ kind: 'inbox' })
+        }}
+      >
+        <span className="grow">
+          <strong aria-live="polite">
+            {count === 1 ? 'Proposta recebida' : count + ' propostas recebidas'}
+          </strong>
+          <small>{text}</small>
+        </span>
+        {count === 1 && <BidClock offer={first} label="Aceite em" compact />}
+        <span className="reminder-cta">
+          Responder <ChevronRight size={15} />
+        </span>
+      </button>
+    </section>
+  )
+}
+
 export function Notifications() {
-  const { mine, league, incoming, go, act, busy } = useGame()
+  const { mine, league, incoming, show, act, busy } = useGame()
   if (!mine) return <p>Você não comanda mais um clube nesta liga.</p>
-  const alerts = outbidNotices(league.offers, mine.clubId)
+  const alerts = marketNotices(league.offers, mine.clubId)
   const unread = alerts.filter((a) => a.unread)
   const leaders = leading(league.offers)
   return (
     <>
       {incoming > 0 && (
-        <button className="row between full alert-received" onClick={() => go('market', 'offers')}>
+        <button className="row between full alert-received" onClick={() => show({ kind: 'inbox' })}>
           <Bell size={18} />
           <span className="grow">
-            {incoming} {incoming === 1 ? 'proposta recebida' : 'propostas recebidas'}
+            {incoming} {incoming === 1 ? 'proposta para responder' : 'propostas para responder'}
           </span>
           <ChevronRight size={16} />
         </button>
@@ -229,9 +334,13 @@ export function Notifications() {
           Marcar como lidas
         </button>
       )}
-      {alerts.map((a) => (
-        <OutbidEntry key={a.offer.id} {...a} current={leaders.get(lot(a.offer).key)} />
-      ))}
+      {alerts.map((a) =>
+        a.kind === 'deal' ? (
+          <DealEntry key={a.offer.id} {...a} />
+        ) : (
+          <OutbidEntry key={a.offer.id} {...a} current={leaders.get(lot(a.offer).key)} />
+        ),
+      )}
       {!incoming && alerts.length === 0 && <p>Você ainda não tem notificações.</p>}
     </>
   )

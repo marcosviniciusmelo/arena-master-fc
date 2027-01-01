@@ -1,4 +1,13 @@
-import { CHAMPION, DEFAULT_DRAW_PRIZE, DEFAULT_WIN_PRIZE, GROUP_PRIZES, RUNNER_UP, STAGES } from './formats'
+import {
+  CHAMPION,
+  DEFAULT_DRAW_PRIZE,
+  DEFAULT_WIN_PRIZE,
+  GROUP_PRIZES,
+  GROUP_SPOTS,
+  legacyGroupDraw,
+  RUNNER_UP,
+  STAGES,
+} from './formats'
 import type { League, Match, Round } from './types'
 
 type Row = { clubId: string; played: number; points: number; gd: number; gf: number; wins: number }
@@ -161,9 +170,11 @@ export function settleFormat(league: League, round: Round, rows: Row[]) {
         : [],
     ),
   )
+  // Use the same cut on every draw so an eliminated group team can never re-enter.
+  const legacy = round.stage !== 'league' && legacyGroupDraw(league)
   drawNext(
     league,
     round,
-    seeded.filter((s) => !eliminated.has(s.clubId)),
+    seeded.filter((s) => (legacy || s.place < GROUP_SPOTS) && !eliminated.has(s.clubId)),
   )
 }

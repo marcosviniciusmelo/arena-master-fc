@@ -3,7 +3,6 @@ import { isOwner } from '@/lib/ownership'
 import { ArrowRight, ChevronRight, Settings2, UserPlus } from 'lucide-react'
 import {
   club,
-  players,
   euros,
   roster,
   total,
@@ -17,7 +16,6 @@ import {
 } from './common'
 import { Upcoming, Table } from './competition'
 import { ReplayRail } from './broadcast'
-import { BidClock } from './bidding'
 import { formatLabel, marketPaused } from '@/lib/formats'
 import type { Player, Team } from '@/lib/types'
 
@@ -114,13 +112,11 @@ function Hero() {
   )
 }
 export function Home() {
-  const { mine, league, team, show, state, go, incoming } = useGame()
+  const { mine, league, team, show, state, go } = useGame()
   const lobby = league.status === 'lobby'
   const owner = isOwner(league, state.user?.id)
   const needed = (league.format === 'groups' ? 4 : 2) - league.teams.length
   const cards = roster(team).slice(0, 4)
-  const offer =
-    league.status === 'open' && league.offers.find((o) => o.to === mine?.clubId && o.status === 'pending')
   return (
     <>
       {lobby && (
@@ -177,33 +173,6 @@ export function Home() {
             <ChevronRight size={18} />
           </button>
         )
-      )}
-      {offer && (
-        <section className="panel block home-offer">
-          <button className="row full inbox" onClick={() => go('market', 'offers')}>
-            <div className="offer-faces">
-              {(offer.want.length ? offer.want : offer.give).map((id) => (
-                <BadgePortrait p={players[id]} key={id} clubId={offer.want.length ? offer.to : offer.from} />
-              ))}
-            </div>
-            <div className="grow">
-              <b className="origin">
-                <ClubLink inline id={offer.from} className="row">
-                  <Crest id={offer.from} size={20} /> {club[offer.from].name}
-                </ClubLink>{' '}
-                enviou uma proposta
-              </b>
-              <small>
-                {offer.want.length
-                  ? 'Interesse em ' + offer.want.map((id) => players[id]?.shortName).join(', ')
-                  : 'Oferta de ' + offer.give.map((id) => players[id]?.shortName).join(', ')}
-              </small>
-            </div>
-            <span className="count">{incoming}</span>
-            <ChevronRight size={19} />
-          </button>
-          <BidClock offer={offer} compact />
-        </section>
       )}
       <div className="columns main-grid">
         <Hero />
