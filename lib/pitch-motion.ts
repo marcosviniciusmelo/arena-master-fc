@@ -169,10 +169,17 @@ function route(from: PitchActor, to: Point, i: number, m: number, beat?: number)
   return { sample, exitX: dx * fade, exitY: dy * fade }
 }
 
-function avoidTraffic(routes: ReturnType<typeof route>[], priority: Set<number>) {
-  for (let pass = 0; pass < 2; pass++)
+function avoidTraffic(routes: ReturnType<typeof route>[], priority: Set<number>, diving = -1) {
+  // One bit per athlete. A sidestep can create a new crossing, so revisit only
+  // pairs involving a displaced runner and stop as soon as all routes are clear.
+  let changed = -1
+  for (let pass = 0; pass < 3 && changed; pass++) {
+    const moved = changed
+    changed = 0
     for (let i = 0; i < routes.length; i++)
       for (let j = 0; j < i; j++) {
+        const pair = (1 << i) | (1 << j)
+        if (!(pair & moved)) continue
         const a = routes[i].sample,
           b = routes[j].sample
         let at = 0,
@@ -196,31 +203,32 @@ function avoidTraffic(routes: ReturnType<typeof route>[], priority: Set<number>)
             if (sq < closest) {
               at = k - 1 + u
               closest = sq
-              dx = xx
-              dy = yy
+              // For head-on runs the offset vanishes. Step across the relative path.
+              dx = sq < 1e-6 ? -vy : xx
+              dy = sq < 1e-6 ? vx : yy
             }
           }
           x = nx
           y = ny
         }
         if (at <= 0 || at >= steps) continue
+        changed |= pair
         const d = Math.sqrt(closest)
-        if (d < 0.001) {
-          dx = 1
-          dy = 0
-        } else {
-          dx /= d
-          dy /= d
-        }
-        const share = priority.has(i) === priority.has(j) ? 0.5 : priority.has(i) ? 0.08 : 0.92
+        const length = d < 0.001 ? Math.hypot(dx, dy) : d
+        dx = length ? dx / length : 1
+        dy = length ? dy / length : 0
+        const bias = priority.has(i) === priority.has(j) ? 0.5 : priority.has(i) ? 0.08 : 0.92
+        const share = i === diving ? 0 : j === diving ? 1 : bias
         for (let k = 1; k < steps; k++) {
           const width = Math.min(7, k < at ? at : steps - at)
           const amount = (1.26 - d) * smooth(clamp(1 - Math.abs(k - at) / width))
           if (!amount) continue
-          a[k] = inside({ x: a[k].x + dx * amount * share, y: a[k].y + dy * amount * share })
-          b[k] = inside({ x: b[k].x - dx * amount * (1 - share), y: b[k].y - dy * amount * (1 - share) })
+          if (share) a[k] = inside({ x: a[k].x + dx * amount * share, y: a[k].y + dy * amount * share })
+          if (share < 1)
+            b[k] = inside({ x: b[k].x - dx * amount * (1 - share), y: b[k].y - dy * amount * (1 - share) })
         }
       }
+  }
 }
 
 // Keep defensive hips open to the play when jockeying. At full speed the
@@ -598,7 +606,8 @@ function segment(
       (actor.style === 'counter' && actor.dir === attack) || (actor.style === 'press' && actor.dir !== attack)
     rush(i, end[i], actor.slot === 0 ? 4 : (drive ? 15 : 10.8) + Math.sin(i * 1.9 + m) * 2)
   }
-  separate(end, fixed)
+  // The passer can finish the run short of the receiver instead of sharing the same spot.
+  separate(end, pass && dist(end[source], end[target]) < 1.5 ? new Set([target, keeper]) : fixed)
   const moving = type === 'cross' || type === 'through'
   const first =
     kick && m > 0 && !record
@@ -619,7 +628,21 @@ function segment(
   const routes = from.map((actor, i) =>
     route(actor, end[i], i, m, i === (pass ? source : shooter) ? beat : undefined),
   )
-  avoidTraffic(routes, fixed)
+  // Reserve the entire dive for the keeper. Only the runners yield, leaving the
+  // precise, continuous glove trajectory and the recorded save untouched.
+  const diveSpan = Math.min(0.22, impact)
+  const divePhase = (t: number) => clamp((t - impact) / diveSpan + 1)
+  const run = routes[keeper]
+  if (finish)
+    routes[keeper] = {
+      ...run,
+      sample: run.sample.map(({ x, y }, k) => ({
+        x,
+        y: y + diveSign * pushOff * smooth(divePhase(k / steps)),
+      })),
+    }
+  avoidTraffic(routes, fixed, finish ? keeper : -1)
+  routes[keeper] = run
   // Anticipate the new receiver without reading the next minute or sampling
   // the ball from an earlier render. The same path is valid after seeking.
   const carrier = type === 'tackle' ? victim : shooter
@@ -647,10 +670,9 @@ function segment(
   function motion(i: number, t: number) {
     const p = paths[i](t)
     if (i === keeper && finish) {
-      const span = Math.min(0.22, impact)
-      const f = clamp((t - impact) / span + 1)
+      const f = divePhase(t)
       p.y += diveSign * pushOff * smooth(f)
-      p.vy += (diveSign * pushOff * 6 * f * (1 - f)) / span
+      p.vy += (diveSign * pushOff * 6 * f * (1 - f)) / diveSpan
     }
     return p
   }

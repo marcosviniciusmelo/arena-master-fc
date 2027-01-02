@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
 import { startArcade, stepArcade, type Pad } from '../lib/arcade'
-import { createArcadeMotion } from '../lib/arcade-motion'
+import { createArcadeMotion, separatePoses } from '../lib/arcade-motion'
 import type { Match, MatchSide, Player } from '../lib/types'
 import { createPoseSolver, newPose } from '../ui/athlete-pose'
 
@@ -411,4 +411,103 @@ test('a recepção por trás gira em volta das pernas antes de levar a bola à f
     }
   }
   assert.ok(x > 0.45)
+})
+
+test('a extrapolação não mistura dois atletas de frente e encurta a passada no impacto', () => {
+  for (const fps of [30, 60, 120]) {
+    const g = startArcade(match, catalog, 31)
+    g.tick = 60
+    Object.assign(g.players[4], { x: 40, y: 28, vx: 8, vy: 1 })
+    Object.assign(g.players[12], { x: 41.18, y: 28, vx: -8, vy: 1 })
+    const original = structuredClone(g)
+    const render = createArcadeMotion()
+    let previous = render(g, 0, 1 / fps).frame
+    for (let n = 0; n < 8; n++) {
+      const { frame } = render(g, 0, 1 / fps)
+      const a = frame.actors[4],
+        b = frame.actors[12],
+        before = previous.actors[4]
+      assert.ok(b.x - a.x >= 0.979, `${fps} fps`)
+      assert.ok(a.y > 28 && Math.abs(a.y - b.y) < 1e-6)
+      const moved = Math.hypot(a.x - before.x, a.y - before.y)
+      assert.ok(Math.abs((a.stride - before.stride) * a.metresPerRadian! - moved) < 1e-6)
+      previous = frame
+    }
+    assert.deepEqual(g, original)
+  }
+})
+
+test('na correção de rede os jogadores contornam o contato em vez de trocar de lado pelo centro', () => {
+  const g = startArcade(match, catalog, 24)
+  const poses = [
+    { x: 41, y: 20 },
+    { x: 40, y: 20 },
+  ]
+  const previous = [
+    { x: 40, y: 20 },
+    { x: 41, y: 20 },
+  ]
+  const a = poses[0],
+    b = poses[1]
+  Object.assign(g.players[0], a)
+  Object.assign(g.players[1], b)
+  separatePoses(g, poses, previous, 0.12)
+  assert.ok(a.x < b.x)
+  for (let i = 0; i < 36; i++) {
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 0.979)
+    for (let j = 0; j < 2; j++) {
+      Object.assign(previous[j], poses[j])
+      poses[j].x += (g.players[j].x - poses[j].x) * 0.15
+      poses[j].y += (g.players[j].y - poses[j].y) * 0.15
+    }
+    separatePoses(g, poses, previous, 1 / 60)
+  }
+  assert.ok(a.x > b.x)
+})
+
+test('a disputa de ombro deixa o condutor e a bola no mesmo lugar em ambas as câmeras', () => {
+  const g = startArcade(match, catalog, 17)
+  g.tick = 30
+  const carrier = g.players[g.owner]
+  Object.assign(carrier, { x: 50, y: 27, vx: 5, vy: 0 })
+  Object.assign(g.players[16], { x: 50, y: 28.02, vx: 5, vy: -7 })
+  const alone = structuredClone(g)
+  alone.players[16].y = 40
+  const normal = createArcadeMotion(),
+    home = createArcadeMotion(),
+    away = createArcadeMotion()
+  for (let n = 0; n < 5; n++) {
+    const base = normal(alone, 0, 1 / 60).frame
+    const a = home(g, 0, 1 / 60).frame
+    const b = away(g, 1, 1 / 60).frame
+    assert.deepEqual(a.ball, base.ball)
+    assert.deepEqual(a.actors[g.owner], base.actors[g.owner])
+    assert.deepEqual(a.actors, b.actors)
+    assert.ok(a.actors[16].y - a.actors[g.owner].y >= 0.979)
+  }
+})
+
+test('a linha lateral mantém a distância de contato sem deslocar o portador para fora', () => {
+  for (const owner of [0, 1, 2]) {
+    const g = startArcade(match, catalog, 13)
+    g.owner = owner
+    const pair = [
+      { x: 0.5, y: 0.5 },
+      { x: 0.5, y: 1.18 },
+    ]
+    const copy = structuredClone(pair)
+    separatePoses(
+      g,
+      pair,
+      [
+        { x: 0.5, y: 0.5 },
+        { x: 0.5, y: 1.51 },
+      ],
+      1 / 60,
+    )
+    const [a, b] = pair
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 0.979)
+    assert.ok(pair.every((p) => p.x >= 0.5 && p.y >= 0.5))
+    if (owner < 2) assert.deepEqual(pair[owner], copy[owner])
+  }
 })

@@ -282,3 +282,43 @@ test('replay evita terceiros no passe, na inversão da posse e no chute sem desl
     assert.ok(gap > 0.34, `${formation}, atleta ${index}, minuto ${minute}, distância ${gap}`)
   }
 })
+
+test('a cobertura deixa espaço para o mergulho e a aterrissagem do goleiro', () => {
+  const sample = load({
+    ...match,
+    homeXI: { ...match.homeXI!, style: 'balanced' },
+    awayXI: { ...match.awayXI!, formation: '4-1-4-1', style: 'defense' },
+    events: [
+      { minute: 1, type: 'chance', team: 'h', player: 'h8' },
+      { minute: 2, type: 'through', team: 'h', player: 'h6', target: 'h9' },
+      { minute: 3, type: 'pass', team: 'h', player: 'h10', target: 'h9' },
+      { minute: 4, type: 'tackle', team: 'h', player: 'h3' },
+      { minute: 5, type: 'corner', team: 'h', player: 'h7' },
+      { minute: 6, type: 'cross', team: 'h', player: 'h7', target: 'h9' },
+      { minute: 7, type: 'shot', team: 'h', player: 'h9' },
+      { minute: 8, type: 'miss', team: 'h', player: 'h9' },
+    ],
+  })
+  for (let k = 0; k <= 120; k++) {
+    const { actors } = sample(8 + k / 120)
+    const keeper = actors[11]
+    for (const p of actors) {
+      if (p === keeper) continue
+      assert.ok(Math.hypot(p.x - keeper.x, p.y - keeper.y) > 0.65, `contato de ${p.id} com o goleiro em ${k}`)
+    }
+  }
+})
+
+test('passador e receptor mantêm espaço na transição para a próxima jogada', () => {
+  const sample = load({
+    ...match,
+    homeXI: { ...match.homeXI!, formation: '3-5-2' },
+    awayXI: { ...match.awayXI!, formation: '3-5-2' },
+  })
+  for (let k = -120; k <= 120; k++) {
+    const { actors } = sample(15 + k / 120)
+    const a = actors[5],
+      b = actors[6]
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 0.65, `sobreposição no passe em ${k}`)
+  }
+})

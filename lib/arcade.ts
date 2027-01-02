@@ -1,3 +1,4 @@
+import { resolvePlayerContacts } from './player-contact'
 import { bodyTime, bootTime, surfaceRadius, trapHeading } from './ball-contact'
 import { planAttack, type AttackPlan } from './off-ball'
 import type { Match, MatchEvent, MatchSide, Player, Style } from './types'
@@ -19,6 +20,7 @@ type Body = Point & { vx: number; vy: number }
 type HeaderBid = Point & { index: number }
 type Runner = Body & {
   heightCm?: number
+  weightKg?: number
   save?: KeeperAction
   slideAt?: number
   jumpAt?: number
@@ -117,6 +119,8 @@ export function substituteRunner(
   if (game.aerial?.bids[side]?.index === i) game.aerial.bids[side] = null
   resetMotion(p)
   p.id = incoming.id
+  if (incoming.weightKg) p.weightKg = incoming.weightKg
+  else delete p.weightKg
   p.heightCm = incoming.heightCm ?? slotHeight(i)
   p.skill = skillAt(incoming, formation, i % 11)
   p.stamina = 1
@@ -142,6 +146,7 @@ function squad(xi: MatchSide, side: Side, catalog: Map<string, Player>): Runner[
       return {
         id,
         side,
+        ...(player?.weightKg ? { weightKg: player.weightKg } : {}),
         heightCm: player?.heightCm ?? slotHeight(side * 11 + slot),
         skill: skillAt(player, shape, slot),
         lane: sign(side) * (col - (count - 1) / 2) * Math.min(18, 48 / Math.max(1, count - 1)) || 0,
@@ -872,6 +877,7 @@ function goalKick(g: Arcade, side: Side) {
   p.x = side ? 100 : 5
   p.y = 34
   p.vx = p.vy = 0
+  resolvePlayerContacts(g)
   take(g, i)
 }
 
@@ -1300,7 +1306,8 @@ function travel(g: Arcade) {
     !(g.kicker === keeperIndex && g.flight < 8) &&
     Math.abs(k.x - b.x) < 1.18 &&
     Math.abs(b.y - k.y) < 1.43 + 0.29 * k.skill &&
-    b.z < 2.37 + 0.6 * k.skill
+    b.z < 2.37 + 0.6 * k.skill &&
+    (b.z > 1.1 || clearReach(g, keeperIndex))
   ) {
     take(g, keeperIndex)
     return
@@ -1326,9 +1333,18 @@ function travel(g: Arcade) {
       continue
     const radius = i === g.receiver ? (chest ? 1.86 : 1.65) : 1.1
     const d = (p.x - b.x) ** 2 + (p.y - b.y) ** 2
-    if (d < radius * radius && d < best) {
+    if (d >= radius * radius || p.recovery > 0 || !clearReach(g, i)) continue
+    // For near-simultaneous arrivals, anticipate the next half-step and
+    // favour a balanced player facing the ball. Distance still dominates.
+    const gap = Math.sqrt(d)
+    const x = (b.x - p.x) / Math.max(0.01, gap),
+      y = (b.y - p.y) / Math.max(0.01, gap)
+    const closing = clamp((p.vx - b.vx) * x + (p.vy - b.vy) * y, -5, 5)
+    const facing = x * Math.sin(p.heading) + y * Math.cos(p.heading)
+    const reachCost = gap - 0.025 * closing - 0.054 * facing - 0.08 * p.skill - 0.055 * p.stamina
+    if (reachCost < best) {
       closest = i
-      best = d
+      best = reachCost
     }
   }
   if (closest !== -1) take(g, closest, true)
@@ -1341,6 +1357,7 @@ function restartWide(g: Arcade, side: Side, x: number, y: number, corner: boolea
   p.x = clamp(x, 1, 104)
   p.y = y
   p.vx = p.vy = 0
+  resolvePlayerContacts(g)
   if (corner) record(g, i, 'corner')
   take(g, i)
 }
@@ -1360,74 +1377,88 @@ function chooseDefender(g: Arcade, s: Side, pad: Pad | null, close: number) {
     g.selected[s] = close
 }
 
-// A short lunge on button-down. A missed challenge costs time before the
-// defender can try again. Automatic challenges need actual shoulder contact.
+// A standing tackle needs a clear path from the boot to the ball. The
+// carrier can protect a touch by putting a planted leg between the two.
+function clearReach(g: Arcade, i: number) {
+  const p = g.players[i],
+    dx = g.ball.x - p.x,
+    dy = g.ball.y - p.y
+  const d2 = dx * dx + dy * dy
+  if (d2 < 0.66 * 0.66) return true
+  for (let j = 0; j < 22; j++) {
+    if (j === i) continue
+    const q = g.players[j],
+      x = q.x - p.x,
+      y = q.y - p.y
+    if (x * x + y * y > d2 + 0.22) continue
+    const along = x * dx + y * dy
+    if (along <= 0 || along >= d2) continue
+    const across = x * dy - y * dx
+    if (across * across < d2 * (j === g.owner ? 0.405 * 0.405 : 0.33 * 0.33)) return false
+  }
+  return true
+}
+
 function challenge(g: Arcade, pad: Pad | null) {
   const s = other(g.possession)
   const i = g.selected[s],
     p = g.players[i]
-  if (pad?.action === 'tackle' && p.recovery <= 0 && !g.aerial?.bids[s]) {
+  if (
+    pad?.action === 'tackle' &&
+    p.recovery <= 0 &&
+    !g.aerial?.bids[s] &&
+    p.jumpAt === undefined &&
+    p.slideAt === undefined
+  ) {
     const d = distance(p, g.ball)
     p.recovery = 14
     p.kick = 0.73
-    if (d < 2.75 && g.owner >= 0 && g.held >= 3 && g.players[g.owner].depth >= 0) {
+    const reach = 1.61 + 0.13 * p.stamina + 0.12 * p.skill
+    if (d <= reach && g.owner >= 0 && g.held >= 3 && g.players[g.owner].depth >= 0 && clearReach(g, i)) {
       record(g, i, 'tackle')
-      return take(g, i)
+      return take(g, i, true)
     }
+    // Commit to the lunge on a miss. Physical contact is handled on the
+    // following step, including an intervening runner or a change of line.
     p.vx = (7 * (g.ball.x - p.x)) / Math.max(1, d)
     p.vy = (7 * (g.ball.y - p.y)) / Math.max(1, d)
   }
   if (g.owner < 0 || g.held < 9 || g.players[g.owner].depth < 0) return
   const owner = g.players[g.owner]
+  let best = -1,
+    pressure = -Infinity
   for (let j = s * 11; j < s * 11 + 11; j++) {
     const q = g.players[j]
-    if (q.recovery > 0) continue
-    let radius = j % 11 === 0 ? 1.7 : 1.16 + 0.28 * q.skill + 0.65 * clamp((g.held - 40) / 10)
-    if (Math.abs(q.x - g.ball.x) > radius) continue
-    // A marker has to get around the planted leg to steal from behind.
-    // A tackle that actually reaches the ball still wins it.
-    if (g.cut && j % 11 !== 0) {
-      const behind = (owner.x - q.x) * (g.ball.x - owner.x) + (owner.y - q.y) * (g.ball.y - owner.y)
-      radius -= 0.39 * clamp(behind / 0.35) * Math.abs(cutTouch((g.tick - g.cut.at) * dt, g.cut.side))
-    }
-    if (distance(q, g.ball) > radius) continue
-    if (random(g) < 0.46 + 0.36 * (q.skill - owner.skill)) {
-      if ((g.events.at(-1)?.minute ?? -10) + 3 <= minute(g)) record(g, j, 'tackle')
-      take(g, j)
-      return
-    }
-    q.recovery = 8
-  }
-}
-
-function separate(players: Runner[]) {
-  for (let i = 0; i < players.length; i++) {
-    const p = players[i]
-    for (let j = i + 1; j < players.length; j++) {
-      const q = players[j]
-      const dx = p.x - q.x,
-        dy = p.y - q.y
-      if (Math.abs(dx) > 0.98 || Math.abs(dy) > 0.98) continue
-      const d = length2D(dx, dy)
-      if (d >= 0.98) continue
-      // Absorb only the closing component. Leave tangential velocity intact
-      // so shoulder-to-shoulder runs can continue without skating in place.
-      if (d > 1e-4 && p.slideAt === undefined && q.slideAt === undefined) {
-        const toward = Math.min(0, ((p.vx - q.vx) * dx + (p.vy - q.vy) * dy) / (d * d)) * 0.48
-        p.vx -= toward * dx
-        p.vy -= toward * dy
-        q.vx += toward * dx
-        q.vy += toward * dy
-      }
-      const adjustment = ((0.98 - d) * 0.5) / Math.max(0.001, d)
-      const ax = d ? dx * adjustment : 0.49
-      const ay = dy * adjustment
-      p.x = clamp(p.x + ax, 0.5, 104.5)
-      p.y = clamp(p.y + ay, 0.5, 67.5)
-      q.x = clamp(q.x - ax, 0.5, 104.5)
-      q.y = clamp(q.y - ay, 0.5, 67.5)
+    if (q.recovery > 0 || q.slideAt !== undefined || q.jumpAt !== undefined) continue
+    const radius = q.depth < 0 ? 1.7 : 1.06 + 0.22 * q.skill + 0.08 * q.stamina
+    const x = g.ball.x - q.x,
+      y = g.ball.y - q.y
+    if (x * x + y * y > radius * radius) continue
+    const d = length2D(x, y)
+    if (!clearReach(g, j)) continue
+    // A forward touch at speed exposes the ball. Reward a marker who
+    // anticipates it and gets goal-side instead of rolling dice per player.
+    const bx = g.ball.x - owner.x,
+      by = g.ball.y - owner.y
+    const inFront = clamp(((q.x - owner.x) * bx + (q.y - owner.y) * by) / 0.8, -1, 1)
+    const facing = (x * Math.sin(q.heading) + y * Math.cos(q.heading)) / Math.max(0.1, d)
+    const score =
+      0.34 +
+      0.44 * (radius - d) +
+      0.2 * inFront +
+      0.11 * facing +
+      0.3 * (q.skill - owner.skill) +
+      0.17 * (q.stamina - owner.stamina)
+    if (score > pressure) {
+      best = j
+      pressure = score
     }
   }
+  if (best < 0) return
+  if (random(g) < clamp(pressure, 0.08, 0.95)) {
+    if ((g.events.at(-1)?.minute ?? -10) + 3 <= minute(g)) record(g, best, 'tackle')
+    take(g, best, true)
+  } else g.players[best].recovery = 8
 }
 
 /** A null pad delegates the entire side to the CPU. Button actions last one step. */
@@ -1565,7 +1596,7 @@ export function stepArcade(g: Arcade, inputs: [Pad | null, Pad | null]): void {
     delete g.firstTouch
     dribble(g, g.players[g.owner], pad)
   }
-  separate(g.players)
+  resolvePlayerContacts(g, origin)
   if (g.owner >= 0) {
     carry(g, g.players[g.owner])
     carryContact(g, oldX, oldY)

@@ -1,4 +1,5 @@
 import type { Arcade, Side } from '@/lib/arcade'
+import { separatePoses } from '@/lib/arcade-motion'
 import { strideLength } from '@/lib/locomotion'
 import { keepers, uniforms, type Kit } from './footballer'
 
@@ -701,6 +702,7 @@ export function createPitchRenderer(c: Ink, side: Side) {
   const art = stadium(c)
   let kits: Kit[] | undefined
   const poses: Pose[] = []
+  const previous = Array.from({ length: 22 }, () => ({ x: 0, y: 0 }))
   const ball = { x: 52.5, y: 34, z: 0 }
   let camX = 52.5,
     camY = 34,
@@ -726,6 +728,7 @@ export function createPitchRenderer(c: Ink, side: Side) {
     ball.y = blend(ball.y, b.y, t)
     ball.z = blend(ball.z, b.z, t)
     const order: number[] = []
+    let travel2 = 0
     game.players.forEach((r, i) => {
       const p = (poses[i] ??= {
         x: r.x,
@@ -739,12 +742,15 @@ export function createPitchRenderer(c: Ink, side: Side) {
         trailX: r.vx,
         trailY: r.vy,
       })
+      previous[i].x = p.x
+      previous[i].y = p.y
       p.vx = blend(p.vx, r.vx, t)
       p.vy = blend(p.vy, r.vy, t)
       p.trailX = blend(p.trailX, r.vx, follow)
       p.trailY = blend(p.trailY, r.vy, follow)
       p.x = blend(p.x, r.x, t)
       p.y = blend(p.y, r.y, t)
+      travel2 = Math.max(travel2, (p.x - previous[i].x) ** 2 + (p.y - previous[i].y) ** 2)
       p.stride = blend(p.stride, r.stride, t)
       const angle = r.heading - p.heading
       p.heading += Math.atan2(Math.sin(angle), Math.cos(angle)) * t
@@ -752,6 +758,7 @@ export function createPitchRenderer(c: Ink, side: Side) {
       p.dive = blend(p.dive, r.dive, t)
       order.push(i)
     })
+    if (!snap && !game.restart) separatePoses(game, poses, previous, dt, Math.sqrt(travel2))
     const sel = game.selected[side]
     const active = poses[recipient] ?? poses[sel] ?? ball
     const sign = side ? -1 : 1

@@ -125,13 +125,110 @@ function strikeAt(
   }
 }
 
+type SampleTiming = { travel: number; correction: number; offset: number; turn: number; velocity: number }
+type Centre = { x: number; y: number }
+
+// A runner squeezed against the line must yield along it, never beyond it.
+function alongLine(origin: number, desired: number, distance: number, limit: number) {
+  const delta = desired < 0 ? -distance : distance
+  const target = origin + delta
+  return target < 0.5 || target > limit ? origin - delta : target
+}
+
+// Prediction, network reconciliation and a kick's planted foot can put two
+// visible centres on top of each other, even when the server poses are clear.
+// Keep the previous contact normal, allowing runners to slide along it.
+// Resolve before measuring strides so the blocked step doesn't skate in place.
+export function separatePoses(
+  g: Arcade,
+  actors: Centre[],
+  previous: Centre[],
+  dt: number,
+  travel = 10.4 * dt,
+) {
+  const gap = 0.98
+  const anchor = g.owner >= 0 ? g.owner : g.flight <= 4 ? g.kicker : -1
+  // Only delayed frames can swap endpoints outright. Shortlist nearby
+  // players by axis first. A second pass is needed only in a crowd.
+  const reach = travel < 0.45 ? gap : gap + 2 * travel
+  for (let pass = 0; pass < 3; pass++) {
+    let contacts = 0
+    for (let i = 0; i < actors.length; i++) {
+      const p = actors[i]
+      for (let j = i + 1; j < actors.length; j++) {
+        const q = actors[j]
+        const dx = p.x - q.x
+        if (Math.abs(dx) >= reach) continue
+        const dy = p.y - q.y
+        if (Math.abs(dy) >= reach) continue
+        const overlap = dx * dx + dy * dy < gap * gap - 1e-6
+        if (!overlap && (pass || travel < 0.45)) continue
+        const ox = previous[i].x - previous[j].x
+        const oy = previous[i].y - previous[j].y
+        if (!overlap && (ox * dx + oy * dy >= 0 || ox * ox + oy * oy > reach * reach)) continue
+        const d = Math.sqrt(ox * ox + oy * oy)
+        const nx = d > 0.001 ? ox / d : 1
+        const ny = d > 0.001 ? oy / d : 0
+        const normal = dx * nx + dy * ny
+        const tangent = dy * nx - dx * ny
+        // If a corrected snapshot puts the runners on opposite sides,
+        // let them turn past each other instead of freezing head-on.
+        let slide = clamp(tangent, -0.84, 0.84)
+        const a = g.players[i],
+          b = g.players[j]
+        if (Math.abs(slide) < 0.001 && (a.x - b.x) * nx + (a.y - b.y) * ny < 0) slide = Math.min(0.45, dt * 5)
+        const push = Math.sqrt(gap * gap - slide * slide) - normal
+        const x = nx * push - ny * (slide - tangent)
+        const y = ny * push + nx * (slide - tangent)
+        const spanX = dx + x,
+          spanY = dy + y
+        if (i === anchor || j === anchor) {
+          const fixed = i === anchor ? p : q,
+            free = i === anchor ? q : p,
+            sign = i === anchor ? -1 : 1
+          const tx = fixed.x + spanX * sign,
+            ty = fixed.y + spanY * sign
+          free.x = clamp(tx, 0.5, 104.5)
+          free.y = clamp(ty, 0.5, 67.5)
+          if (free.x !== tx)
+            free.y = alongLine(
+              fixed.y,
+              spanY * sign,
+              Math.sqrt(Math.max(0, gap * gap - (free.x - fixed.x) ** 2)),
+              67.5,
+            )
+          else if (free.y !== ty)
+            free.x = alongLine(
+              fixed.x,
+              spanX * sign,
+              Math.sqrt(Math.max(0, gap * gap - (free.y - fixed.y) ** 2)),
+              104.5,
+            )
+        } else {
+          // Bound the pair as a unit so the touchline cannot erase half the correction.
+          const w = Math.abs(spanX) * 0.5,
+            h = Math.abs(spanY) * 0.5
+          const cx = clamp((p.x + q.x) * 0.5, 0.5 + w, 104.5 - w)
+          const cy = clamp((p.y + q.y) * 0.5, 0.5 + h, 67.5 - h)
+          p.x = clamp(cx + spanX * 0.5, 0.5, 104.5)
+          p.y = clamp(cy + spanY * 0.5, 0.5, 67.5)
+          q.x = clamp(cx - spanX * 0.5, 0.5, 104.5)
+          q.y = clamp(cy - spanY * 0.5, 0.5, 67.5)
+        }
+        contacts++
+      }
+    }
+    if (contacts < 2) break
+  }
+}
+
 function pose(
   g: Arcade,
   i: number,
   previous: PitchActor | undefined,
   lag: number,
   dt: number,
-  timing: { travel: number; correction: number; offset: number; turn: number; velocity: number },
+  timing: SampleTiming,
 ): PitchActor {
   const p = g.players[i]
   const prev = previous?.id === p.id ? previous : undefined
@@ -178,7 +275,7 @@ function pose(
   }
   // A kick plants the support foot. A header or slide retains momentum.
   if (g.restart || (p.kick === 1 && !actor.jump && actor.slideTime === undefined)) actor.vx = actor.vy = 0
-  if (prev && Math.hypot(p.x - prev.x, p.y - prev.y) < 5) {
+  if (prev && (p.x - prev.x) ** 2 + (p.y - prev.y) ** 2 < 25) {
     // The motor already provides velocity. Move at that speed immediately
     // and ease only the residual from collisions or a corrected network pose.
     // Feeding the previous correction back as velocity causes overshoot.
@@ -191,6 +288,25 @@ function pose(
     const support =
       actor.slot && !p.recovery && !actor.jump && actor.slideTime === undefined ? prev.strike : undefined
     if (support) brace(actor, support, dt)
+  }
+  return actor
+}
+
+function animate(
+  g: Arcade,
+  i: number,
+  actor: PitchActor,
+  previous: PitchActor | undefined,
+  lag: number,
+  dt: number,
+  timing: SampleTiming,
+) {
+  const p = g.players[i]
+  const prev = previous?.id === p.id ? previous : undefined
+  if (prev && (p.x - prev.x) ** 2 + (p.y - prev.y) ** 2 < 25) {
+    const { correction } = timing
+    const support =
+      actor.slot && !p.recovery && !actor.jump && actor.slideTime === undefined ? prev.strike : undefined
     const vx = (actor.x - prev.x) / dt
     const vy = (actor.y - prev.y) / dt
     // A network correction can move a boot several centimetres sideways.
@@ -221,7 +337,7 @@ function pose(
     // Integrate the path actually displayed, not the accumulated server stride.
     const along =
       (actor.vx * Math.sin(actor.heading) + actor.vy * Math.cos(actor.heading)) / Math.max(0.01, speed)
-    actor.metresPerRadian = strideLength(speed, physique.height, along)
+    actor.metresPerRadian = strideLength(speed, actor.physique!.height, along)
     actor.stride = prev.stride + (Math.hypot(vx, vy) * dt) / actor.metresPerRadian
   }
   actor.strike = strikeAt(g, i, actor, prev, lag, dt)
@@ -239,7 +355,6 @@ function pose(
     meetPass(g, actor, dt, timing.offset)
     actor.heading = prev.heading + clamp(arc(actor.heading - prev.heading), -13 * dt, 13 * dt)
   }
-  return actor
 }
 
 function controlled(a: PitchActor, caught: boolean, age: number, trap?: number): Ball {
@@ -394,6 +509,8 @@ export function createArcadeMotion() {
     minute = now + lag
     const age = Math.max(0, (34 - game.restart) * step + lag)
     const actors = game.players.map((_, i) => pose(game, i, last?.actors[i], lag, delta, timing))
+    if (last && !game.restart) separatePoses(game, actors, last.actors, delta)
+    for (let i = 0; i < actors.length; i++) animate(game, i, actors[i], last?.actors[i], lag, delta, timing)
     const source = game.kicker >= 0 ? game.kicker : game.owner
     const target = game.receiver >= 0 ? game.receiver : game.shooting ? (game.possession ? 0 : 11) : -1
     const previous = game.events.at(-1)
