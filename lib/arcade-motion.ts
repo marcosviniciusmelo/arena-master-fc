@@ -1,4 +1,5 @@
-import type { Arcade, Side } from './arcade'
+import { slotHeight, type Arcade, type Side } from './arcade'
+import { strideLength, touchDistance } from './locomotion'
 import { athleteProfile } from './athlete-profile'
 import type { PitchActor, PitchFrame } from './pitch-motion'
 import type { MatchEvent } from './types'
@@ -14,11 +15,12 @@ const ease = (t: number) => {
   return u * u * (3 - 2 * u)
 }
 
-// Stable, original builds by position. A roster change only changes the shirt's identity.
-const bodies = Array.from({ length: 22 }, (_, i) => {
+// Use the same stature as the aerial duel. Older games without measurements
+// keep a stable fallback by position.
+function bodyAt(i: number, heightCm?: number) {
   const slot = i % 11
   const base = athleteProfile('arcade-slot-' + i, undefined, slot === 0)
-  const height = slot === 0 ? 189 + (i % 7) : 169 + ((i * 13) % 19) + (slot <= 4 ? 5 : 0)
+  const height = heightCm ?? slotHeight(i)
   const relative = height / base.height
   const build = 0.92 + ((7 * i) % 15) / 100
   return {
@@ -30,7 +32,8 @@ const bodies = Array.from({ length: 22 }, (_, i) => {
     headSize: base.headSize * relative ** 0.38,
     stride: base.stride * relative,
   }
-})
+}
+const bodies = Array.from({ length: 22 }, (_, i) => bodyAt(i))
 
 function atFoot(p: { x: number; y: number }, yaw: number, lateral: number, forward: number) {
   const dx = Math.sin(yaw),
@@ -47,6 +50,8 @@ function strikeAt(
   dt: number,
 ) {
   const p = g.players[i]
+  if (actor.jump || actor.slideTime !== undefined) return
+  if (g.kicker === i && (g.contact === 'header' || g.contact === 'slide')) return
   // Retain one plant point in world space until the follow-through ends.
   const old = prev?.strike
   const isKick = g.kicker === i && g.flight > 0 && g.flight <= 4 && !g.restart
@@ -60,6 +65,7 @@ function strikeAt(
     time: t,
     yaw,
     foot,
+    lofted: isKick && g.contact === 'lob',
     power: tackle ? 0.4 : clamp(Math.hypot(g.ball.vx, g.ball.vy) / 33, 0.27, 1),
     plant: atFoot(actor, yaw, -0.18 * foot, 0.055),
   }
@@ -82,11 +88,15 @@ function pose(
   previous: PitchActor | undefined,
   lag: number,
   dt: number,
-  timing: { travel: number; correction: number; offset: number; turn: number },
+  timing: { travel: number; correction: number; offset: number; turn: number; velocity: number },
   goalAge: number,
 ): PitchActor {
-  const p = g.players[i],
-    physique = bodies[i]
+  const p = g.players[i]
+  const prev = previous?.id === p.id ? previous : undefined
+  const height = p.heightCm
+  let physique = bodies[i]
+  if (height && height >= 145 && height <= 220)
+    physique = prev?.physique?.height === height ? prev.physique : bodyAt(i, height)
   const actor: PitchActor = {
     id: p.id,
     team: g.teams[p.side],
@@ -105,10 +115,18 @@ function pose(
     control: g.owner === i ? 1 : 0,
     dive: i % 11 === 0 ? keeperReach(g, p, goalAge) : 0,
   }
-  // On the launch tick the kicking foot is planted. The engine preserves the
-  // player's previous velocity for the next step, without advancing his body.
-  if (g.restart || p.kick === 1) actor.vx = actor.vy = 0
-  const prev = previous?.id === p.id ? previous : undefined
+  // Sample on the same fractional clock as the runner's position. In particular
+  // the recovery should not jump in 50 ms steps on a high refresh display.
+  if (p.slideAt !== undefined) {
+    const time = (g.tick - p.slideAt) * step + timing.offset
+    if (time >= 0 && time < 1.1) actor.slideTime = time
+  }
+  if (p.jumpAt !== undefined && actor.slideTime === undefined) {
+    const time = (g.tick - p.jumpAt) * step + timing.offset
+    if (time >= -0.3 && time < 0.4) actor.jump = { time, height: p.jumpHeight ?? 0.34 }
+  }
+  // A kick plants the support foot. A header or slide retains momentum.
+  if (g.restart || (p.kick === 1 && !actor.jump && actor.slideTime === undefined)) actor.vx = actor.vy = 0
   if (prev && Math.hypot(p.x - prev.x, p.y - prev.y) < 5) {
     // The motor already provides velocity. Move at that speed immediately
     // and ease only the residual from collisions or a corrected network pose.
@@ -119,8 +137,12 @@ function pose(
     const bound = Math.min(1, (dt * 10.4) / Math.max(1e-6, Math.hypot(dx, dy)))
     actor.x = clamp(prev.x + dx * bound, 0.5, 104.5)
     actor.y = clamp(prev.y + dy * bound, 0.5, 67.5)
-    actor.vx = (actor.x - prev.x) / dt
-    actor.vy = (actor.y - prev.y) / dt
+    const vx = (actor.x - prev.x) / dt
+    const vy = (actor.y - prev.y) / dt
+    // A network correction can move a boot several centimetres sideways.
+    // Filter the body velocity, but integrate every actual metre below.
+    actor.vx = mix(prev.vx, vx, timing.velocity)
+    actor.vy = mix(prev.vy, vy, timing.velocity)
     const speed = Math.hypot(actor.vx, actor.vy)
     const oldSpeed = Math.hypot(prev.vx, prev.vy)
     // A sideways reconciliation or a keeper's shuffle must not turn the body.
@@ -139,8 +161,10 @@ function pose(
       1 - Math.exp(-dt * (Math.abs(actor.dive) > Math.abs(prev.dive) ? 22 : 9)),
     )
     // Integrate the path actually displayed, not the accumulated server stride.
-    actor.metresPerRadian = (0.226 + 0.031 * speed) * physique.stride
-    actor.stride = prev.stride + (speed * dt) / actor.metresPerRadian
+    const along =
+      (actor.vx * Math.sin(actor.heading) + actor.vy * Math.cos(actor.heading)) / Math.max(0.01, speed)
+    actor.metresPerRadian = strideLength(speed, physique.height, along)
+    actor.stride = prev.stride + (Math.hypot(vx, vy) * dt) / actor.metresPerRadian
   }
   actor.strike = strikeAt(g, i, actor, prev, lag, dt)
   if (actor.strike) actor.kick = ease(1 - Math.abs(actor.strike.time) / 0.1)
@@ -150,8 +174,9 @@ function pose(
 function controlled(a: PitchActor, caught: boolean, age: number): Ball {
   const pulse = Math.cos(a.stride + 0.75)
   const contact = Math.abs(pulse)
-  const moving = clamp(Math.hypot(a.vx, a.vy) / 6)
-  const point = atFoot(a, a.heading, 0.145 * pulse, 0.56 + 0.1 * moving * (1 - contact))
+  const speed = Math.hypot(a.vx, a.vy)
+  const moving = clamp(speed / 6)
+  const point = atFoot(a, a.heading, (0.13 - 0.036 * moving) * pulse, touchDistance(speed, pulse))
   point.x = clamp(point.x, 0.08, 104.92)
   point.y = clamp(point.y, 0.08, 67.92)
   const tap = 0.045 * moving * (1 - contact * contact)
@@ -177,6 +202,23 @@ function ballAt(g: Arcade, actors: PitchActor[], lag: number, goalAge: number, c
   }
   if (g.owner >= 0) return controlled(actors[g.owner], caught, g.held * step + lag)
   const shooter = actors[g.kicker]
+  // Resolve the last few centimetres of a contested touch on the visible
+  // forehead or extended boot. Rejoin the authoritative trajectory immediately
+  // after release, without moving the player or changing the actual ball.
+  if (g.flight <= 3 && shooter?.physique && (g.contact === 'header' || g.contact === 'slide')) {
+    const head = g.contact === 'header'
+    const shape = shooter.physique
+    const foot = shape.side || (shape.seed % 2 ? 1 : -1)
+    const contact = atFoot(shooter, shooter.heading, head ? 0 : 0.13 * foot, head ? 0.34 : shape.scale * 1.17)
+    const z = head ? shape.height / 100 - 0.23 + (shooter.jump?.height ?? 0.34) : 0.035
+    const t = Math.max(0, g.flight * step + lag)
+    const u = ease(t / 0.13)
+    return {
+      x: mix(contact.x + b.vx * t, b.x + b.vx * lag, u),
+      y: mix(contact.y + b.vy * t, b.y + b.vy * lag, u),
+      z: Math.max(0, mix(z + b.vz * t, b.z + b.vz * lag, u)),
+    }
+  }
   const strike = shooter?.strike
   if (strike && g.flight <= 4) {
     const contact = atFoot(shooter, strike.yaw, strike.foot * 0.15, 0.62)
@@ -214,7 +256,13 @@ export function createArcadeMotion() {
       : now + lag
     const travel = clamp(next - display, 0, delta)
     const correction = 1 - Math.exp(-delta * 15)
-    const timing = { travel, correction, offset: next - now, turn: 1 - Math.exp(-38 * delta) }
+    const timing = {
+      travel,
+      correction,
+      offset: next - now,
+      turn: 1 - Math.exp(-38 * delta),
+      velocity: 1 - Math.exp(-29 * delta),
+    }
     display = next
     minute = now + lag
     const age = Math.max(0, (34 - game.restart) * step + lag)
@@ -257,6 +305,16 @@ export function createArcadeMotion() {
         ball.x = mix(before.x + game.ball.vx * travel, ball.x, correction)
         ball.y = mix(before.y + game.ball.vy * travel, ball.y, correction)
       }
+      // On a first touch off the chest, ease the last metre down to the
+      // instep. Cut this short immediately for a one-touch pass or shot.
+      if (
+        game.owner >= 0 &&
+        !caught &&
+        game.held < 5 &&
+        before.z > 0.09 &&
+        Math.hypot(ball.x - before.x, ball.y - before.y) < 2.1
+      )
+        ball.z = Math.max(ball.z, before.z - delta * (6.4 + game.held * 1.5))
       const gap = Math.hypot(ball.x - before.x, ball.y - before.y, ball.z - before.z)
       if (gap < 8 && gap > 0.01) {
         const k = Math.min(1, ((game.owner < 0 ? 40 : 22) * delta) / gap)

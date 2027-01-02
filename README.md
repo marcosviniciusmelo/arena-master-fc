@@ -89,15 +89,22 @@ Na publicação, instale as dependências do arquivo de lock com `npm ci`, gere 
 | Correr | Segure Correr | Segure Shift |
 | Passar / trocar o marcador | Passe / Trocar | J |
 | Finalizar / desarmar | Chute / Desarme | K |
+| Lançar / cruzar | Segure Lançar e solte | L |
+| Cabecear no ataque ou na defesa | Toque em Cabecear durante o lançamento | K |
+| Dar carrinho | Mire e toque em Carrinho | L |
 | Ver os controles | Botão no canto superior esquerdo | Esc |
 
 **Câmera** começa em **TV 3D**. Toque no botão da câmera para alternar entre a visão de TV e **Perto** sem sair da partida. Em **Pausa → Como jogar**, escolha **Leve** se preferir economizar bateria. O navegador guarda sua escolha. Quando o WebGL 2 não está disponível, o jogo usa o campo em 2,5D automaticamente, sem reiniciar a partida.
 
 A seta verde marca o jogador controlado. Aponte antes de passar. Segure o chute e solte para definir a força. A barra sob o nome indica o fôlego. Use o minimapa para encontrar colegas fora da câmera.
 
+**Bola aérea.** Aponte o lançamento para um colega ou solte sem mirar perto da linha de fundo para cruzar. O círculo marca a disputa. Toque em Cabecear antes de a bola chegar. O salto é sincronizado com a descida. Na área, mire no canto com o joystick ou as setas. Longe do gol, o jogador tenta passar de cabeça ou afastar. Distância, estatura, fôlego e habilidade influenciam a disputa.
+
+**Carrinho.** Sem a bola, mire no caminho do passe ou na bola exposta. Sem direção, o defensor tenta acompanhar a trajetória da bola. O pé precisa alcançar a bola baixa. O jogador desliza, desvia a bola e leva cerca de um segundo para se levantar. Para tentar recuperar de pé, use Desarme.
+
 ### Referências de controles mobile
 
-[FC Mobile](https://fcm-labo.com/fc-mobile/beginner-guide/best-control-settings/) oferece ajustes para o joystick e o tamanho dos botões. O [manual do eFootball](https://www.konami.com/efootball/en-us/page/mobile_controller) separa as ações com e sem posse, incluindo troca de marcador. No [Dream League Soccer](https://nextgendls.com/tips-tricks.html), três botões à direita acumulam ações de ataque e defesa. O ARENA usa três botões com o nome da ação disponível e mantém a corrida no mesmo lugar. Em retrato os comandos ocupam uma faixa própria. Em paisagem ficam nos cantos do campo.
+[FC Mobile](https://fcm-labo.com/fc-mobile/beginner-guide/best-control-settings/) oferece ajustes para o joystick e o tamanho dos botões. O [manual do eFootball](https://www.konami.com/efootball/en-us/page/mobile_controller) separa as ações com e sem posse, incluindo troca de marcador. No [Dream League Soccer](https://nextgendls.com/tips-tricks.html), três botões à direita acumulam ações de ataque e defesa. O ARENA usa quatro botões com o nome da ação disponível e mantém a corrida no mesmo lugar. Em retrato os comandos ocupam uma faixa própria. Em paisagem ficam nos cantos do campo.
 
 ### Sincronização das partidas
 

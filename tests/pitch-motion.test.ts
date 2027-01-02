@@ -199,3 +199,41 @@ test('a passada acompanha a estatura sem alterar autor, placar ou relógio do la
     assert.ok(a.actors.every((p) => Number.isFinite(p.acceleration) && Number.isFinite(p.metresPerRadian)))
   }
 })
+
+test('a passada e a cadência não saltam nos apoios nem na troca de minuto', () => {
+  const replay = load()
+  const dt = 1e-6
+  for (let n = 1; n <= 13 * 20; n++) {
+    const t = n / 20
+    const left = replay(t - dt).actors,
+      at = replay(t).actors,
+      right = replay(t + dt).actors
+    for (let i = 0; i < 22; i++) {
+      const approach = (at[i].stride - left[i].stride) / dt
+      const exit = (right[i].stride - at[i].stride) / dt
+      assert.ok(Math.abs(approach - exit) < 0.002, `ritmo do atleta ${i} em ${t}`)
+      assert.ok(
+        Math.abs(left[i].metresPerRadian! - right[i].metresPerRadian!) < 0.0001,
+        `apoio do atleta ${i} em ${t}`,
+      )
+    }
+  }
+})
+
+test('o marcador recua com a bola à vista e faz passos laterais para cobrir a área', () => {
+  const replay = load()
+  for (const [time, index, forward] of [
+    [2.3, 14, -0.8],
+    [7.35, 2, 0.2],
+  ]) {
+    const { actors, ball } = replay(time)
+    const p = actors[index]
+    const travel = Math.atan2(p.vx, p.vy)
+    const watch = Math.atan2(ball.x - p.x, ball.y - p.y)
+    assert.ok(Math.hypot(p.vx, p.vy) > 2)
+    assert.ok(Math.cos(p.heading - watch) > 0.85)
+    const along = Math.cos(p.heading - travel)
+    assert.ok(forward < 0 ? along < forward : Math.abs(along) < forward)
+    assert.ok(p.metresPerRadian! < 0.3)
+  }
+})

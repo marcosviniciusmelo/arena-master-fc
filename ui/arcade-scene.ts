@@ -72,6 +72,12 @@ export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanEleme
   const stands = buildStands(scene)
   const athletes = createAthletes(scene, true)
   const ring = indicator(scene)
+  const target = new T.Mesh(
+    new T.RingGeometry(1.09, 1.2, 48).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ color: 0xffd662, transparent: true, opacity: 0.92, depthWrite: false }),
+  )
+  target.renderOrder = 2
+  scene.add(target)
   const ball = ballMesh(160)
   const hint = new T.Mesh(
     ball.geometry,
@@ -132,7 +138,7 @@ export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanEleme
     if (budget.sample(dt)) setBuffer()
     kits ??= uniforms(...game.teams)
     const { frame, minute } = motion(game, side, dt)
-    const rig = follow(frame, side, camera.aspect, mode, dt)
+    const rig = follow(frame, side, camera.aspect, mode, dt, game.aerial)
     if (Math.abs(camera.fov - rig.fov) > 0.012) {
       camera.fov = rig.fov
       camera.updateProjectionMatrix()
@@ -143,6 +149,13 @@ export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanEleme
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
+    const a = game.aerial
+    target.visible = !!a && !watch
+    if (a && !watch) {
+      target.position.set(a.x, 0.031, a.y)
+      target.scale.setScalar(1 + Math.min(1, (a.at - game.tick) / 28) * 0.69)
+      target.material.color.setHex(a.bids[side] ? 0xc7ff36 : 0xffd662)
+    }
     const actor = frame.actors[frame.active]
     ring.group.visible = !watch && !!actor && Math.abs(actor.dive) < 0.3
     if (ring.group.visible) {
@@ -150,7 +163,7 @@ export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanEleme
       ring.group.rotation.y = actor.heading
       // Project the head into the same frame as the pitch. If the selected defender
       // is out of shot, point to them from the nearest visible edge.
-      point.set(actor.x, 2.03, actor.y).project(camera)
+      point.set(actor.x, 2.03 + (actor.jump?.height ?? 0), actor.y).project(camera)
       const px = (point.x + 1) * w * 0.5,
         py = (1 - point.y) * h * 0.5 - 12
       const x = Math.max(16, Math.min(w - 16, px)),
@@ -186,6 +199,8 @@ export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanEleme
   }
   function dispose() {
     ring.dispose()
+    target.geometry.dispose()
+    target.material.dispose()
     athletes.dispose()
     turf.dispose()
     stands.dispose()

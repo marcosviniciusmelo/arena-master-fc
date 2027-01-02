@@ -17,7 +17,10 @@ export type PitchActor = Shirt &
     stride: number
     heading: number
     turn: number
-    strike?: { time: number; yaw: number; foot: number; power: number; plant: Point }
+    strike?: { time: number; yaw: number; foot: number; power: number; plant: Point; lofted?: boolean }
+    // Seconds relative to the start of a slide or the apex of a header.
+    slideTime?: number
+    jump?: { time: number; height: number }
     control: number
     kick: number
     dive: number
@@ -217,38 +220,67 @@ function avoidTraffic(routes: ReturnType<typeof route>[], priority: Set<number>)
       }
 }
 
-// Integrate the actual curved distance into the gait. Walkers take short
-// steps, sprinters lengthen them. A compressed passage must not spin the legs.
-function path(from: PitchActor, run: ReturnType<typeof route>, physique: AthleteProfile) {
+// Keep defensive hips open to the play when jockeying. At full speed the
+// direction of travel takes over so a covering run still looks like a sprint.
+type Route = ReturnType<typeof route>
+function path(from: PitchActor, run: Route, physique: AthleteProfile, mark?: Point[]) {
   const { sample, exitX, exitY } = run
   let heading = from.heading,
     stride = from.stride,
     turn = from.turn
   let acceleration = from.acceleration ?? 0
   let priorSpeed = Math.hypot(from.vx, from.vy)
+  let metresPerRadian = from.metresPerRadian ?? 0.202 * physique.stride
+  let rate = Math.min(20.5, priorSpeed / metresPerRadian)
   const track = sample.map((p, k) => {
     const a = sample[Math.max(0, k - 1)],
       b = sample[Math.min(steps, k + 1)]
     const vx = k === 0 ? from.vx : k === steps ? exitX : (b.x - a.x) * steps * 0.5
     const vy = k === 0 ? from.vy : k === steps ? exitY : (b.y - a.y) * steps * 0.5
     if (k > 0) {
-      const speed = dist(p, a) * steps
-      const length = 1.27 + 2.68 * smooth(clamp((speed - 0.5) / 10))
-      // Taller players cover more of the run in a single step. Bound cadence
-      // for the highly compressed parts of the two-minute replay.
-      stride += Math.min(20.5, (Math.PI * 2 * speed) / (length * physique.stride)) / steps
+      const speed = Math.hypot(vx, vy)
       acceleration = mix(acceleration, clamp(((speed - priorSpeed) * steps) / 38, -1, 1), 0.38)
       priorSpeed = speed
       const lead = sample[Math.min(steps, k + 2)]
       const angle =
         Math.atan2(vx * 0.42 + (lead.x - a.x) * steps * 0.19, vy * 0.42 + (lead.y - a.y) * steps * 0.19) -
         heading
-      const delta = Math.atan2(Math.sin(angle), Math.cos(angle))
-      const bank = clamp(delta * 0.59, -0.59, 0.59) * smooth(clamp((speed - 0.08) / 1.4))
+      let delta = Math.atan2(Math.sin(angle), Math.cos(angle)) * smooth(clamp((speed - 0.08) / 1.4))
+      if (mark) {
+        const dx = mark[k].x - p.x,
+          dy = mark[k].y - p.y
+        const gap = Math.hypot(dx, dy)
+        const pressure = from.slot === 0 ? 1 : smooth(clamp((15 - gap) / 8)) * smooth(clamp((10 - speed) / 6))
+        if (pressure > 0) {
+          const watch =
+            from.slot === 0
+              ? from.dir * (Math.PI / 2 - clamp(Math.atan2(dy, Math.max(5, dx * from.dir)), -0.95, 0.95))
+              : Math.atan2(dx, dy)
+          const facing = watch - heading
+          delta = mix(
+            delta,
+            Math.atan2(Math.sin(facing), Math.cos(facing)),
+            pressure * smooth(clamp(gap / 1.5)),
+          )
+        }
+      }
+      const bank = clamp(delta * 0.48, -0.48, 0.48)
       heading += bank
       turn = mix(turn, clamp(bank * 2, -1, 1) * clamp(speed / 4), 0.41)
+
+      // Fast turns, backpedalling and lateral shuffles shorten the stride.
+      // Integrate angular speed at both endpoints, bounding the cadence
+      // even when a long run is compressed into a second of replay.
+      const forward = (vx * Math.sin(heading) + vy * Math.cos(heading)) / Math.max(0.01, speed)
+      const shorten = 1 - (1 - clamp(forward)) * 0.28 - Math.abs(turn) * 0.12
+      const length = 1.27 + 2.68 * smooth(clamp((speed - 0.5) / 10))
+      const stepSize = (length * physique.stride * shorten) / (Math.PI * 2)
+      metresPerRadian = mix(metresPerRadian, clamp(stepSize, 0.125, 0.69), 0.45)
+      const nextRate = Math.min(20.5, speed / metresPerRadian)
+      stride += (rate + nextRate) / (2 * steps)
+      rate = nextRate
     }
-    return { ...p, vx, vy, stride, heading, turn, acceleration }
+    return { ...p, vx, vy, stride, heading, turn, acceleration, metresPerRadian, rate }
   })
   return (t: number) => {
     const n = Math.min(steps - 1, Math.floor(t * steps))
@@ -266,8 +298,8 @@ function path(from: PitchActor, run: ReturnType<typeof route>, physique: Athlete
       ...inside({ x: mix(a.x, b.x, w) + a.vx * s + b.vx * e, y: mix(a.y, b.y, w) + a.vy * s + b.vy * e }),
       vx: (b.x - a.x) * dw + a.vx * ds + b.vx * de,
       vy: (b.y - a.y) * dw + a.vy * ds + b.vy * de,
-      stride: mix(a.stride, b.stride, r),
-      metresPerRadian: Math.min(0.69, dist(a, b) / Math.max(1e-6, b.stride - a.stride)),
+      stride: a.stride + (r * mix(a.rate, b.rate, 0.5 * r)) / steps,
+      metresPerRadian: mix(a.metresPerRadian, b.metresPerRadian, r),
       heading: mix(a.heading, b.heading, r),
       turn: mix(a.turn, b.turn, r),
       acceleration: mix(a.acceleration, b.acceleration, r),
@@ -511,7 +543,23 @@ function segment(
     route(actor, end[i], i, m, i === (pass ? source : shooter) ? beat : undefined),
   )
   avoidTraffic(routes, fixed)
-  const paths = from.map((actor, i) => path(actor, routes[i], shirts[i].physique))
+  // Anticipate the new receiver without reading the next minute or sampling
+  // the ball from an earlier render. The same path is valid after seeking.
+  const carrier = type === 'tackle' ? victim : shooter
+  const mark = routes[carrier].sample.map((p, k) => {
+    if (!pass) return p
+    const q = routes[target].sample[k]
+    const blend = smooth(clamp((k / steps - release + 0.1) / 0.42))
+    return { x: mix(p.x, q.x, blend), y: mix(p.y, q.y, blend) }
+  })
+  const paths = from.map((actor, i) =>
+    path(
+      actor,
+      routes[i],
+      shirts[i].physique,
+      actor.dir !== attack && (i !== source || !actor.slot) ? mark : undefined,
+    ),
+  )
   const dive = (t: number) => {
     if (!finish) return 0
     const span = t < impact ? Math.min(0.22, impact) : Math.min(0.55, 1 - impact)

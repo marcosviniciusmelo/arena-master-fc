@@ -119,8 +119,9 @@ export function createPoseSolver() {
         ? ease((elapsed - frame.impact - (frame.active === index ? 0 : 0.09 + (seed % 4) * 0.025)) / 0.16) *
           ease((1 - elapsed) / 0.18)
         : 0
-    const move = ease((speed - 0.045) / 2.1) * (1 - dive)
-    const sprint = ease((speed - 2.1) / 9.4) * move
+    const move = ease((speed - 0.045) / 1.32) * (1 - dive)
+    const jog = ease((speed - 1.25) / 2.45) * move
+    const sprint = ease((speed - 3.35) / 5.65) * move
     const cycle = a.stride,
       step = Math.sin(cycle),
       breath = Math.sin(time * 4.2 + seed)
@@ -132,6 +133,21 @@ export function createPoseSolver() {
     const drive = ease((dt + 0.075) / 0.075) * ease((0.066 - dt) / 0.066)
     const follow = ease(dt / 0.066) * ease((0.19 - dt) / 0.124)
     const action = prepare + drive + follow
+    const lob = strike?.lofted ? 1 : 0
+    // Blend into the action from the current stride. Keep the same leading
+    // leg through the entire movement, even if the run cycle wraps mid-air.
+    const lead = profile?.side || (seed % 2 ? 1 : -1)
+    const t = a.slideTime ?? 0
+    const slide = t > 0 ? ease(t / 0.15) * ease((1.1 - t) / 0.26) : 0
+    const glide = slide ? ease((t - 0.14) / 0.47) : 0
+    const rise = slide ? ease((t - 0.6) / 0.31) : 0
+    const j = a.jump?.time ?? 0
+    const jump = a.jump ? ease((j + 0.3) / 0.09) * ease((0.4 - j) / 0.12) : 0
+    // Countermovement, ballistic flight, then absorb the landing on bent knees.
+    const air = jump ? Math.max(0, 1 - (j / (j < 0 ? 0.21 : 0.25)) ** 2) : 0
+    const load = jump ? ease((-j - 0.21) / 0.065) + ease((j - 0.25) / 0.076) : 0
+    const nod = jump ? ease((j + 0.09) / 0.16) * ease((0.27 - j) / 0.18) : 0
+    const gesture = slide + jump
     const facing = Math.atan2(a.dir, 0),
       look = Math.atan2(frame.ball.x - a.x, frame.ball.y - a.y)
     // A defender closes down square to the carrier before accelerating.
@@ -142,20 +158,37 @@ export function createPoseSolver() {
     const base = keeper
       ? facing + 0.56 * followAngle(look - facing) * ease(dist / 6) * (1 - dive)
       : a.heading + followAngle(look - a.heading) * ease(dist / 3.5) * mix(0.72 * (1 - move), 0.78, pressure)
-    const yaw = base + arc((strike?.yaw ?? base) - base) * action
-    const travel = arc(a.heading - yaw)
-    const bank = a.turn * (0.055 * move + 0.24 * sprint) * (1 - action) * (profile?.swing ?? 1)
+    const yaw = base + arc((strike?.yaw ?? base) - base) * action + arc(a.heading - base) * gesture
+    // The pelvis can face the ball while the feet travel sideways or backwards.
+    // Resolve the measured velocity in the body's frame, not its facing angle.
+    const cos = Math.cos(yaw),
+      sin = Math.sin(yaw)
+    const lateralSpeed = speed > 0.04 ? (a.vx * cos - a.vy * sin) / speed : 0
+    const forwardSpeed = speed > 0.04 ? (a.vx * sin + a.vy * cos) / speed : 1
+    const running = move * (1 - action) * (1 - gesture)
+    const shuffle = ease((1 - forwardSpeed) / 0.87)
+    const sideStep = Math.abs(lateralSpeed) * running
+    const brake = Math.max(0, -powerShift) * running
+    const cut = Math.abs(a.turn) * running
+    const bank =
+      a.turn * (0.058 * move + 0.2 * sprint) * (1 - action) * (profile?.swing ?? 1) +
+      lateralSpeed * (0.076 + powerShift * 0.1) * running
     const roll = a.dive * a.dir * 1.44
     const hipWave = 0.5 - 0.5 * Math.cos((cycle - 0.108) * 2)
     const rest = 0.958 + 0.005 * breath
     const pelvis =
-      mix(rest, 0.932 - 0.039 * sprint + (0.031 + 0.041 * sprint) * hipWave, move) -
-      0.056 * pressure -
-      0.034 * move * Math.max(0, -powerShift)
+      mix(rest, 0.924 - 0.035 * sprint + (0.024 + 0.053 * sprint) * hipWave * (1 - 0.62 * shuffle), move) -
+      0.05 * pressure -
+      0.04 * shuffle * running -
+      0.061 * brake -
+      0.025 * cut
     const hop = 0.135 * celebration * Math.max(0, Math.sin((elapsed - frame.impact) * 9))
     const hipHeight = mix(pelvis - 0.142 * guard - 0.024 * Math.abs(bank) + hop, 0.92 - 0.01 * power, action)
     const landing = keeper && elapsed > frame.impact ? Math.sin(Math.PI * dive) * dive : 0
-    const height = mix(hipHeight, 0.6 + 0.207 * dive, dive) - 0.46 * landing
+    const runningHeight = mix(hipHeight, 0.6 + 0.207 * dive, dive) - 0.46 * landing
+    const slideHeight = 0.192 - 0.034 * glide + 0.42 * rise
+    const jumpHeight = 0.979 - 0.19 * load + (air * (a.jump?.height ?? 0)) / size
+    const height = runningHeight * (1 - gesture) + slide * slideHeight + jump * jumpHeight
     const shift =
       ((0.018 + 0.009 * sprint) * Math.cos(cycle - 0.125) * move +
         0.012 * Math.sin(time * 4 + seed) * (1 - move) -
@@ -163,26 +196,41 @@ export function createPoseSolver() {
         (1 - action) -
       0.027 * foot * action
     rot.setFromEuler(angles.set(0, yaw, roll))
-    point.set(a.x + Math.cos(yaw) * shift, height * size, a.y - Math.sin(yaw) * shift)
+    const sway = shift * (1 - gesture)
+    point.set(a.x + cos * sway, height * size, a.y - sin * sway)
     out.body.compose(point, rot, scale.set(width, size, size))
-    const lean =
+    let lean =
       0.055 +
-      0.084 * move +
-      0.145 * sprint +
-      0.11 * powerShift * move * (1 - action) +
+      0.028 * move +
+      (0.055 * jog + 0.147 * sprint + 0.152 * powerShift * running) * forwardSpeed +
+      0.041 * sideStep +
       0.077 * pressure +
       guard * 0.22 -
       0.14 * celebration +
       0.1 * prepare +
       0.042 * drive +
       0.16 * follow +
-      0.025 * breath * (1 - move)
-    const twist =
-      -Math.sin(cycle - 0.23) * (0.083 * move + 0.137 * sprint) * (profile?.swing ?? 1) * (1 - action) +
+      0.025 * breath * (1 - move) -
+      lob * (0.22 * drive + 0.24 * follow)
+    let twist =
+      -Math.sin(cycle - 0.23) *
+        (0.083 * move + 0.137 * sprint) *
+        (profile?.swing ?? 1) *
+        (1 - action) *
+        forwardSpeed +
       (0.17 * a.turn + 0.092 * Math.sin(look - yaw) * pressure) * (1 - action) +
       foot * (-0.42 * prepare + 0.19 * drive + 0.46 * follow)
-    const rollTorso =
+    let rollTorso =
       -bank + 0.045 * move * Math.cos(cycle) + foot * (0.09 * prepare + 0.28 * drive + 0.06 * follow)
+    if (slide) {
+      lean = mix(lean, -0.79 - 0.18 * glide + 1.47 * rise, slide)
+      twist = mix(twist, lead * (0.36 - 0.16 * glide - 0.46 * rise), slide)
+      rollTorso = mix(rollTorso, lead * (0.3 + 0.07 * glide - 0.21 * rise), slide)
+    } else if (jump) {
+      lean = mix(lean, 0.05 + 0.36 * load - 0.24 * air + 0.52 * nod, jump)
+      twist = mix(twist, lead * (0.18 * air - 0.3 * nod), jump)
+      rollTorso = mix(rollTorso, 0.07 * lead * (air - 1.45 * nod), jump)
+    }
     upper.setFromEuler(angles.set(lean, twist, rollTorso))
     out.torso.compose(point.set(0, 0.02, 0), upper, one).premultiply(out.body)
     const glance =
@@ -195,8 +243,8 @@ export function createPoseSolver() {
     const up = Math.atan2(1.57 * size - frame.ball.z, Math.max(dist, 3)) * (1 - 0.48 * a.control * move)
     rot.setFromEuler(
       angles.set(
-        -0.84 * lean + 0.55 * up - 0.27 * celebration,
-        attention - twist + glance,
+        -0.84 * lean + 0.55 * up - 0.27 * celebration + jump * (0.54 * nod - 0.21 * air),
+        (attention + glance) * (1 - gesture) - twist,
         -rollTorso * 0.66,
       ),
     )
@@ -206,6 +254,26 @@ export function createPoseSolver() {
       .compose(point.set(0, 0.765, 0.026), rot, scale.set(skull / width, skull / size, skull / size))
       .premultiply(out.torso)
     if ((keeper && dive > 0) || strike) inverse.copy(out.body).invert()
+    // Shorter steps and a wider base give the trailing foot room to close on
+    // a shuffle. Keep a longer ground contact in a walk than in a sprint.
+    const perRad = Math.min(0.74, Math.max(0.1, (a.metresPerRadian ?? 0.32) / size))
+    const span = mix(0.296 + 0.075 * jog + 0.02 * sprint, 0.177, Math.abs(lateralSpeed))
+    const edge = Math.min(1.72 - 0.47 * jog, span / perRad)
+    const footSpan = perRad * edge
+    const stance =
+      0.13 +
+      0.04 * (1 - move) +
+      0.142 * sideStep +
+      0.034 * pressure +
+      0.135 * guard +
+      0.029 * brake +
+      0.019 * cut
+    const forwardSwing = (0.57 + 0.2 * jog + 0.23 * sprint) * (profile?.swing ?? 1)
+    const armSwing =
+      (0.178 * move + 0.15 * jog + 0.34 * sprint) *
+      (profile?.pump ?? 1) *
+      (1 - action) *
+      (0.15 + 0.85 * forwardSpeed)
     for (const l of out.limbs) {
       const s = l.side,
         phase = strideArc(cycle + (s < 0 ? Math.PI : 0))
@@ -213,42 +281,48 @@ export function createPoseSolver() {
         support = s !== foot
       // Use the distance covered per radian of the foot cycle to move
       // a boot backward as the pelvis travels over the planted foot.
-      const perRad = Math.min(0.675, Math.max(0.205, (a.metresPerRadian ?? 0.32) / size))
-      const edge = Math.min(1.49, Math.max(0.68, 0.384 / perRad))
       const airborne = phase > edge && phase < tau - edge
       const groundPhase = phase > Math.PI ? phase - tau : phase
       const u = unit((phase - edge) / (tau - 2 * edge))
       const toe = airborne ? 0 : ease((groundPhase / edge - 0.38) / 0.62)
       const land = airborne ? 0 : ease((-groundPhase / edge - 0.4) / 0.6)
-      let f = airborne ? swingAt(u, 1) : (-groundPhase * 0.36) / edge
-      let lift = airborne ? swingAt(u, 2) : 0.06 * toe + 0.041 * land
-      let pitch = airborne ? swingAt(u, 3) : 0.3 * toe - 0.09 * land
-      const footSpan = perRad * edge
-      f *=
-        move *
-        mix(
-          footSpan / 0.36,
-          (0.83 + 0.17 * sprint) * (profile?.swing ?? 1),
-          airborne ? Math.sin(Math.PI * u) ** 2 : 0,
-        )
-      lift *= 1 - 0.35 * pressure
-      pitch *= 1 - 0.24 * pressure
-      lift *= move * (0.34 + 0.66 * sprint)
-      pitch *= move * (0.46 + 0.54 * sprint)
+      let f = -groundPhase * perRad
+      let lift = 0.06 * toe + 0.041 * land
+      let pitch = 0.3 * toe - 0.09 * land
+      let swingWeight = 0
+      if (airborne) {
+        swingWeight = Math.sin(Math.PI * u) ** 2
+        const reach = swingAt(u, 1) * mix(footSpan / 0.36, forwardSwing, swingWeight)
+        // Low return under the hip on a side step. The high heel recovery
+        // of a sprinter would cross the standing leg when backing up.
+        f = mix(reach, -footSpan * Math.cos(Math.PI * u), shuffle)
+        lift = swingAt(u, 2)
+        pitch = swingAt(u, 3)
+      }
+      f *= move
+      // Low, continuous heel clearance in a walk or shuffle. In a run the
+      // planted boot rolls up before the heel folds beneath the hamstring.
+      if (airborne) {
+        const walkLift = mix(0.06, 0.041, ease(u)) + (0.045 + 0.044 * jog) * swingWeight
+        const walkPitch = mix(0.3, -0.09, ease(u)) + 0.11 * swingWeight
+        const recovery = (0.38 * jog + 0.62 * sprint) * (1 - shuffle)
+        lift = mix(walkLift, lift, recovery)
+        pitch = mix(walkPitch, pitch, recovery)
+      }
+      lift *= move * (0.86 + 0.14 * sprint)
+      pitch *= move * (0.7 + 0.3 * sprint) * (1 - 0.79 * shuffle)
       const contact = a.control * ease((Math.cos(phase + 0.75) - 0.78) / 0.22) * (1 - action)
-      let x =
-        s * (0.129 + 0.046 * (1 - move) + 0.075 * pressure + guard * 0.155) +
-        f * Math.sin(travel) -
-        shift / width
-      let z = f * Math.cos(travel) + s * 0.055 * (1 - move)
-      // Keep the feet on their own side when shuffling or backpedalling.
-      if (pressure > 0 || keeper) x = s * Math.max(0.062, s * x)
+      // Undo the non-uniform pelvis scale so a broad and a slender athlete
+      // moving at the same speed both keep the stance foot fixed in world space.
+      let x = s * stance + (f * lateralSpeed * size - shift) / width
+      let z = f * forwardSpeed + s * 0.055 * (1 - move)
+      x = s * Math.max(0.061, s * x)
       z = mix(z, 0.56 / size - 0.299, contact)
       lift = mix(lift, 0.01, contact)
       pitch = mix(pitch, 0.012, contact)
       x = mix(x, (s * 0.145) / width, contact)
       let y = 0.086 + lift - hipHeight + hop
-      let angle = s * (0.072 + 0.17 * guard) + Math.sin(travel) * 0.22 * move
+      let angle = s * (0.072 + 0.17 * guard) + lateralSpeed * 0.25 * move
       angle += s * (0.125 * contact + 0.104 * pressure)
       if (action > 0) {
         if (support) {
@@ -265,8 +339,8 @@ export function createPoseSolver() {
           y =
             y * (1 - action) +
             (-0.624 + 0.28 * power) * prepare +
-            (0.124 / size - hipHeight) * drive +
-            (-0.66 + 0.36 * power) * follow
+            ((0.124 - 0.023 * lob) / size - hipHeight) * drive +
+            (-0.66 + 0.36 * power + 0.09 * lob) * follow
           z =
             z * (1 - action) -
             (0.472 + 0.18 * power) * prepare +
@@ -275,47 +349,93 @@ export function createPoseSolver() {
           // A non-zero boot velocity at impact avoids a stop at contact.
           const h = unit(dt < 0 ? (dt + 0.075) / 0.075 : dt / 0.066)
           z += (dt < 0 ? -0.075 * h * h * (1 - h) : 0.066 * h * (1 - h) * (1 - h)) * (8.8 + 4.3 * power)
-          pitch = pitch * (1 - action) + 1.12 * prepare + 0.012 * drive - (0.21 + 0.39 * power) * follow
+          pitch =
+            pitch * (1 - action) +
+            1.12 * prepare +
+            (0.012 - 0.096 * lob) * drive -
+            (0.21 + 0.39 * power + 0.23 * lob) * follow
           angle = mix(angle, s * (0.32 - 0.23 * power), action)
         }
       }
+      const leading = s === lead
+      if (slide) {
+        // Lead heel skims the turf. The other boot folds out, then pulls
+        // back underneath the hip so it can support the recovery.
+        x = mix(x, s * (leading ? 0.13 : 0.46 - 0.25 * rise), slide)
+        y = mix(y, (leading ? 0.113 - 0.027 * rise : 0.104) - slideHeight, slide)
+        z = mix(z, leading ? 0.909 - 0.58 * rise : 0.205 - 0.09 * glide - 0.4 * rise, slide)
+        pitch = mix(pitch, (leading ? -0.58 + 0.19 * glide : -0.16) * (1 - rise), slide)
+        angle = mix(angle, s * (leading ? 0.07 : 1.1 - 0.91 * rise), slide)
+      } else if (jump) {
+        // A driving knee and a trailing heel keep the jump asymmetric.
+        x = mix(x, s * (0.163 + 0.026 * air), jump)
+        y = mix(y, 0.086 - 0.979 + 0.19 * load + air * (leading ? 0.32 : 0.19), jump)
+        z = mix(z, leading ? 0.118 + 0.17 * air : -0.115 - 0.285 * air, jump)
+        pitch = mix(pitch, air * (leading ? 0.48 : 0.77), jump)
+        angle = mix(angle, s * 0.14, jump)
+      }
       // A keeper pushes off, trailing both knees as the hips roll.
-      l.hip.set(s * 0.101, 0, 0.021 * swing * move * (1 - action))
+      l.hip.set(s * 0.101, 0, 0.021 * swing * running * forwardSpeed)
       const diveToe = mix(y, -0.63 + s * 0.087 * a.dive, dive) + 0.39 * landing
       const lateral = mix(x, s * 0.155, dive)
       l.ankle.set(lateral, diveToe, mix(z, -0.3 - s * 0.17, dive))
-      l.boot.setFromEuler(angles.set(pitch + 0.53 * dive, angle, -0.04 * s * sprint))
-      bend(l.hip, l.knee, l.ankle, 0.456, 0.452, s * (0.125 + 0.28 * guard), 0, 1)
+      l.boot.setFromEuler(
+        angles.set(pitch + 0.53 * dive, angle, -0.04 * s * sprint * swingWeight * (1 - gesture)),
+      )
+      // The knee bend plane turns upward as the tackle goes horizontal.
+      const low = slide * (1 - rise)
+      bend(
+        l.hip,
+        l.knee,
+        l.ankle,
+        0.456,
+        0.452,
+        s * (0.125 + 0.28 * guard + 0.23 * sideStep) + 0.12 * bank,
+        low,
+        1 - 0.75 * low,
+      )
       l.shoulder.set(s * 0.217, 0.505, 0).applyQuaternion(upper)
       l.shoulder.y += 0.02
-      const pump =
-        (0.255 * move + 0.408 * sprint) * s * Math.sin(cycle - 0.21) * (1 - action) * (profile?.pump ?? 1)
+      const pump = armSwing * s * Math.sin(cycle - 0.21)
       const balance = action * (0.63 + 0.46 * power) * (support ? 1 : 0.6)
       const shrug = celebration * (seed % 3 === 0 ? 1 : 0.79)
-      const armRoll =
+      let armRoll =
         s *
         (0.118 +
           0.108 * sprint +
           0.407 * guard +
           0.21 * pressure +
-          0.28 * Math.max(0, -s * bank) +
+          0.26 * sideStep +
+          0.11 * Math.sin(cycle - 0.39) * lateralSpeed * running +
+          0.17 * brake +
+          0.13 * cut +
+          0.35 * Math.max(0, -s * bank) +
           balance +
           1.95 * shrug)
-      const swingArm =
+      let swingArm =
         0.17 +
-        0.35 * move +
-        0.1 * powerShift * move * (1 - action) -
+        0.14 * move +
+        0.21 * jog +
+        0.1 * powerShift * running -
         pump +
         (support ? 1 : -1) * (-0.33 * prepare - 0.29 * drive + 0.26 * follow)
       // Forearms stay bent in a run and unwind into the counter-swing.
-      const elbowAngle =
+      let elbowAngle =
         0.27 +
-        0.72 * move +
+        0.27 * move +
+        0.45 * jog +
         0.12 * pressure +
         0.087 * s * Math.cos(cycle - 0.44) * move * (1 - action) +
         0.48 * sprint +
         0.34 * guard -
         0.35 * action * move
+      if (jump) {
+        // Sweep the arms from behind the hips into a counter-swing as the
+        // forehead moves through the ball, before bringing them in to land.
+        armRoll = mix(armRoll, s * (0.32 + 0.91 * air - 0.29 * nod), jump)
+        swingArm = mix(swingArm, 0.12 + (leading ? 0.32 : -0.17) * air + 0.36 * nod - 2.2 * j * load, jump)
+        elbowAngle = mix(elbowAngle, 0.6 + 0.56 * air, jump)
+      }
       rot.setFromEuler(angles.set(swingArm, twist, armRoll, 'YZX'))
       temp.set(0, -0.31, 0).applyQuaternion(rot)
       l.elbow.copy(l.shoulder).add(temp)
@@ -323,11 +443,19 @@ export function createPoseSolver() {
         angles.set(
           swingArm - elbowAngle,
           twist - s * (0.135 + 0.172 * sprint),
-          armRoll + 0.074 * Math.sin(cycle - 0.6) * move,
+          armRoll + 0.074 * Math.sin(cycle - 0.6) * move * (1 - gesture),
           'YZX',
         ),
       )
       l.wrist.set(0, -0.262, 0).applyQuaternion(rot).add(l.elbow)
+      if (slide) {
+        // Brace with the trailing arm and sweep the free arm forward to rise.
+        if (leading) point.set(s * 0.59, 0.62 - 0.23 * glide - 0.16 * rise, 0.15 - 0.1 * glide + 0.48 * rise)
+        else point.set(s * (0.57 - 0.22 * rise), 0.154 - slideHeight, -0.67 - 0.12 * glide + 0.8 * rise)
+        l.wrist.lerp(point, slide)
+        temp.subVectors(l.elbow, l.shoulder).lerp(point.set(s * 0.2, -0.04, -0.26), slide)
+        bend(l.shoulder, l.elbow, l.wrist, 0.31, 0.262, temp.x, temp.y, temp.z)
+      }
       if (keeper) {
         const guardArm = guard * (1 - dive)
         l.wrist.lerp(point.set(s * 0.495, 0.085, 0.345), guardArm)

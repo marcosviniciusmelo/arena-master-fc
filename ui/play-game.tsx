@@ -135,13 +135,31 @@ function Guide() {
         <strong>
           <i className="pg-keys">J · </i>Passe
         </strong>
-        <span>Aponte e toque. Segure para passar longe. Na defesa, troca o jogador.</span>
+        <span>Mire e toque. Na defesa, troca o marcador.</span>
       </div>
       <div>
         <strong>
           <i className="pg-keys">K · </i>Chute
         </strong>
-        <span>Segure e solte para chutar forte. Na defesa, tente o desarme.</span>
+        <span>Segure e solte para chutar. Na defesa, desarma.</span>
+      </div>
+      <div>
+        <strong>
+          <i className="pg-keys">L · </i>Lançar
+        </strong>
+        <span>Mire e segure para ir mais longe. Na ponta, solte sem mirar para cruzar.</span>
+      </div>
+      <div>
+        <strong>
+          <i className="pg-keys">K · </i>Cabecear
+        </strong>
+        <span>Toque com a bola no alto. O jogador salta no círculo para finalizar ou afastar.</span>
+      </div>
+      <div>
+        <strong>
+          <i className="pg-keys">L · </i>Carrinho
+        </strong>
+        <span>Mire na bola e toque. Se errar, leva um instante para levantar.</span>
       </div>
       <div>
         <strong className="pg-keys">Shift</strong>
@@ -322,6 +340,7 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
         <PlayPad
           input={input}
           attack={attack}
+          aerial={!!hud?.aerial}
           disabled={!!(menu || stopped || finished || !hud || !yours || view.status === 'loading')}
         />
         {!finished && stopped && (

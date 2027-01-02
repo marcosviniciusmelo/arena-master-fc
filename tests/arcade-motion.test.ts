@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { Vector3 } from 'three'
 import { startArcade, stepArcade, type Pad } from '../lib/arcade'
 import { createArcadeMotion } from '../lib/arcade-motion'
 import type { Match, MatchSide, Player } from '../lib/types'
+import { createPoseSolver, newPose } from '../ui/athlete-pose'
 
 const catalog = new Map<string, Player>()
 function lineup(team: string): MatchSide {
@@ -25,6 +27,77 @@ function lineup(team: string): MatchSide {
 const match: Match = { home: 'lar', away: 'fora', homeXI: lineup('lar'), awayXI: lineup('fora') }
 const idle: Pad = { x: 0, y: 0, sprint: false }
 const move: Pad = { ...idle, x: 1 }
+
+function sampleTouch(g: ReturnType<typeof startArcade>) {
+  const { frame, minute } = createArcadeMotion()(g, 0, 1 / 60)
+  const actor = frame.actors[g.kicker]
+  const pose = createPoseSolver()(newPose(), frame, g.kicker, minute, actor.physique!.seed)
+  const ball = new Vector3(frame.ball.x, frame.ball.z + 0.16, frame.ball.y)
+  return { actor, pose, ball }
+}
+
+test('a testa encontra a bola no ápice do salto e os pés voltam ao solo', () => {
+  for (const heightCm of [166, 196]) {
+    const g = startArcade(match, catalog, 7)
+    g.kicker = g.owner
+    g.owner = -1
+    g.contact = 'header'
+    const p = g.players[g.kicker]
+    p.heightCm = heightCm
+    p.jumpAt = g.tick = 10
+    p.jumpHeight = 0.44
+    const { actor, pose, ball } = sampleTouch(g)
+    assert.equal(actor.physique?.height, heightCm)
+    assert.equal(actor.strike, undefined)
+    const gap = new Vector3().applyMatrix4(pose.head).distanceTo(ball)
+    assert.ok(gap > 0.17 && gap < 0.29)
+    for (const l of pose.limbs) assert.ok(l.ankle.clone().applyMatrix4(pose.body).y > 0.42)
+    g.tick += 8
+    g.flight = 8
+    const landed = sampleTouch(g)
+    assert.equal(landed.actor.jump, undefined)
+    for (const l of landed.pose.limbs)
+      assert.ok(l.ankle.clone().applyMatrix4(landed.pose.body).y < 0.12)
+  }
+})
+
+test('o carrinho estende uma perna, apoia a mão e termina em pé', () => {
+  const g = startArcade(match, catalog, 7)
+  g.kicker = g.owner
+  g.owner = -1
+  g.contact = 'slide'
+  const p = g.players[g.kicker]
+  p.slideAt = 0
+  for (const tick of [3, 7, 12]) {
+    g.tick = tick
+    const { actor, pose, ball } = sampleTouch(g)
+    assert.equal(actor.strike, undefined)
+    assert.ok(new Vector3().applyMatrix4(pose.body).y < 0.24)
+    assert.ok(pose.limbs.some((l) => l.wrist.clone().applyMatrix4(pose.body).y < 0.19))
+    assert.ok(pose.limbs.some((l) => {
+      const toe = new Vector3(0, -0.04, 0.21).applyQuaternion(l.boot).add(l.ankle).applyMatrix4(pose.body)
+      return toe.distanceTo(ball) < 0.18 && l.hip.distanceTo(l.ankle) > 0.9
+    }))
+    for (const l of pose.limbs) {
+      assert.ok(Math.abs(l.hip.distanceTo(l.knee) - 0.456) < 1e-5)
+      assert.ok(Math.abs(l.elbow.distanceTo(l.wrist) - 0.262) < 1e-5)
+    }
+  }
+  g.tick = 22
+  g.flight = 10
+  const standing = sampleTouch(g)
+  assert.equal(standing.actor.slideTime, undefined)
+  assert.ok(new Vector3().applyMatrix4(standing.pose.body).y > 0.78)
+})
+
+test('o lançamento tem balanço de chute próprio, sem confundir com o cabeceio', () => {
+  const g = startArcade(match, catalog, 7)
+  stepArcade(g, [{ ...move, action: 'lob' }, idle])
+  const lofted = sampleTouch(g)
+  assert.ok(lofted.actor.strike?.lofted)
+  delete g.contact
+  assert.notDeepEqual(lofted.pose.torso, sampleTouch(g).pose.torso)
+})
 
 test('a câmera muda de lado sem espelhar o campo nem editar os dados oficiais', () => {
   const g = startArcade(match, catalog, 7)

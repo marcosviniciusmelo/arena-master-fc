@@ -144,3 +144,67 @@ test('altura altera o alcance e o peso ajusta o porte sem mudar a estatura', () 
   assert.equal(athleteProfile('legacy', undefined, false).build, 1)
   assert.equal(athleteProfile('legacy', undefined, false).side, 0)
 })
+
+test('o pé de apoio fica no mesmo ponto ao correr, recuar ou marcar de lado', () => {
+  for (const yaw of [0, 1.38, -2.47]) {
+    for (const angle of [0, Math.PI, Math.PI / 2, -Math.PI / 2, 0.8]) {
+      for (const speed of [1.5, 3.7, 7.8]) {
+        const f = action(81),
+          a = f.actors[0]
+        const ux = Math.sin(yaw + angle),
+          uy = Math.cos(yaw + angle)
+        const radius = 0.132 + 0.033 * speed
+        a.physique = athleteProfile('runner', { heightCm: 191, weightKg: 97 } as Player, false)
+        Object.assign(a, { heading: yaw, vx: ux * speed, vy: uy * speed, metresPerRadian: radius })
+        f.ball = { x: 33, y: 50, z: 0 }
+        const plant = (phase: number) => {
+          a.stride = phase
+          a.x = 13 + ux * radius * phase
+          a.y = 34 + uy * radius * phase
+          solve(pose, f, 0, 2.7 + (phase * radius) / speed, 81)
+          const boot = pose.limbs[1]
+          return new Vector3(0, -0.086, 0).applyQuaternion(boot.boot).add(boot.ankle).applyMatrix4(pose.body)
+        }
+        const before = plant(-0.14),
+          after = plant(0.14)
+        assert.ok(Math.abs(before.y) < 0.003)
+        assert.ok(after.distanceTo(before) < 0.002, JSON.stringify({ yaw, angle, speed, before, after }))
+      }
+    }
+  }
+})
+
+test('ao mudar o sentido do passo lateral a perna avança sem cruzar a de apoio', () => {
+  const f = action(7),
+    a = f.actors[0]
+  f.ball = { x: 13, y: 39, z: 0 }
+  for (const sign of [-1, 1]) {
+    Object.assign(a, { heading: 0, vx: sign * 3.5, vy: 0, metresPerRadian: 0.24 })
+    let backStep = 0
+    for (let i = 0; i < 72; i++) {
+      a.stride = (i * Math.PI) / 36
+      solve(pose, f, 0, 2 + i / 72, 7)
+      const [left, right] = pose.limbs
+      assert.ok(left.ankle.x < 0 && right.ankle.x > 0)
+      assert.ok(left.knee.x < right.knee.x)
+      assert.ok(Math.abs(right.ankle.z) < 0.005)
+      if (i === 18) backStep = right.ankle.x
+      if (i === 54) assert.ok((right.ankle.x - backStep) * sign > 0.24)
+    }
+  }
+})
+
+test('a freada baixa o quadril, endireita o tronco e abre os braços para equilibrar', () => {
+  const f = action(22),
+    a = f.actors[0]
+  Object.assign(a, { vx: 0, vy: 5, heading: 0, acceleration: 1 })
+  f.ball = { x: 13, y: 49, z: 0 }
+  const start = solve(newPose(), f, 0, 2.65, 22)
+  a.acceleration = -1
+  const brake = solve(newPose(), f, 0, 2.65, 22)
+  const lean = (p: typeof pose) => new Vector3(0, 1, 0).transformDirection(p.torso).z
+  const arms = (p: typeof pose) => p.limbs[1].elbow.x - p.limbs[0].elbow.x
+  assert.ok(brake.body.elements[13] < start.body.elements[13] - 0.04)
+  assert.ok(lean(brake) < lean(start) - 0.14)
+  assert.ok(arms(brake) > arms(start) + 0.05)
+})

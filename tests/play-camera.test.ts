@@ -157,3 +157,36 @@ test('Trocar para um jogador distante reenquadra o campo sem pular no primeiro q
   for (let n = 0; n < 30; n++) final = follow(pass, 0, 1.8, 'tv', 1 / 60)
   assert.ok(final.aim[0] > start.aim[0] + 3)
 })
+
+test('a câmera acompanha o arco e mantém a disputa à vista antes do cabeceio', () => {
+  for (const side of sides)
+    for (const aspect of [0.62, 2.17])
+      for (const mode of modes) {
+        const camera = createPlayCamera()
+        const target = { x: side ? 12 : 93, y: side ? 28 : 40 }
+        const fromX = side ? 24 : 81
+        const fromY = side ? 56 : 12
+        const dt = 1 / 60
+        camera(frame(fromX, fromY), side, aspect, mode, dt)
+        for (let n = 1; n <= 100; n++) {
+          const u = n / 100
+          const sample = frame(
+            fromX + (target.x - fromX) * u,
+            fromY + (target.y - fromY) * u,
+            1.9 * u + 13.6 * u * (1 - u),
+          )
+          const rig = camera(sample, side, aspect, mode, dt, target)
+          const spot = project(rig, aspect)
+          const ball = spot(sample.ball.x, sample.ball.y, sample.ball.z)
+          const head = spot(target.x, target.y, 1.94)
+          const foot = spot(target.x, target.y, 0)
+          assert.ok(Math.max(Math.abs(ball.x), Math.abs(ball.y)) < 0.94)
+          if (n >= 55) {
+            assert.ok(
+              Math.max(Math.abs(head.x), Math.abs(head.y), Math.abs(foot.y)) < 0.79,
+              JSON.stringify({ aspect, side, mode, n, head, foot }),
+            )
+          }
+        }
+      }
+})

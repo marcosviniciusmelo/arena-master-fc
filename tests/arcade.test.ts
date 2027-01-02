@@ -246,3 +246,266 @@ test('gol é avaliado no instante em que a bola cruza a linha', () => {
   assert.deepEqual(g.score, [1, 0])
   assert.ok(g.ball.y < 37.66)
 })
+
+const lob: Pad = { ...idle, action: 'lob', power: 0.5 }
+const header: Pad = { ...idle, action: 'header', y: 1 }
+const slide: Pad = { ...idle, action: 'slide' }
+
+function wing(side: 0 | 1 = 0) {
+  const g = startArcade(match, catalog, 32, side ? HALF_TICKS : 0)
+  const own = g.owner
+  const target = side * 11 + 10
+  for (const [i, p] of g.players.entries()) {
+    if (p.depth < 0) continue
+    const x = i === own ? 81 : i === target ? 90 : 20 + i
+    p.x = side ? 105 - x : x
+    p.y = i === own ? 12 : i === target ? 34 : 56
+  }
+  stepArcade(g, side ? [idle, lob] : [lob, idle])
+  assert.equal(g.receiver, target)
+  assert.equal(g.contact, 'lob')
+  assert.equal(g.events.at(-1)?.type, 'cross')
+  assert.ok(g.aerial)
+  return g
+}
+
+test('lançamento pela ponta tem arco e permite finalizar de cabeça de ambos os lados', () => {
+  for (const side of [0, 1] as const) {
+    const g = wing(side)
+    const receiver = g.receiver
+    const a = g.aerial!
+    assert.ok(a.at - g.tick >= 20)
+    const vy = g.ball.vy
+    stepArcade(g, side ? [idle, header] : [header, idle])
+    assert.equal(g.aerial?.bids[side]?.index, receiver)
+    assert.equal(g.ball.vy, vy)
+    run(g, a.at - g.tick - 4, idle, idle)
+    assert.ok(g.ball.z > a.z && g.ball.vz < 0)
+    assert.equal(g.players[receiver].jumpAt, a.at)
+    const resumed: Arcade = JSON.parse(JSON.stringify(g))
+    for (const current of [g, resumed]) {
+      run(current, 4, idle, idle)
+      assert.equal(current.aerial, undefined)
+      assert.equal(current.kicker, receiver)
+      assert.equal(current.contact, 'header')
+      assert.equal(current.lastTouchId, current.players[receiver].id)
+      assert.equal(current.shooting, true)
+      assert.ok(Math.abs(current.ball.z - a.z) < 0.001)
+      assert.ok(current.ball.vx * (side ? -1 : 1) > 10)
+      assert.ok(current.ball.vy > 0)
+      assert.equal(current.events.at(-1)?.type, 'shot')
+      run(current, 9, idle, idle)
+      assert.equal(current.players[receiver].jumpAt, undefined)
+    }
+    assert.deepEqual(g, resumed)
+  }
+})
+
+test('um zagueiro em posição disputa o cruzamento e pode afastar de cabeça', () => {
+  const g = wing()
+  const original = g.receiver
+  const a = g.aerial!
+  const defender = 15
+  Object.assign(g.players[defender], { x: a.x + 0.33, y: a.y, heightCm: 197, skill: 1 })
+  Object.assign(g.players[original], { heightCm: 171, skill: 0.5, stamina: 0.25 })
+  stepArcade(g, [header, header])
+  assert.deepEqual(
+    g.aerial!.bids.map((b) => b?.index),
+    [original, defender],
+  )
+  run(g, a.at - g.tick, idle, idle)
+  assert.equal(g.contact, 'header')
+  assert.equal(g.kicker, defender)
+  assert.equal(g.possession, 1)
+  assert.equal(g.shooting, false)
+  assert.ok(g.ball.vx < 0)
+})
+
+test('apertar cabeceio não teletransporta um jogador distante e não vira chute no chão', () => {
+  const g = wing()
+  const a = g.aerial!
+  g.players[g.receiver].x = 36
+  stepArcade(g, [header, header])
+  run(g, a.at - g.tick, idle, idle)
+  assert.equal(g.aerial, undefined)
+  assert.notEqual(g.contact, 'header')
+  assert.equal(g.shooting, false)
+  assert.ok(g.players.every((p) => p.jumpAt === undefined))
+  const kickoff = startArcade(match, catalog, 325)
+  stepArcade(kickoff, [header, idle])
+  assert.ok(kickoff.owner >= 0)
+  assert.equal(kickoff.shooting, false)
+})
+
+test('a IA cruza para um companheiro livre e cabeceia sem comando humano', () => {
+  const g = startArcade(match, catalog, 12)
+  const receiver = 10
+  g.held = 9
+  Object.assign(g.players[g.owner], { x: 87, y: 13 })
+  Object.assign(g.players[receiver], { x: 92, y: 34 })
+  for (const p of g.players) if (p.side === 1 && p.depth >= 0) p.x = 42
+  stepArcade(g, [null, idle])
+  assert.equal(g.contact, 'lob')
+  assert.equal(g.receiver, receiver)
+  run(g, g.aerial!.at - g.tick, null, idle)
+  assert.equal(g.contact, 'header')
+  assert.equal(g.kicker, receiver)
+  assert.ok(g.shooting)
+})
+
+function slidePlay() {
+  const g = startArcade(match, catalog, 10)
+  const p = g.players[g.selected[1]]
+  p.x = g.ball.x + 3.5
+  p.y = g.ball.y
+  g.held = 11
+  return { g, p }
+}
+
+test('carrinho exige contato, toca a bola para frente e precisa de recuperação', () => {
+  const { g, p } = slidePlay()
+  const first = g.owner
+  stepArcade(g, [idle, slide])
+  assert.equal(p.slideAt, 1)
+  assert.equal(g.owner, first)
+  assert.ok(p.vx < 0 && p.stamina < 1)
+  for (let n = 0; n < 12 && g.owner === first; n++) stepArcade(g, [idle, slide])
+  assert.equal(g.contact, 'slide')
+  assert.equal(g.owner, -1)
+  assert.equal(g.possession, 1)
+  assert.equal(g.lastTouchId, p.id)
+  assert.equal(g.events.at(-1)?.type, 'tackle')
+  assert.ok(g.ball.vx < 0)
+  assert.equal(p.slideAt, 1)
+  run(g, 23 - g.tick, idle, idle)
+  assert.equal(p.slideAt, undefined)
+  assert.ok(p.recovery > 0)
+})
+
+test('carrinho fora da direção não rouba a bola nem muda de rumo durante o deslize', () => {
+  const { g, p } = slidePlay()
+  const y = p.y
+  stepArcade(g, [idle, { ...slide, y: 1 }])
+  run(g, 12, idle, { ...slide, x: -1 })
+  assert.equal(g.possession, 0)
+  assert.equal(g.events.length, 0)
+  assert.equal(p.slideAt, 1)
+  assert.ok(p.y > y + 2.8)
+  assert.equal(p.heading, 0)
+})
+
+test('o carrinho intercepta um passe rasteiro e deixa passar uma bola alta', () => {
+  for (const high of [false, true]) {
+    const { g, p } = slidePlay()
+    g.kicker = g.owner
+    g.owner = -1
+    p.x = g.ball.x + 7.7
+    Object.assign(g.ball, { vx: 20, z: high ? 2 : 0, vz: 0 })
+    stepArcade(g, [idle, slide])
+    run(g, 4, idle, idle)
+    assert.equal(g.contact, high ? undefined : 'slide')
+    assert.equal(g.possession, high ? 0 : 1)
+  }
+})
+
+test('a IA domina o lançamento sem pressão no meio e conserva a posse', () => {
+  const g = startArcade(match, catalog, 91)
+  for (const p of g.players) if (p.side === 1) p.x = 94
+  stepArcade(g, [lob, idle])
+  const receiver = g.receiver
+  assert.ok(g.aerial)
+  run(g, g.aerial.at - g.tick, null, idle)
+  assert.notEqual(g.contact, 'header')
+  assert.equal(g.players[receiver].jumpAt, undefined)
+  run(g, 3, null, idle)
+  assert.equal(g.owner, receiver)
+})
+
+test('a troca cancela o salto agendado e aplica a altura do reserva', () => {
+  const g = wing()
+  const i = g.receiver
+  const at = g.aerial!.at
+  stepArcade(g, [header, idle])
+  run(g, at - g.tick - 4, idle, idle)
+  const p = g.players[i]
+  assert.equal(p.jumpAt, at)
+  substituteRunner(g, 0, p.id, { ...catalog.get(p.id)!, id: 'reserve', heightCm: 193 }, '4-3-3')
+  assert.equal(p.heightCm, 193)
+  assert.equal(p.jumpAt, undefined)
+  assert.equal(g.aerial!.bids[0], null)
+  run(g, 4, idle, idle)
+  assert.notEqual(g.contact, 'header')
+})
+
+test('a inversão de corrida freia o corpo, gira sem saltos e retoma o controle', () => {
+  const g = startArcade(match, catalog, 11)
+  const p = g.players[g.owner]
+  p.x = 34
+  const runFast = { ...move, sprint: true }
+  run(g, 14, runFast, idle)
+  assert.ok(p.vx > 8)
+  const peak = p.x
+  let closest = Infinity
+  for (let i = 0; i < 20; i++) {
+    const before = p.heading
+    stepArcade(g, [{ ...runFast, x: -1 }, idle])
+    assert.ok(Math.abs(p.heading - before) < 0.6)
+    assert.ok(Math.hypot(g.ball.x - p.x, g.ball.y - p.y) < 0.87)
+    if (i === 0) assert.ok(p.vx > 0 && p.x > peak)
+    closest = Math.min(closest, Math.abs(p.vx))
+  }
+  assert.ok(closest < 0.75)
+  assert.ok(p.x < peak && p.vx < -7.7 && Math.sin(p.heading) < -0.99)
+  run(g, 10, idle, idle)
+  assert.equal(p.vx, 0)
+  const phase = p.stride
+  run(g, 4, idle, idle)
+  assert.equal(p.stride, phase)
+})
+
+test('o marcador recua de frente para a bola e vira para correr quando o usuário acelera', () => {
+  const g = startArcade(match, catalog, 51)
+  const i = g.selected[1]
+  g.switchLock[1] = 60
+  const p = g.players[i]
+  p.x = g.ball.x + 3.4
+  p.y = g.ball.y
+  const start = p.x
+  run(g, 11, idle, move)
+  assert.ok(p.x > start + 1 && p.vx > 3)
+  assert.ok(Math.sin(p.heading) < -0.95)
+  run(g, 13, idle, { ...move, sprint: true })
+  assert.ok(p.vx > 7.8)
+  assert.ok(Math.sin(p.heading) > 0.95)
+})
+
+test('um jogador mais alto cobre a mesma distância com menos passadas', () => {
+  const travel = (heightCm: number) => {
+    const g = startArcade(match, catalog, 96)
+    const p = g.players[g.owner]
+    p.heightCm = heightCm
+    const before = p.stride
+    run(g, 12, move, idle)
+    return { x: p.x, phase: p.stride - before }
+  }
+  const short = travel(164),
+    tall = travel(194)
+  assert.equal(tall.x, short.x)
+  assert.ok(short.phase > tall.phase * 1.12)
+})
+
+test('os dois atacantes sem bola abrem opções distintas para um cruzamento', () => {
+  const g = startArcade(match, catalog, 13)
+  const carrier = g.players[g.owner]
+  carrier.x = 81
+  carrier.y = 9
+  const near = g.players[8],
+    far = g.players[10]
+  Object.assign(near, { x: 83, y: 26 })
+  Object.assign(far, { x: 83, y: 46 })
+  for (const p of g.players) if (p.side === 1 && p.depth >= 0) p.x = 59
+  run(g, 16, idle, idle)
+  assert.equal(g.players[g.owner], carrier)
+  assert.ok(near.x > 85 && far.x > 84)
+  assert.ok(near.y > 26 && far.y < 46 && far.y - near.y > 6)
+})

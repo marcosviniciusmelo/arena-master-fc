@@ -22,6 +22,7 @@ type Frame = {
   tick: number
   score: number[]
   possession: Side
+  aerial: boolean
   runner: string
   stamina: number
   goal?: string
@@ -35,6 +36,7 @@ function frame(g: Arcade, side: Side, rival: boolean): Frame {
     tick: g.tick,
     score: [...g.score],
     possession: g.possession,
+    aerial: !!g.aerial,
     runner: actor.id,
     stamina: Math.round(actor.stamina * 100) / 100,
     goal: g.restart > 0 ? g.events.findLast((e) => e.type === 'goal')?.player : undefined,
@@ -116,6 +118,7 @@ export function usePlaySession({
         next.rival !== shownHud.rival ||
         next.stamina !== shownHud.stamina ||
         next.possession !== shownHud.possession ||
+        next.aerial !== shownHud.aerial ||
         next.score[0] !== shownHud.score[0] ||
         next.score[1] !== shownHud.score[1]
       ) {

@@ -1,4 +1,5 @@
 import type { Arcade, Side } from '@/lib/arcade'
+import { strideLength } from '@/lib/locomotion'
 import { keepers, uniforms, type Kit } from './footballer'
 
 type Ink = CanvasRenderingContext2D
@@ -232,48 +233,199 @@ function goal(c: Ink, P: Project, x: number) {
 // Stylized figures, with no dependency on photos or the player identity.
 const skin = ['#c88a64', '#fac598', '#8a513f', '#efac7c', '#714737', '#cb875c']
 const hair = ['#28191c', '#4c302a', '#291d22', '#d4a363', '#1c1620']
-type Pose = Point & { heading: number; stride: number; kick: number; dive: number }
-function player(c: Ink, p: Screen, a: Pose, r: Runner, index: number, mirrored: boolean, kit: Kit) {
+type Pose = Point & {
+  heading: number
+  stride: number
+  kick: number
+  dive: number
+  vx: number
+  vy: number
+  trailX: number
+  trailY: number
+}
+function ease(t: number) {
+  const x = clamp(t, 0, 1)
+  return x * x * (3 - 2 * x)
+}
+function player(
+  c: Ink,
+  p: Screen,
+  a: Pose,
+  r: Runner,
+  index: number,
+  mirrored: boolean,
+  kit: Kit,
+  tick: number,
+  lob: boolean,
+) {
   const tone = skin[index % skin.length]
   const s = clamp(p.s * 1.06, 9.5, 21)
   const direction = a.heading + (mirrored ? Math.PI : 0)
   const fx = Math.sin(direction),
     fy = Math.cos(direction)
-  const speed = clamp(Math.hypot(r.vx, r.vy) / 6.2, 0, 1)
-  const kick = a.kick
-  const swing = Math.sin(a.stride) * speed
+  // A defender can face the ball while shuffling or backing up. Resolve
+  // velocity in the same local axes used by joint(), including the away view.
+  const pace = Math.hypot(a.vx, a.vy)
+  const sign = mirrored ? -1 : 1
+  const inverse = sign / Math.max(0.01, pace)
+  const forward = (fx * a.vx + fy * a.vy) * inverse
+  const across = (fy * a.vx - fx * a.vy) * inverse
+  const speed = ease(pace / 8)
+  const moving = ease(pace / 1.5)
+  const effort = moving * (0.28 + 0.72 * speed)
+  // Use the same interpolated match clock as the ball. The leading foot
+  // retracts first, leaving time to plant it and push the body upright.
+  let slide = 0,
+    extend = 0,
+    air = 0,
+    bend = 0,
+    nod = 0
+  if (r.slideAt != null) {
+    const t = tick - r.slideAt
+    slide = ease(t / 4) * ease((22 - t) / 7)
+    extend = ease(t / 3) * ease((17 - t) / 5)
+  } else if (r.jumpAt != null) {
+    const t = tick - r.jumpAt
+    // Compress at take-off and on landing, leading with the chest at contact.
+    air = Math.max(0, 1 - (t / (t < 0 ? 4.5 : 5.5)) ** 2)
+    bend = ease((t + 6) / 1.5) * ease((-3 - t) / 1.5) + ease((t - 4) / 1.5) * ease((8 - t) / 2.5)
+    nod = ease((t + 2) / 2.5) * ease((4 - t) / 3.5)
+  }
+  const run = 1 - Math.max(slide, extend, air, bend)
+  const kick = a.kick * run
   const dive = mirrored ? -a.dive : a.dive
-  const bob = 0.068 * Math.abs(swing) + 0.17 * Math.abs(dive)
-  const lean = 0.17 * speed - 0.1 * kick
+  const rise = air * (r.jumpHeight ?? 0.38)
+  const bob = 0.17 * Math.abs(dive) + rise
+  const gait = run * (1 - kick) * (1 - Math.abs(dive))
+  const phase = Math.sin(a.stride)
+  const swing = Math.cos(a.stride)
+  // The supporting foot travels opposite the hips. Match the centre of its
+  // stroke to the metres per radian used in the simulation.
+  const step = gait * moving * strideLength(pace, r.heightCm ?? 180, forward) * clamp(p.s / s, 0.76, 1.08)
+  const stepF = step * phase * (1 + 0.15 * phase * phase) * forward
+  const stepL = clamp(step * across, -0.26, 0.26) * phase
+  const shuffle = Math.abs(across) * moving * gait
+  const pump = effort * gait * phase * forward
+
+  // Two velocity filters produce a continuous hint of acceleration even
+  // between 20 Hz snapshots. An outside arm opens for balance on a cut.
+  const ax = sign * (a.vx - a.trailX)
+  const ay = sign * (a.vy - a.trailY)
+  const drive = gait * clamp((ax * fx + ay * fy) * 0.51, -1, 1)
+  const bank = gait * clamp((ax * fy - ay * fx) * 0.51, -1, 1)
+  const brake = Math.max(0, -drive)
+  const lean = (0.2 * forward * speed + 0.042 * moving) * gait + 0.14 * drive - (lob ? 0.24 : 0.1) * kick
+  const weight = 0.16 * bank + 0.13 * across * effort * gait - 0.036 * swing * effort * gait
+  const breath = moving < 1 ? 0.014 * Math.sin(tick * 0.115 + index * 1.9) * (1 - moving) : 0
+  const bounce = gait * (breath + effort * (0.093 * phase * phase - 0.032))
+  const drop = 0.76 * slide + 0.18 * bend + 0.1 * brake + 0.075 * shuffle - bounce
+  const tilt = -0.83 * slide - 0.18 * air + 0.47 * nod + 0.2 * bend
+  const stature = clamp((r.heightCm ?? 182) / 182, 0.93, 1.08)
   function joint(f: number, l: number, h: number) {
     const x = f * fx + l * fy
     const y = f * fy - l * fx + dive * h * 0.81
-    return { x: p.x + x * s, y: p.y + (0.58 * y - h * (1 - Math.abs(dive) * 0.48) - bob) * s }
+    return { x: p.x + x * s, y: p.y + (0.58 * y - h * stature * (1 - Math.abs(dive) * 0.48) - bob) * s }
   }
-  const pelvis = joint(0, 0, 1.02),
-    shoulder = joint(lean, 0, 1.71)
+  function torso(f: number, l: number, h: number) {
+    const up = h - 1
+    return joint(
+      f + tilt * up - l * pump * 0.23,
+      l + weight * up,
+      h - drop - slide * up * 0.48 - l * bank * 0.17,
+    )
+  }
+  const pelvis = torso(0, 0, 1.02),
+    shoulder = torso(lean, 0, 1.71)
   const leg = (side: number) => {
-    const reach = side > 0 ? kick * 0.91 : 0
-    // Stagger the boots at rest so a side-on silhouette still reads as two feet.
-    const swingOut = (swing + (1 - speed) * 0.38) * side
-    const lift = speed * 0.49 * Math.max(0, -Math.cos(a.stride) * side)
-    const hip = joint(0, 0.155 * side, 1)
-    const knee = joint(0.12 + 0.3 * swingOut + reach * 0.27, side * 0.17, 0.56 + 0.18 * lift + 0.23 * reach)
-    const ankle = joint(0.53 * swingOut - 0.32 * lift + reach, 0.17 * side, 0.1 + lift + 0.59 * reach)
-    const toe = joint(0.53 * swingOut - 0.32 * lift + 0.16 + reach, 0.17 * side, 0.055 + lift + 0.71 * reach)
+    const lead = side > 0
+    const reach = lead ? kick * 0.91 : 0
+    const travel = side * (stepF + (1 - moving) * 0.18 * gait)
+    const lift =
+      gait * effort * (0.49 - 0.21 * shuffle) * ease((swing * side + speed * 0.24) / (1 + speed * 0.24))
+    const stretched = lead ? extend : 0
+    const folded = slide * (1 - stretched)
+    const tuck = 0.22 * bend + air * (lead ? 0.24 : -0.22)
+    const kneeF =
+      0.12 +
+      0.48 * travel +
+      lift * 0.28 +
+      0.11 * brake +
+      0.06 * shuffle +
+      reach * 0.27 +
+      0.38 * stretched +
+      0.27 * folded +
+      tuck
+    const kneeDrop = 0.38 * stretched + 0.09 * folded + 0.08 * bend + 0.05 * brake + 0.04 * shuffle
+    const kneeH = 0.56 + 0.18 * lift + 0.23 * reach - kneeDrop + (lead ? 0.2 * air : 0)
+    const bootF =
+      travel - 0.42 * lift * forward + reach + 1.01 * stretched + 0.19 * folded - air * (lead ? 0.02 : 0.47)
+    const bootH = lift + (lob ? 0.79 : 0.59) * reach + (lead ? 0.35 : 0.15) * air
+    const spread = (0.17 + 0.26 * folded + 0.17 * shuffle + 0.06 * brake + stepL) * side
+    const kneeL = 0.53 * spread + 0.08 * side + weight * 0.2
+    const hip = torso(0, 0.155 * side, 1)
+    const knee = joint(kneeF, kneeL, kneeH)
+    const ankle = joint(bootF, spread, 0.1 + bootH)
+    const toe = joint(
+      bootF + 0.16,
+      spread + 0.058 * shuffle * side,
+      0.055 + bootH + 0.12 * (reach + stretched) - 0.14 * lift,
+    )
     segment(c, knee, ankle, '#132038', s * 0.245)
     segment(c, knee, ankle, kit.socks, s * 0.185)
     segment(c, hip, knee, tone, s * 0.268)
-    segment(c, hip, joint(0.075 + 0.16 * swingOut, 0.16 * side, 0.79), kit.shorts, s * 0.34)
+    segment(
+      c,
+      hip,
+      joint(kneeF * 0.5, (0.155 * side + kneeL) * 0.5, (1 - drop + kneeH) * 0.5),
+      kit.shorts,
+      s * 0.34,
+    )
     segment(c, ankle, toe, index % 3 ? '#10152a' : '#fff5dc', s * 0.19)
   }
   const arm = (side: number) => {
-    const top = joint(lean, 0.31 * side, 1.7)
-    const elbow = joint(lean - 0.14 - 0.26 * swing * side, 0.45 * side, 1.39 + 0.14 * speed + 0.25 * kick)
+    const top = torso(lean, 0.31 * side, 1.7)
+    const brace = side < 0
+    const balance = -air * side
+    const open = 0.15 * shuffle + 0.12 * brake + 0.21 * Math.max(0, -bank * side)
+    const armDrive = pump * side
+    const armHeight = effort * gait + speed * run * Math.abs(dive)
+    const counter = shuffle * phase * across * side
+    const elbow = joint(
+      lean -
+        0.14 -
+        0.29 * armDrive -
+        0.08 * counter +
+        slide * (brace ? -0.57 : -0.18) +
+        nod * 0.2 +
+        0.24 * balance,
+      (0.45 + open + 0.25 * air) * side + 0.42 * weight,
+      1.39 +
+        0.14 * armHeight -
+        0.05 * armDrive +
+        0.055 * counter +
+        0.25 * kick -
+        drop -
+        slide * (brace ? 0.22 : 0) +
+        0.3 * air,
+    )
+    const wristH =
+      1.14 +
+      0.39 * armHeight -
+      0.22 * armDrive +
+      open * 0.48 +
+      0.11 * counter +
+      0.22 * kick +
+      0.66 * Math.abs(dive)
     const wrist = joint(
-      lean + 0.1 - 0.45 * swing * side,
-      (0.48 + 0.23 * kick) * side,
-      1.14 + 0.42 * speed + 0.22 * kick + 0.66 * Math.abs(dive),
+      lean +
+        0.1 -
+        0.49 * armDrive -
+        0.17 * counter +
+        slide * (brace ? -0.97 : -0.05) +
+        0.17 * nod +
+        0.46 * balance,
+      (0.48 + 1.44 * open + 0.23 * kick + 0.39 * air) * side + 0.32 * weight,
+      wristH - drop + 0.68 * air + slide * (brace ? -0.28 : 0.29),
     )
     segment(c, elbow, wrist, tone, s * 0.172)
     segment(c, top, elbow, '#132038', s * 0.26)
@@ -286,27 +438,27 @@ function player(c: Ink, p: Screen, a: Pose, r: Runner, index: number, mirrored: 
   leg(-back)
   segment(c, pelvis, shoulder, '#0a193198', s * 0.79)
   segment(c, pelvis, shoulder, kit.shorts, s * 0.69)
-  segment(c, joint(0.02, 0, 1.22), shoulder, kit.shirt, s * 0.69)
+  segment(c, torso(0.02, 0, 1.22), shoulder, kit.shirt, s * 0.69)
   if (kit.stripe) {
     if (kit.pattern === 'band' || kit.pattern === 'hoops') {
-      segment(c, joint(lean, -0.22, 1.5), joint(lean, 0.22, 1.5), kit.stripe, s * 0.13)
+      segment(c, torso(lean, -0.22, 1.5), torso(lean, 0.22, 1.5), kit.stripe, s * 0.13)
       if (kit.pattern === 'hoops')
-        segment(c, joint(0, -0.22, 1.18), joint(0, 0.22, 1.18), kit.stripe, s * 0.13)
+        segment(c, torso(0, -0.22, 1.18), torso(0, 0.22, 1.18), kit.stripe, s * 0.13)
     } else {
       const offset = kit.pattern ? 0.14 : 0
       segment(
         c,
-        joint(0.02, offset, 1.22),
-        joint(lean, kit.pattern === 'sash' ? -offset : offset, 1.71),
+        torso(0.02, offset, 1.22),
+        torso(lean, kit.pattern === 'sash' ? -offset : offset, 1.71),
         kit.stripe,
         s * 0.2,
       )
     }
   }
-  segment(c, joint(lean, -0.27, 1.76), joint(lean, 0.27, 1.76), kit.trim, s * 0.19)
+  segment(c, torso(lean, -0.27, 1.76), torso(lean, 0.27, 1.76), kit.trim, s * 0.19)
   arm(-back)
-  if (s >= 11.5 && Math.abs(fy) > 0.4) {
-    const badge = joint(lean * 0.6, 0, 1.29)
+  if (slide < 0.4 && s >= 11.5 && Math.abs(fy) > 0.4) {
+    const badge = torso(lean * 0.6, 0, 1.29)
     c.fillStyle = kit.trim
     c.font = '900 ' + Math.round(s * 0.46) + 'px Arial, sans-serif'
     c.textAlign = 'center'
@@ -316,7 +468,7 @@ function player(c: Ink, p: Screen, a: Pose, r: Runner, index: number, mirrored: 
     c.strokeText(number, badge.x, badge.y + s * 0.13)
     c.fillText(number, badge.x, badge.y + s * 0.13)
   }
-  const head = joint(lean + 0.045, 0, 2.14)
+  const head = torso(lean + 0.045 + 0.17 * nod, 0, 2.14 - 0.08 * nod)
   spot(c, head.x, head.y, s * 0.317, s * 0.34, '#20183196')
   spot(c, head.x, head.y, s * 0.275, s * 0.3, tone)
   spot(
@@ -327,9 +479,10 @@ function player(c: Ink, p: Screen, a: Pose, r: Runner, index: number, mirrored: 
     s * (0.197 - fy * 0.046),
     hair[index % hair.length],
   )
+  return rise + 2.14 * (stature - 1) - drop
 }
 
-function marker(c: Ink, p: Screen, top: boolean) {
+function marker(c: Ink, p: Screen, top: boolean, lift = 0) {
   const s = clamp(p.s * 1.06, 9.5, 21)
   if (top) {
     c.beginPath()
@@ -337,7 +490,7 @@ function marker(c: Ink, p: Screen, top: boolean) {
     c.strokeStyle = lime
     c.lineWidth = clamp(s * 0.15, 1.75, 3)
     c.stroke()
-    const y = p.y - s * 2.82
+    const y = p.y - s * (2.82 + lift)
     shape(
       c,
       '#101c24e3',
@@ -368,16 +521,26 @@ function marker(c: Ink, p: Screen, top: boolean) {
 }
 
 // A long pass can switch control before the camera reaches its receiver.
-function indicator(c: Ink, p: Screen, w: number, h: number) {
+function indicator(c: Ink, p: Screen, w: number, h: number, lift: number) {
   const x = clamp(p.x, 18, w - 18)
   const y = clamp(p.y, h > 250 ? 74 : 38, h - 24)
-  if (p.x === x && p.y === y) return marker(c, p, true)
+  if (p.x === x && p.y === y) return marker(c, p, true, lift)
   c.save()
   c.translate(x, y)
   c.rotate(Math.atan2(p.y - y, p.x - x))
   spot(c, 0, 0, 12, 12, '#0b2038df')
   shape(c, lime, { x: 7, y: 0 }, { x: -5, y: -7 }, { x: -3, y: 0 }, { x: -5, y: 7 })
   c.restore()
+}
+
+// The ring closes on the projected header, behind the athletes.
+function aerialTarget(c: Ink, p: Screen, ticksLeft: number) {
+  const radius = clamp(p.s * (0.86 + 0.68 * ease(ticksLeft / 24)), 8, 29)
+  c.beginPath()
+  c.ellipse(p.x, p.y, radius, radius * 0.63, 0, 0, tau)
+  c.strokeStyle = '#fff9c2be'
+  c.lineWidth = 1.6
+  c.stroke()
 }
 
 function football(c: Ink, P: Project, b: Point & { z: number }, v: Arcade['ball'], turn: number) {
@@ -387,7 +550,7 @@ function football(c: Ink, P: Project, b: Point & { z: number }, v: Arcade['ball'
   spot(c, base.x + radius * 0.4, base.y + radius * 0.28, radius * 1.08, radius * 0.57, '#02172998')
   const speed = Math.hypot(v.vx, v.vy)
   if (speed > 10) {
-    const tail = P(b.x - v.vx * 0.11, b.y - v.vy * 0.11, b.z + 0.33)
+    const tail = P(b.x - v.vx * 0.11, b.y - v.vy * 0.11, Math.max(0, b.z - v.vz * 0.11) + 0.33)
     segment(c, tail, p, '#fffde254', radius * 0.95)
   }
   spot(c, p.x, p.y, radius + 1.1, radius + 1.1, '#17283b')
@@ -416,7 +579,8 @@ export function createPitchRenderer(c: Ink, side: Side) {
     camY = 34,
     view = 50,
     spin = 0,
-    lastTick = -1
+    lastTick = -1,
+    poseTick = 0
   return (game: Arcade, w: number, h: number, dt: number) => {
     kits ??= uniforms(...game.teams)
     const b = game.ball
@@ -429,13 +593,29 @@ export function createPitchRenderer(c: Ink, side: Side) {
     const t = snap ? 1 : 1 - Math.exp(-dt * 27)
     const follow = snap ? 1 : 1 - Math.exp(-dt * 7.5)
     lastTick = game.tick
+    poseTick = blend(poseTick, game.tick, t)
     spin += Math.hypot(ball.x - b.x, ball.y - b.y) * t * 1.15
     ball.x = blend(ball.x, b.x, t)
     ball.y = blend(ball.y, b.y, t)
     ball.z = blend(ball.z, b.z, t)
     const order: number[] = []
     game.players.forEach((r, i) => {
-      const p = (poses[i] ??= { x: r.x, y: r.y, stride: r.stride, heading: r.heading, kick: 0, dive: 0 })
+      const p = (poses[i] ??= {
+        x: r.x,
+        y: r.y,
+        stride: r.stride,
+        heading: r.heading,
+        kick: 0,
+        dive: 0,
+        vx: r.vx,
+        vy: r.vy,
+        trailX: r.vx,
+        trailY: r.vy,
+      })
+      p.vx = blend(p.vx, r.vx, t)
+      p.vy = blend(p.vy, r.vy, t)
+      p.trailX = blend(p.trailX, r.vx, follow)
+      p.trailY = blend(p.trailY, r.vy, follow)
       p.x = blend(p.x, r.x, t)
       p.y = blend(p.y, r.y, t)
       p.stride = blend(p.stride, r.stride, t)
@@ -491,6 +671,8 @@ export function createPitchRenderer(c: Ink, side: Side) {
       if (goalX > -80 && goalX < w + 80) goal(c, P, x)
     }
     order.sort((i, j) => (poses[i].y - poses[j].y) * sign)
+    const target = game.aerial
+    if (target && target.at >= poseTick) aerialTarget(c, P(target.x, target.y), target.at - poseTick)
     const points = poses.map((p) => P(p.x, p.y))
     for (const i of order) {
       const p = points[i]
@@ -506,13 +688,26 @@ export function createPitchRenderer(c: Ink, side: Side) {
         c.stroke()
       }
     }
+    let lift = 0
     for (const i of order) {
       const p = points[i]
       if (p.x < -40 || p.x > w + 40 || p.y < -24 || p.y > h + 72) continue
       const runner = game.players[i]
-      player(c, p, poses[i], runner, i, !!side, i % 11 === 0 ? keepers[runner.side] : kits[runner.side])
+      const kit = i % 11 === 0 ? keepers[runner.side] : kits[runner.side]
+      const height = player(
+        c,
+        p,
+        poses[i],
+        runner,
+        i,
+        !!side,
+        kit,
+        poseTick,
+        i === game.kicker && game.contact === 'lob',
+      )
+      if (i === sel) lift = height
     }
-    if (points[sel]) indicator(c, points[sel], w, h)
+    if (points[sel]) indicator(c, points[sel], w, h, lift)
     football(c, P, ball, b, spin)
   }
 }

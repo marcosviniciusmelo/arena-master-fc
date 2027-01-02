@@ -22,9 +22,16 @@ export function createPlayCamera() {
     targetSpace = 1,
     space = 1
 
-  return (frame: PitchFrame, side: Side, aspect: number, mode: 'tv' | 'close', dt: number): CameraRig => {
+  return (
+    frame: PitchFrame,
+    side: Side,
+    aspect: number,
+    mode: 'tv' | 'close',
+    dt: number,
+    landing?: { x: number; y: number },
+  ): CameraRig => {
     const b = frame.ball
-    const p = frame.actors[frame.active] ?? b
+    const p = landing ?? frame.actors[frame.active] ?? b
     // Track the carrier's centre while dribbling. The ball alternates between
     // feet every stride, which would otherwise rock the camera at running pace.
     const carrier = frame.event.type === 'chance' ? frame.actors[frame.source] : undefined
@@ -50,10 +57,17 @@ export function createPlayCamera() {
     const base = limit(22 + (ratio - 0.7) * 17, 19, 49) / (1 + 0.45 * zoom)
     const dx = p.x - focus.x,
       dy = p.y - focus.y
-    const spread = Math.max(Math.abs(dx), Math.abs(dy) * ratio * 0.54)
-    const widen = limit(Math.max((spread + 3) / 0.63, (b.z + 1.1) * ratio * 2) / base, 1, 1.42)
+    // The near touchline is foreshortened. On a cross open the lens early
+    // enough for the landing circle and the ball to share the middle of the screen.
+    const incoming = !!landing && dy * sign > 0
+    const spread = Math.max(Math.abs(dx), Math.abs(dy) * ratio * (incoming ? 0.83 : 0.54))
+    const widen = limit(
+      Math.max((spread + 3) / 0.63, (b.z + 1.1) * ratio * 2) / base,
+      1,
+      landing ? 1.78 : 1.42,
+    )
     targetSpace = blend(targetSpace, widen, ease(12))
-    space = blend(space, targetSpace, ease(targetSpace > space ? 6 : 2.8))
+    space = blend(space, targetSpace, ease(targetSpace > space ? (landing ? 8 : 6) : 2.8))
     const width = base * space
     const height = width / ratio
     const leadX = limit(vx * 0.15, -width * 0.1, width * 0.1)
@@ -64,12 +78,12 @@ export function createPlayCamera() {
     // Clamp tracking lag on fast clearances. Limit the room given to the
     // receiver so that an unusually long pass can never remove the ball.
     const roomX = width * 0.205
-    const roomY = Math.min(6, height * 0.275)
+    const roomY = Math.min(6, height * 0.275) + Math.min(5, Math.max(0, space - 1.32) * 11)
     // Lead the ball immediately. Ease the framing of the selected player
     // separately so switching to a distant receiver never whips the camera.
     const reframe = ease(10)
     offsetX = blend(offsetX, limit(bias + dx * 0.4, -roomX, roomX), reframe)
-    offsetY = blend(offsetY, limit(dy * 0.36, -roomY, roomY), reframe)
+    offsetY = blend(offsetY, limit(dy * (incoming ? 0.56 : 0.36), -roomY, roomY), reframe)
     const aimX = limit(focus.x + leadX + offsetX, margin, 105 - margin)
     const aimY = limit(focus.y + leadY + offsetY, line, 68 - line)
     x = limit(blend(x, aimX, ease(8.5)), b.x - roomX, b.x + roomX)

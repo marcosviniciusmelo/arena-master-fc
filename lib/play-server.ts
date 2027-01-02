@@ -23,7 +23,8 @@ export function readPad(value: unknown): Pad {
     Math.abs(x) > 1 ||
     Math.abs(y) > 1 ||
     typeof sprint !== 'boolean' ||
-    (action !== undefined && !['pass', 'shoot', 'switch', 'tackle'].includes(action)) ||
+    (action !== undefined &&
+      !['pass', 'shoot', 'switch', 'tackle', 'lob', 'header', 'slide'].includes(action)) ||
     (power !== undefined && (!Number.isFinite(power) || power < 0 || power > 1))
   )
     throw new RequestError('Comando inválido.')
