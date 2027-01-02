@@ -3,6 +3,7 @@ import { useEffect, type RefObject, useState } from 'react'
 import { Bot, Check, Gamepad2, Swords, Timer, X } from 'lucide-react'
 import { activeDuel, DUEL_PRIZES } from '@/lib/duel-types'
 import { hasManager } from '@/lib/ownership'
+import { prefetchField } from './arcade-field'
 import { practiceFixture } from '@/lib/practice'
 import { club, clubs, Crest, euros, useGame, type Modal } from './common'
 
@@ -10,6 +11,7 @@ export function DuelPicker() {
   const { mine, league, busy, act } = useGame()
   const [ai, mode] = useState(true)
   const [picked, choose] = useState('')
+  useEffect(prefetchField, [])
   if (!mine) return null
   const rivals = league.teams.filter((t) => t.clubId !== mine.clubId && hasManager(t))
   const options = ai
@@ -102,6 +104,9 @@ export function DuelBanner({ modal, launched }: { modal: Modal | null; launched:
   const d = activeDuel(league.duels, id) ?? league.duels?.[0]
   const pending = d?.status === 'pending',
     playing = d?.status === 'playing'
+  useEffect(() => {
+    if (pending) prefetchField()
+  }, [pending])
   const open = () => {
     if (!d || !playing) return
     launched.current = d.id

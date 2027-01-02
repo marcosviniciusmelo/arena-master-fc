@@ -1,6 +1,8 @@
 import { type NextRequest, NextResponse } from 'next/server'
-import { currentUser, mode, readJson, RequestError, validId } from './auth'
+import { controllerId, mode, readJson, RequestError, validId } from './auth'
 import { storeFor } from './db'
+import { DT_MS } from './arcade'
+import { BREAK_MS } from './duel-types'
 import { control } from './play-room'
 import { readPad } from './play-server'
 import { GameError } from './game-error'
@@ -30,14 +32,14 @@ export async function duel(req: NextRequest) {
     )
       throw new RequestError('Partida inválida.')
     const store = await storeFor(demo)
-    const user = await currentUser(req, store)
+    const user = await controllerId(req)
     if (!user) throw new RequestError('Entre para jogar.', 401)
     const pad = command === 'drive' ? readPad(body.input) : null
     for (let attempt = 0; attempt < 7; attempt++) {
       const league = await store.forDuel(leagueId, duelId)
       const room = league?.duelRooms?.[duelId]
       if (!league || !room) throw new RequestError('Este jogo já foi encerrado.', 410)
-      const mine = league.teams.find((t) => t.manager.id === user.id)?.clubId
+      const mine = league.teams.find((t) => t.manager.id === user)?.clubId
       const side = mine === room.game.teams[0] ? 0 : mine === room.game.teams[1] && !room.ai ? 1 : null
       if (side === null) throw new RequestError('Você não participa desta partida.', 403)
       const now = Date.now()
@@ -65,6 +67,10 @@ export async function duel(req: NextRequest) {
         game: { ...room.game, events: room.game.events.slice(-3) },
         now,
         duel: state,
+        phaseMs:
+          state.phase === 'first' || state.phase === 'second'
+            ? (now - room.startsAt - room.stoppedMs - (state.phase === 'second' ? BREAK_MS : 0)) % DT_MS
+            : 0,
         human: room.controls.map((c) => !!c && c.until > room.game.tick),
       })
     }

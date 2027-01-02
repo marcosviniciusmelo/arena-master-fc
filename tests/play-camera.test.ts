@@ -130,3 +130,30 @@ test('A câmera amortece a troca de zoom, acompanha o chute e corta direto para 
   const restored = follow(kickoff, 0, 2.15, 'close', 1 / 60)
   assert.ok(new Vector3(...restored.eye).distanceTo(new Vector3(...expected.eye)) < 1e-6)
 })
+
+test('A câmera segue a corrida sem oscilar a cada toque de bola', () => {
+  for (const side of sides) {
+    const follow = createPlayCamera()
+    for (let i = 0; i < 60; i++) {
+      const f = frame(44 + (side ? -i : i) * 0.1, 34)
+      f.event.type = 'chance'
+      f.ball.y += Math.cos(i / 3) * 0.15
+      f.ball.z = 0.04 * Math.abs(Math.sin(i / 3))
+      const rig = follow(f, side, 1.8, 'tv', 1 / 60)
+      assert.equal(rig.aim[2], 34)
+      assert.equal(rig.aim[1], 0.73)
+    }
+  }
+})
+
+test('Trocar para um jogador distante reenquadra o campo sem pular no primeiro quadro', () => {
+  const follow = createPlayCamera()
+  const start = follow(frame(30, 34), 0, 1.8, 'tv', 1 / 60)
+  const pass = frame(30, 34, 0, 40, -28)
+  const first = follow(pass, 0, 1.8, 'tv', 1 / 60)
+  assert.ok(new Vector3(...first.aim).distanceTo(new Vector3(...start.aim)) < 0.35)
+  assert.ok(Math.abs(start.fov - first.fov) < 0.6)
+  let final = first
+  for (let n = 0; n < 30; n++) final = follow(pass, 0, 1.8, 'tv', 1 / 60)
+  assert.ok(final.aim[0] > start.aim[0] + 3)
+})

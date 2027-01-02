@@ -16,6 +16,7 @@ export function useLeagueFeed(
   const status = state?.league?.status
   const live = state?.league?.live
   const deadline = state?.league?.deadline
+  const playing = !!state?.league?.duels?.some((d) => d.status === 'playing')
   const active = !!state
   const connected = !!(state?.emailAuth || state?.demo)
   const lastMessage = useRef(0)
@@ -103,7 +104,7 @@ export function useLeagueFeed(
     const timer = setInterval(
       () => {
         const age = Date.now() - lastMessage.current
-        if (!live || age > 5300) void read()
+        if ((!live && !playing) || age > 5300) void read()
       },
       live ? 1800 : 12000,
     )
@@ -119,7 +120,7 @@ export function useLeagueFeed(
       document.removeEventListener('visibilitychange', resume)
       window.removeEventListener('online', resume)
     }
-  }, [active, id, version, status, live?.round, deadline, connected, reload, setState])
+  }, [active, id, version, status, live?.round, playing, deadline, connected, reload, setState])
   // Periodic resynchronization also covers unusual device clocks and buffering proxies.
   useEffect(() => {
     if (!live) return

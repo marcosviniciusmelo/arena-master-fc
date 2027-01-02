@@ -286,6 +286,7 @@ function Signup({ create }: { create: boolean }) {
               placeholder="Ex. Liga dos amigos"
             />
           </label>
+          <ClubSelection selection={picker.selection} />
           <FormatPicker picker={picker} />
           <div className="two-grid">
             <label>
@@ -321,7 +322,6 @@ function Signup({ create }: { create: boolean }) {
               ))}
             </select>
           </label>
-          <ClubSelection selection={picker.selection} />
         </>
       ) : (
         <>
@@ -338,7 +338,7 @@ function Signup({ create }: { create: boolean }) {
           )}
         </>
       )}
-      <h3>{selected ? club[selected].name : 'Escolha seu clube'}</h3>
+      <h3>{selected ? 'Seu clube · ' + club[selected].name : 'Escolha seu clube'}</h3>
       {eligible?.length !== 0 && filters}
       <div className="chooser">
         {visible.map((c) => {

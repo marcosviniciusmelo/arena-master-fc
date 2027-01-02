@@ -1,9 +1,10 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { DuelCommand, DuelFrame } from '@/lib/duel-types'
 import type { League, Match } from '@/lib/types'
-import { startArcade, stepArcade, type Arcade, type Pad, type Side } from '@/lib/arcade'
+import { HALF_TICKS, startArcade, stepArcade, type Arcade, type Pad, type Side } from '@/lib/arcade'
 import { STEP_MS, LAST_TICK } from '@/lib/play-room'
+import { createPlayClock, driveDue } from '@/lib/play-timing'
 import { players } from './common'
 
 const catalog = new Map(Object.entries(players))
@@ -26,7 +27,7 @@ type Frame = {
   goal?: string
   rival: boolean
 }
-type Snapshot = { duel?: DuelFrame; game: Arcade; human: boolean[]; now: number }
+type Snapshot = { duel?: DuelFrame; game: Arcade; human: boolean[]; now: number; phaseMs?: number }
 
 function frame(g: Arcade, side: Side, rival: boolean): Frame {
   const actor = g.players[g.selected[side]]
@@ -35,7 +36,7 @@ function frame(g: Arcade, side: Side, rival: boolean): Frame {
     score: [...g.score],
     possession: g.possession,
     runner: actor.id,
-    stamina: actor.stamina,
+    stamina: Math.round(actor.stamina * 100) / 100,
     goal: g.restart > 0 ? g.events.findLast((e) => e.type === 'goal')?.player : undefined,
     rival,
   }
@@ -78,7 +79,8 @@ export function usePlaySession({
   const { home } = match
   const round = live?.round,
     startsAt = live?.startsAt
-  useEffect(() => {
+  // Register the fixed-step update before the field starts painting frames.
+  useLayoutEffect(() => {
     const device = Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-')
     const official = round !== undefined || !!duelId
     let frozen = !!duelId
@@ -86,20 +88,40 @@ export function usePlaySession({
     const rival = side === 1 ? 0 : 1
     let closed = false,
       last = performance.now(),
-      lastFrame = 0,
       accumulated = 0,
       raf = 0
     let lastSend = -Infinity,
       sending = false,
       hadControl = false,
       remote = false,
-      queued: Pad | undefined
+      queued: Pad | undefined,
+      previousPad: Pad | undefined,
+      localAction: Pad | undefined
     let controlled = [false, false]
-    let serverTick = 0,
-      running = official
+    const clock = createPlayClock()
+    let correction: Arcade | undefined
+    let running = official
+    let shownHud: Frame | undefined
+    let phase: DuelFrame | undefined
     let controller: AbortController | undefined
     const publish = (state: Arcade) => {
-      setHud(frame(state, side, remote))
+      if (watch) return
+      const next = frame(state, side, remote)
+      // Positions go straight to the renderer. React only needs visible HUD changes.
+      if (
+        !shownHud ||
+        Math.floor((next.tick * STEP_MS) / 1000) !== Math.floor((shownHud.tick * STEP_MS) / 1000) ||
+        next.runner !== shownHud.runner ||
+        next.goal !== shownHud.goal ||
+        next.rival !== shownHud.rival ||
+        next.stamina !== shownHud.stamina ||
+        next.possession !== shownHud.possession ||
+        next.score[0] !== shownHud.score[0] ||
+        next.score[1] !== shownHud.score[1]
+      ) {
+        shownHud = next
+        setHud(next)
+      }
       if (state.tick >= LAST_TICK) finish(true)
     }
     game.current = null
@@ -123,7 +145,7 @@ export function usePlaySession({
     function release() {
       if (!hadControl || !running) return
       hadControl = false
-      queued = undefined
+      queued = localAction = previousPad = undefined
       void post('release').catch(() => {})
     }
     async function sync() {
@@ -135,7 +157,10 @@ export function usePlaySession({
       const passive = watch || status.current.paused || frozen
       const pad = queued ?? oriented(input.current, side)
       queued = undefined
-      if (!passive) hadControl = true
+      if (!passive) {
+        hadControl = true
+        previousPad = pad
+      }
       controller = new AbortController()
       const abort = controller
       const timeout = setTimeout(() => abort.abort(), 2400)
@@ -166,23 +191,45 @@ export function usePlaySession({
         if (closed || !snap.game) return
         warn('')
         if (snap.duel) {
-          setDuel(snap.duel)
+          if (
+            !phase ||
+            phase.phase !== snap.duel.phase ||
+            phase.until !== snap.duel.until ||
+            phase.pausedBy !== snap.duel.pausedBy ||
+            phase.pauses[0] !== snap.duel.pauses[0] ||
+            phase.pauses[1] !== snap.duel.pauses[1]
+          ) {
+            phase = snap.duel
+            setDuel(phase)
+          }
           frozen = snap.duel.phase !== 'first' && snap.duel.phase !== 'second'
           if (frozen) {
             input.current = neutral()
-            queued = undefined
+            queued = localAction = previousPad = undefined
           }
           if (snap.duel.phase === 'finished') running = false
         }
         controlled = snap.human
         remote = controlled[rival]
-        serverTick = snap.game.tick
         if (snap.game.tick >= LAST_TICK) running = false
         publish(snap.game)
-        // Predict only a few frames, so even a stalled request cannot invent a result.
-        const latency = Math.min(4, Math.round((performance.now() - lastSend) / (2 * STEP_MS)))
-        game.current = snap.game
-        accumulated = latency * STEP_MS
+        if (frozen || !running) {
+          correction = undefined
+          clock.reset()
+          game.current = snap.game
+        } else {
+          clock.confirm(
+            snap.game.tick,
+            snap.phaseMs,
+            lastSend,
+            performance.now(),
+            snap.duel?.phase === 'first' ? HALF_TICKS : LAST_TICK,
+          )
+          // Rebase before the next paint. A packet is captured immediately before its
+          // input takes effect on the server, so replay a pending touch on that step.
+          correction = snap.game
+          if (!passive && !status.current.paused) localAction = queued ?? (pad.action ? pad : localAction)
+        }
       } catch {
         if (!closed) warn('Reconectando… A IA assume se a conexão cair.')
       } finally {
@@ -194,9 +241,9 @@ export function usePlaySession({
     function update(now: number) {
       if (closed) return
       raf = requestAnimationFrame(update)
-      const dt = Math.min(150, now - last)
+      const dt = Math.max(0, Math.min(500, now - last))
       last = now
-      if (document.hidden || (watch && document.querySelector('dialog.pg-game[open]'))) return
+      if (document.hidden) return
       const passive = status.current.paused || watch
       if (passive && hadControl) release()
       const pad = oriented(input.current, side)
@@ -206,43 +253,53 @@ export function usePlaySession({
       }
       if (!running) return
       if (official) {
-        if (!passive && !frozen && pad.action) queued = { ...pad }
-        if (!sending && (pending.current || queued || now - lastSend >= (frozen ? 155 : passive ? 245 : 65)))
-          void sync()
+        if (!passive && !frozen && pad.action) {
+          queued = localAction = { ...pad }
+          delete input.current.action
+          delete input.current.power
+        }
+        const elapsed = now - lastSend
+        const due = frozen ? elapsed >= 155 : passive ? elapsed >= 245 : driveDue(previousPad, pad, elapsed)
+        if (!sending && (pending.current || queued || due)) void sync()
         if (frozen) return
       } else if (passive) return
-      const g = game.current
+      const g = correction ?? game.current
       if (!g) return
-      accumulated += dt
-      let stepped = false
-      while (accumulated >= STEP_MS && g.tick < LAST_TICK && (!official || g.tick < serverTick + 7)) {
+      correction = undefined
+      if (!official) accumulated += dt
+      const target = official
+        ? clock.target(now)
+        : Math.min(LAST_TICK, g.tick + Math.floor(accumulated / STEP_MS))
+      const stepped = g.tick < target
+      while (g.tick < target) {
         const pads: [Pad | null, Pad | null] = [null, null]
-        if (!passive) pads[side] = pad
+        if (!passive) pads[side] = localAction ?? pad
         for (const other of [0, 1] as const) {
           if (!controlled[other] || pads[other]) continue
           const runner = g.players[g.selected[other]]
           pads[other] = { x: runner.vx / 9, y: runner.vy / 9, sprint: false }
         }
         stepArcade(g, pads)
+        localAction = undefined
         delete pad.action
         delete pad.power
-        accumulated -= STEP_MS
-        stepped = true
+        if (!official) accumulated -= STEP_MS
       }
-      if (stepped || (official && pad.action)) {
+      game.current = g
+      if (!official && stepped) {
         delete input.current.action
         delete input.current.power
-      }
-      if (!official && stepped && (now - lastFrame >= 80 || g.tick >= LAST_TICK || g.restart)) {
         publish(g)
-        lastFrame = now
         if (g.tick >= LAST_TICK) running = false
       }
     }
     const visibility = () => {
       last = performance.now()
       lastSend = -Infinity
-      if (document.hidden) release()
+      if (document.hidden) {
+        release()
+        correction = undefined
+      }
     }
     document.addEventListener('visibilitychange', visibility)
     window.addEventListener('pagehide', release)

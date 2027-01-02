@@ -515,7 +515,7 @@ export default function Page() {
         <span key={tab + ':' + focus} className="arena-transition" aria-hidden="true" />
         {league && !(view === 'live' && league.live) && <Topbar />}
         {mine && <DuelBanner modal={modal} launched={launched} />}
-        {league?.live && view !== 'live' && <LiveStrip />}
+        {league?.live && view !== 'live' && modal?.kind !== 'play' && <LiveStrip />}
         {ctx.incoming > 0 && !(view === 'market' && tab === 'offers') && <OfferReminder />}
         {mine && view === 'home' && !league.live && league.status !== 'finished' && <PushSettings hint />}
         {!team && !league ? (
@@ -601,7 +601,7 @@ export default function Page() {
           </section>
         ) : view === 'live' ? (
           league.live ? (
-            <LiveCenter key={league.live.round} />
+            <LiveCenter key={league.live.round} suspended={modal?.kind === 'play'} />
           ) : (
             <Competition />
           )

@@ -1,4 +1,5 @@
-import type { League, LeagueFormat } from './types'
+import { hasManager } from './ownership'
+import type { Club, League, LeagueFormat } from './types'
 
 export const DEFAULT_WIN_PRIZE = 5_000_000
 export const DEFAULT_DRAW_PRIZE = 2_000_000
@@ -19,6 +20,47 @@ export const CHAMPION = 100_000_000
 
 export function minimumClubs(format?: LeagueFormat) {
   return format === 'groups' ? GROUP_SIZE : 2
+}
+
+// An unrestricted legacy lobby could draw just the entrants who signed up.
+// After the draw the actual entrants, not the whole catalog, are the selection.
+export function effectiveClubIds(league: League, clubs: Club[]): string[] {
+  return league.status === 'lobby'
+    ? (league.allowedClubIds ?? clubs.map((club) => club.id))
+    : league.teams.map((team) => team.clubId)
+}
+
+export function lockedClubIds(league: League, clubs: Club[]): Set<string> {
+  const locked = new Set(league.teams.filter(hasManager).map((team) => team.clubId))
+  if (league.status === 'lobby') return locked
+
+  const entrants = new Set(league.teams.map((team) => team.clubId))
+  function protect(a: string, b: string) {
+    // Older leagues can play against an AI club outside the draw.
+    if (entrants.has(a)) locked.add(a)
+    if (entrants.has(b)) locked.add(b)
+  }
+  for (const offer of league.offers) {
+    if (offer.status === 'pending' || offer.status === 'accepted') protect(offer.from, offer.to)
+  }
+  for (const duel of league.duels ?? []) {
+    if (duel.status === 'pending' || duel.status === 'playing' || duel.credits?.some((amount) => amount > 0))
+      protect(duel.home, duel.away)
+  }
+  const catalog = new Map(clubs.map((club) => [club.id, club.players]))
+  for (const team of league.teams) {
+    if (locked.has(team.clubId)) continue
+    const original = catalog.get(team.clubId)
+    const players = new Set(team.players)
+    if (
+      team.cash !== league.budget ||
+      !original ||
+      original.length !== team.players.length ||
+      !original.every((player) => players.has(player.id))
+    )
+      locked.add(team.clubId)
+  }
+  return locked
 }
 
 // Only brackets already awarded under the old rules keep their original entries.

@@ -82,6 +82,7 @@ function pose(
   previous: PitchActor | undefined,
   lag: number,
   dt: number,
+  timing: { travel: number; correction: number; offset: number; turn: number },
   goalAge: number,
 ): PitchActor {
   const p = g.players[i],
@@ -109,20 +110,21 @@ function pose(
   if (g.restart || p.kick === 1) actor.vx = actor.vy = 0
   const prev = previous?.id === p.id ? previous : undefined
   if (prev && Math.hypot(p.x - prev.x, p.y - prev.y) < 5) {
-    // Interpolate the last simulation step. A velocity estimate absorbs small
-    // position corrections without teleporting the pelvis or reversing a foot.
-    const k = 1 - Math.exp(-dt * 32)
-    const dx = mix(prev.vx * dt, p.x + lag * actor.vx - prev.x, k)
-    const dy = mix(prev.vy * dt, p.y + lag * actor.vy - prev.y, k)
+    // The motor already provides velocity. Move at that speed immediately
+    // and ease only the residual from collisions or a corrected network pose.
+    // Feeding the previous correction back as velocity causes overshoot.
+    const { travel, correction, offset } = timing
+    const dx = mix(actor.vx * travel, p.x + offset * actor.vx - prev.x, correction)
+    const dy = mix(actor.vy * travel, p.y + offset * actor.vy - prev.y, correction)
     const bound = Math.min(1, (dt * 10.4) / Math.max(1e-6, Math.hypot(dx, dy)))
-    actor.x = prev.x + dx * bound
-    actor.y = prev.y + dy * bound
-    actor.vx = (dx * bound) / dt
-    actor.vy = (dy * bound) / dt
+    actor.x = clamp(prev.x + dx * bound, 0.5, 104.5)
+    actor.y = clamp(prev.y + dy * bound, 0.5, 67.5)
+    actor.vx = (actor.x - prev.x) / dt
+    actor.vy = (actor.y - prev.y) / dt
     const speed = Math.hypot(actor.vx, actor.vy)
     const oldSpeed = Math.hypot(prev.vx, prev.vy)
-    const face = speed > 0.55 ? Math.atan2(actor.vx, actor.vy) : p.heading
-    const turn = clamp(arc(face - prev.heading), -13 * dt, 13 * dt)
+    // A sideways reconciliation or a keeper's shuffle must not turn the body.
+    const turn = clamp(arc(p.heading - prev.heading) * timing.turn, -13 * dt, 13 * dt)
     actor.heading = prev.heading + turn
     actor.turn = mix(prev.turn, turn / (13 * dt), 1 - Math.exp(-dt * 12))
     actor.acceleration = mix(
@@ -130,7 +132,7 @@ function pose(
       clamp((speed - oldSpeed) / (24 * dt), -1, 1),
       1 - Math.exp(-dt * 10),
     )
-    actor.control = mix(prev.control, actor.control, k)
+    actor.control = mix(prev.control, actor.control, correction)
     actor.dive = mix(
       prev.dive,
       actor.dive,
@@ -196,16 +198,27 @@ export function createArcadeMotion() {
   let last: PitchFrame | undefined
   let tick = -1,
     restart = 0,
-    minute = 0
+    minute = 0,
+    display = 0
   return (game: Arcade, side: Side, dt: number): { frame: PitchFrame; minute: number } => {
     const now = game.tick * step
     if (dt > 0.2 || game.tick < tick - 4 || game.tick > tick + 6 || (restart > 0 && !game.restart))
       last = undefined
     const delta = Number.isFinite(dt) ? clamp(dt, 0.001, 0.15) : step
     const lag = last ? clamp(minute + delta - now, -step, 0) : 0
+    // Bridge at most one missing 50 ms sample. Settle any visual lead
+    // gradually, without advancing possession, contact or the event clock.
+    const carry = last && game.tick > 0 && !game.restart
+    const next = carry
+      ? clamp(display + delta - (display - minute) * (1 - Math.exp(-delta * 3)), now + lag, now + step)
+      : now + lag
+    const travel = clamp(next - display, 0, delta)
+    const correction = 1 - Math.exp(-delta * 15)
+    const timing = { travel, correction, offset: next - now, turn: 1 - Math.exp(-38 * delta) }
+    display = next
     minute = now + lag
     const age = Math.max(0, (34 - game.restart) * step + lag)
-    const actors = game.players.map((_, i) => pose(game, i, last?.actors[i], lag, delta, age))
+    const actors = game.players.map((_, i) => pose(game, i, last?.actors[i], lag, delta, timing, age))
     const source = game.kicker >= 0 ? game.kicker : game.owner
     const target = game.receiver >= 0 ? game.receiver : game.shooting ? (game.possession ? 0 : 11) : -1
     const previous = game.events.at(-1)
@@ -229,9 +242,21 @@ export function createArcadeMotion() {
       team: actors[source].team,
       minute: game.restart ? minute - age : caught ? now - game.held * step - 0.3 : now - game.flight * step,
     }
-    const ball = ballAt(game, actors, lag, age, caught)
+    const ball = ballAt(game, actors, game.flight > 4 && !game.restart ? timing.offset : lag, age, caught)
     if (last && !game.restart) {
       const before = last.ball
+      // Damp tiny differences between predicted and confirmed passes in
+      // flight. Contact and changes of ownership stay on the animated foot.
+      if (
+        game.owner < 0 &&
+        game.flight > 4 &&
+        last.source === source &&
+        last.event.type === event.type &&
+        Math.hypot(ball.x - before.x, ball.y - before.y) < 6
+      ) {
+        ball.x = mix(before.x + game.ball.vx * travel, ball.x, correction)
+        ball.y = mix(before.y + game.ball.vy * travel, ball.y, correction)
+      }
       const gap = Math.hypot(ball.x - before.x, ball.y - before.y, ball.z - before.z)
       if (gap < 8 && gap > 0.01) {
         const k = Math.min(1, ((game.owner < 0 ? 40 : 22) * delta) / gap)
@@ -239,6 +264,8 @@ export function createArcadeMotion() {
         ball.y = mix(before.y, ball.y, k)
         ball.z = mix(before.z, ball.z, k)
       }
+      ball.x = clamp(ball.x, 0, 105)
+      ball.y = clamp(ball.y, 0, 68)
     }
     const frame: PitchFrame = {
       actors,

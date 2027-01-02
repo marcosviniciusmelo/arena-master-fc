@@ -18,6 +18,7 @@ import {
   canEditFormat,
   DEFAULT_DRAW_PRIZE,
   DEFAULT_WIN_PRIZE,
+  lockedClubIds,
   MAX_GROUP_CLUBS,
   minimumClubs,
   MAX_PRIZE,
@@ -51,7 +52,6 @@ function checkUser(user: User) {
 
 function configureClubs(league: League, ids: string[] | undefined, clubs: Club[]) {
   if (ids !== undefined) {
-    check(league.status === 'lobby', 'As inscrições já terminaram.', 409)
     const catalog = new Set(clubs.map((c) => c.id))
     check(
       validIds(ids, catalog.size) && ids.every((id) => catalog.has(id)),
@@ -59,8 +59,10 @@ function configureClubs(league: League, ids: string[] | undefined, clubs: Club[]
     )
     const selected = new Set(ids)
     check(
-      league.teams.every((team) => selected.has(team.clubId)),
-      'Não é possível desmarcar um clube que já tem treinador.',
+      [...lockedClubIds(league, clubs)].every((id) => selected.has(id)),
+      league.status === 'lobby'
+        ? 'Não é possível desmarcar um clube que já tem treinador.'
+        : 'Mantenha os clubes com treinador, negociações, amistosos ou alterações no caixa ou elenco.',
       409,
     )
     league.fillAI = true
@@ -80,6 +82,10 @@ function selectClub(league: League, user: Manager, clubId: string, clubs: Club[]
   const index = user.id ? league.teams.findIndex((t) => t.manager.id === user.id) : -1
   if (changing) check(index >= 0, 'Você precisa participar do campeonato.', 403)
   else check(index < 0, 'Você já participa deste campeonato.', 409)
+  registerTeam(league, user, clubId, clubs, index)
+}
+
+function registerTeam(league: League, user: Manager, clubId: string, clubs: Club[], index = -1) {
   const club = clubs.find((c) => c.id === clubId)
   check(club, 'Escolha um dos clubes disponíveis.')
   check(
@@ -110,7 +116,26 @@ function selectClub(league: League, user: Manager, clubId: string, clubs: Club[]
   team.lineup = arrange(club.players, team.formation, lineup)
   if (team.ai) optimizeAI(team, new Map(club.players.map((p) => [p.id, p])))
   check(team.lineup.length === 11, 'O clube não tem uma formação válida.')
-  league.teams[changing ? index : league.teams.length] = team
+  league.teams[index >= 0 ? index : league.teams.length] = team
+}
+
+// Called only at the initial draw or after a validated selection before kickoff.
+// Retain each existing squad and wallet and draw again only if the set changed.
+function fillEntrants(league: League, clubs: Club[]) {
+  const selected = new Set(league.allowedClubIds ?? clubs.map((club) => club.id))
+  const changed =
+    league.teams.length !== selected.size || league.teams.some((team) => !selected.has(team.clubId))
+  league.teams = league.teams.filter((team) => selected.has(team.clubId))
+  const ai = { id: '', name: 'IA' }
+  for (const team of league.teams) {
+    selected.delete(team.clubId)
+    if (!hasManager(team) && !team.ai) {
+      team.manager = { ...ai }
+      team.ai = true
+    }
+  }
+  for (const id of selected) registerTeam(league, ai, id, clubs)
+  return changed
 }
 
 function configureFormat(league: League, config: Create | Extract<Action, { type: 'edit' }>) {
@@ -596,20 +621,16 @@ export function applyAction(
       const previous = next.format
       configureFormat(next, action)
       configureClubs(next, action.allowedClubIds, clubs)
-      // Editing a reward never redraws matches or extends the transfer window.
-      if (next.status !== 'lobby' && next.format !== previous) schedule(next, rng)
+      if (next.status !== 'lobby') {
+        const entrantsChanged = action.allowedClubIds !== undefined && fillEntrants(next, clubs)
+        if (entrantsChanged || next.format !== previous) schedule(next, rng)
+      }
       break
     }
     case 'start':
       check(owner, 'Só o organizador pode iniciar o campeonato.', 403)
       check(next.status === 'lobby', 'O campeonato já começou.', 409)
-      if (next.fillAI) {
-        const entrants = next.allowedClubIds ?? clubs.map((c) => c.id)
-        for (const clubId of entrants) {
-          if (!next.teams.some((t) => t.clubId === clubId))
-            selectClub(next, { id: '', name: 'IA' }, clubId, clubs)
-        }
-      }
+      if (next.fillAI) fillEntrants(next, clubs)
       schedule(next, rng)
       open(next, now)
       break

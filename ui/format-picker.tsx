@@ -30,8 +30,6 @@ export function useFormatPicker(league?: League) {
     if (winPrize <= 0 || drawPrize <= 0 || winPrize > 1_000_000_000 || drawPrize > 1_000_000_000)
       error = 'Use valores positivos de até € 1.000 mi, com até 6 casas decimais.'
     else if (winPrize <= drawPrize) error = 'O prêmio por vitória deve ser maior que o de empate.'
-  } else if (league && league.status !== 'lobby' && league.teams.length < 4) {
-    error = 'A fase de grupos exige pelo menos 4 clubes.'
   }
   const changed =
     selection.changed ||
@@ -123,10 +121,12 @@ export function FormatEditor({ cancel }: { cancel: () => void }) {
       }}
     >
       <h3>{league.name}</h3>
+      <ClubSelection selection={picker.selection} />
       <FormatPicker picker={picker} />
-      {league.status === 'lobby' && <ClubSelection selection={picker.selection} />}
-      {league.status !== 'lobby' && picker.format !== league.format && (
-        <small>Ao mudar de formato, os confrontos serão sorteados novamente.</small>
+      {league.status !== 'lobby' && (picker.format !== league.format || picker.selection.changed) && (
+        <small role="status">
+          Ao salvar, os confrontos serão sorteados novamente. Os saldos e as transferências serão mantidos.
+        </small>
       )}
       <button className="primary full" disabled={busy || picker.invalid || !picker.changed}>
         <Check size={17} /> Salvar alterações

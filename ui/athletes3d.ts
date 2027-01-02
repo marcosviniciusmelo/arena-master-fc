@@ -22,6 +22,7 @@ export function createAthletes(scene: T.Scene, interactive = false) {
   const bounds = new T.Sphere(new T.Vector3(), 2.55)
   const model = createAthleteModel(scene, interactive),
     shadows = pitchShadows(scene)
+  const prepareShirt = 'prepareShirt' in model ? model.prepareShirt : undefined
   const pose = newPose(),
     solve = createPoseSolver()
   const selected = new T.Mesh(
@@ -44,7 +45,10 @@ export function createAthletes(scene: T.Scene, interactive = false) {
       if (active) selected.position.set(active.x, 0.026, active.y)
       for (let i = 0; i < frame.actors.length; i++) {
         const a = frame.actors[i],
-          team = a.dir > 0 ? 0 : 1
+          team = a.dir > 0 ? 0 : 1,
+          kit = a.slot === 0 ? keepers[team] : kits[team],
+          shirtNo = players[a.id]?.number || a.slot + 1
+        prepareShirt?.(i, kit, shirtNo)
         if (visible) {
           // Allow for all limbs and the projected shadow at the edge of the picture.
           bounds.center.set(a.x, 0.9, a.y)
@@ -54,8 +58,8 @@ export function createAthletes(scene: T.Scene, interactive = false) {
         solve(pose, frame, i, minute, seed)
         model.draw(
           pose,
-          a.slot === 0 ? keepers[team] : kits[team],
-          players[a.id]?.number || a.slot + 1,
+          kit,
+          shirtNo,
           seed,
           a.slot === 0,
           interactive ? looks[(i * 3 + Math.floor(i / 8)) % looks.length] : playerLook(a.id),

@@ -10,6 +10,13 @@ export type FieldMode = 'tv' | 'close' | 'light'
 type Status = 'loading' | '3d' | 'light' | 'fallback'
 const storageKey = 'arena:play-camera'
 
+export function prefetchField() {
+  try {
+    if (localStorage.getItem(storageKey) === 'light' || !window.WebGL2RenderingContext) return
+    void import('./arcade-scene').catch(() => {})
+  } catch {}
+}
+
 export function usePlayView() {
   const [mode, change] = useState<FieldMode>('tv')
   const [status, setStatus] = useState<Status>('loading')
@@ -114,8 +121,11 @@ export function ArcadeField({
       return canvas
     }
     function resize() {
-      width = root.clientWidth
-      height = root.clientHeight
+      const w = root.clientWidth,
+        h = root.clientHeight
+      if (ready && w === width && h === height) return
+      width = w
+      height = h
       if (!width || !height) return
       if (scene) scene.resize(width, height)
       if (ctx && canvas) {
@@ -163,6 +173,7 @@ export function ArcadeField({
         scene = createPlayScene(attach(), pointer, side)
         canvas!.addEventListener('webglcontextlost', lost)
         resize()
+        if (game.current) scene.prepare(game.current)
         pending = false
       } catch {
         if (!stopped) await fallback()
@@ -171,8 +182,7 @@ export function ArcadeField({
     function paint(now: number) {
       raf = requestAnimationFrame(paint)
       const state = game.current
-      if (!width || !height || !state || document.hidden || now - last < 14 || pending) return
-      if (watch && document.querySelector('dialog.pg-game[open]')) return
+      if (!width || !height || !state || document.hidden || (last && now - last < 10) || pending) return
       if (!scene && !draw) {
         void launch()
         return

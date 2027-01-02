@@ -127,3 +127,53 @@ test('o goleiro alcança a bola durante a defesa e volta a apoiá-la no gramado'
   assert.equal(g.owner, 11)
   assert.ok(render(g, 0, 0.05).frame.ball.z < 0.001)
 })
+
+test('um passo atrasado não interrompe a corrida e a extrapolação visual para após 50 ms', () => {
+  for (const fps of [30, 60, 90, 120]) {
+    const g = startArcade(match, catalog, 7)
+    const slot = g.owner
+    const p = g.players[slot]
+    p.x = 30
+    p.vx = 6
+    const render = createArcadeMotion()
+    let last = render(g, 0, 1 / fps).frame
+    for (let n = 1; n <= fps * 2; n++) {
+      const tick = Math.floor((n * 20) / fps)
+      g.tick = tick > 0 && tick % 7 === 0 ? tick - 1 : tick
+      p.x = 30 + g.tick * 0.3
+      const { frame } = render(g, 0, 1 / fps)
+      if (tick > 2) {
+        const speed = (frame.actors[slot].x - last.actors[slot].x) * fps
+        assert.ok(speed > 4.5 && speed < 7.5, `${fps} Hz · ${speed} m/s`)
+        assert.ok(frame.ball.x > last.ball.x)
+      }
+      last = frame
+    }
+    for (let i = 0; i < fps; i++) last = render(g, 0, 1 / fps).frame
+    assert.ok(last.actors[slot].x <= p.x + 0.301)
+    assert.ok(Math.abs(last.actors[slot].vx) < 0.01)
+  }
+})
+
+test('a correção de um passe em voo não faz a bola recuar nem disparar', () => {
+  const g = startArcade(match, catalog, 7)
+  g.kicker = g.owner
+  g.owner = -1
+  g.flight = 8
+  g.ball.x = 20
+  g.ball.vx = 17
+  const render = createArcadeMotion()
+  let previous = render(g, 0, 1 / 60).frame.ball.x
+  for (let tick = 1; tick <= 20; tick++) {
+    g.tick = tick
+    g.flight++
+    g.ball.x = 20 + tick * 0.85 - (tick === 8 ? 0.25 : 0)
+    for (let i = 0; i < 3; i++) {
+      const { ball } = render(g, 0, 1 / 60).frame
+      const speed = (ball.x - previous) * 60
+      assert.ok(speed > 12 && speed < 22)
+      previous = ball.x
+    }
+  }
+  assert.ok(Math.abs(g.ball.x - previous) < 0.001)
+})

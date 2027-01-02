@@ -31,19 +31,26 @@ export function pitchShadows(scene: T.Scene) {
   shadows.frustumCulled = false
   shadows.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const data = new T.Color(),
-    pivot = new T.Object3D()
+    matrix = new T.Matrix4(),
+    axisX = new T.Vector3(),
+    axisZ = new T.Vector3(),
+    up = new T.Vector3(0, 1, 0)
   scene.add(shadows)
   const a = new T.Vector3(),
     b = new T.Vector3(),
     tmp = new T.Vector3()
   function stripe(x: number, z: number, u: number, v: number, r: number, density: number, core: number) {
-    const len = Math.hypot(u - x, v - z)
+    // Construct the strip's local X and Z axes from its endpoints. With 12
+    // shadows per player this avoids hundreds of Euler rotations every frame.
+    const dx = u - x,
+      dz = v - z
+    const len = Math.sqrt(dx * dx + dz * dz)
     const side = len + 2 * r
-    pivot.position.set((x + u) * 0.5, 0.022, (z + v) * 0.5)
-    pivot.rotation.y = -Math.atan2(v - z, u - x)
-    pivot.scale.set(side, 1, r * 2)
-    pivot.updateMatrix()
-    shadows.setMatrixAt(shadows.count, pivot.matrix)
+    const c = len ? dx / len : 1,
+      s = len ? dz / len : 0
+    matrix.makeBasis(axisX.set(c * side, 0, s * side), up, axisZ.set(-s * r * 2, 0, c * r * 2))
+    matrix.setPosition((x + u) * 0.5, 0.022, (z + v) * 0.5)
+    shadows.setMatrixAt(shadows.count, matrix)
     shadows.setColorAt(shadows.count++, data.setRGB(density, side / (2 * r), core))
   }
   function project(p: T.Vector3, q: T.Vector3, r: number) {

@@ -284,6 +284,12 @@ export function buildTurf(scene: THREE.Scene, day = false) {
   group.name = 'Arena • Campo'
   const map = grassMap(day)
   const detail = bladeMap()
+  // The playable camera never goes down to pitch level. Reserve the high
+  // anisotropy samples for orbiting close-ups in the broadcast renderer.
+  if (day) {
+    map.anisotropy = 4
+    detail.anisotropy = 2
+  }
   const grass = new THREE.Mesh(
     new THREE.PlaneGeometry(length + 2 * border, width + 2 * border),
     new THREE.MeshBasicMaterial({ map, aoMap: detail, aoMapIntensity: 0.72 }),

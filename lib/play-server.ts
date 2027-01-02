@@ -1,10 +1,10 @@
 import { randomInt } from 'node:crypto'
 import { type NextRequest, NextResponse } from 'next/server'
-import { currentUser, mode, readJson, RequestError, validId } from './auth'
+import { controllerId, mode, readJson, RequestError, validId } from './auth'
 import { storeFor } from './db'
 import { advance, elapsedTick, fieldTick, takeField, control } from './play-room'
 import { fixtureClock, GAME_MS, takeoverEndsAt } from './fixture-clock'
-import type { Pad } from './arcade'
+import { DT_MS, type Pad } from './arcade'
 import type { Club } from './types'
 import data from '../data/clubs.json'
 
@@ -55,7 +55,7 @@ export async function play(req: NextRequest) {
       throw new RequestError('Partida inválida.')
     const pad = command === 'drive' ? readPad(input) : null
     const store = await storeFor(demo)
-    const user = watch ? null : await currentUser(req, store)
+    const user = watch ? null : await controllerId(req)
     if (!watch && !user) throw new RequestError('Entre para jogar.', 401)
     for (let attempt = 0; attempt < 6; attempt++) {
       const league = await store.forPlay(leagueId, round, home)
@@ -73,7 +73,7 @@ export async function play(req: NextRequest) {
         !match.awayXI
       )
         throw new RequestError('Esta partida já terminou.', 409)
-      const mine = user && league.teams.find((t) => t.manager.id === user.id)?.clubId
+      const mine = user && league.teams.find((t) => t.manager.id === user)?.clubId
       if (!watch && mine !== match.home && mine !== match.away)
         throw new RequestError('Você só pode controlar o seu clube.', 403)
       let room = league.plays?.[home]
@@ -97,7 +97,13 @@ export async function play(req: NextRequest) {
       // The SSE channel already carries match history. A phone needs only the most
       // recent plays for prediction, animations and the goal banner.
       const game = compact === true ? { ...room.game, events: room.game.events.slice(-3) } : room.game
-      return respond({ game, now, human: room.controls.map((c) => !!c && c.until > tick) })
+      const origin = room.playEndsAt === undefined ? live.startsAt : room.playEndsAt - GAME_MS
+      return respond({
+        game,
+        now,
+        phaseMs: (now - origin) % DT_MS,
+        human: room.controls.map((c) => !!c && c.until > tick),
+      })
     }
     return respond({ error: 'Sincronizando controles.' }, 503)
   } catch (error) {

@@ -1,3 +1,5 @@
+import { canEditFormat, lockedClubIds } from './formats'
+import { isOwner } from './ownership'
 import { involved } from './duel-types'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { type NextRequest, NextResponse } from 'next/server'
@@ -171,6 +173,9 @@ export function visibleLeague(league: League, user: User | null, now = Date.now(
         }
       }),
   }
+  if (league.status !== 'lobby' && isOwner(league, user?.id) && canEditFormat(league))
+    safe.lockedClubIds = [...lockedClubIds(league, clubs)]
+  else delete safe.lockedClubIds
   delete safe.duelRooms
   delete safe.duelDueAt
   if (league.duels) safe.duels = club ? league.duels.filter((d) => involved(d, club)) : []

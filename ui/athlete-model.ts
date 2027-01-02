@@ -636,7 +636,16 @@ function rig(scene: T.Scene) {
 function mobileModel(scene: T.Scene) {
   const { batch, begin, end, dispose, along, put, segment, scale, foot, shade } = rig(scene)
   const fabric = atlas(128, false, true)
-  const stamps: string[] = []
+  // Populate all 22 tiles before the first upload, including players out of view.
+  // A camera pan must never repaint the atlas and regenerate its mipmaps.
+  const shirts: Kit[] = []
+  const numbers: number[] = []
+  function prepareShirt(index: number, kit: Kit, shirtNo: number) {
+    if (shirts[index] === kit && numbers[index] === shirtNo) return
+    shirts[index] = kit
+    numbers[index] = shirtNo
+    fabric.paint(index, (g) => jersey(g, kit, shirtNo, true))
+  }
   const slots = new T.InstancedBufferAttribute(new Float32Array(22), 1).setUsage(T.DynamicDrawUsage)
   const shirt = batch(
     'shirt',
@@ -836,10 +845,11 @@ function mobileModel(scene: T.Scene) {
 
   return {
     begin,
+    prepareShirt,
     draw(
       pose: AthletePose,
       kit: Kit,
-      shirtNo: number,
+      _shirtNo: number,
       seed: number,
       keeper: boolean,
       look: PlayerLook,
@@ -850,11 +860,6 @@ function mobileModel(scene: T.Scene) {
       // Draw order may change every frame when the camera culls distant players.
       // Only change the index attribute. Repainting the entire atlas here stalls mobile GPUs.
       slots.setX(shirt.count, fixedSlot)
-      const stamp = shirtNo + kit.shirt + kit.trim + (kit.stripe ?? '') + (kit.pattern ?? '')
-      if (stamps[fixedSlot] !== stamp) {
-        stamps[fixedSlot] = stamp
-        fabric.paint(fixedSlot, (g) => jersey(g, kit, shirtNo, true))
-      }
       const { skin, cut } = look
       put(shirt, torso, '#fff')
       put(waist, body, kit.shorts)

@@ -111,6 +111,7 @@ export type League = {
   // Missing on unrestricted leagues, including seasons created before club selection.
   allowedClubIds?: string[]
   fillAI?: boolean
+  lockedClubIds?: string[] // owner-only projection for edits before kickoff
   groups?: string[][]
   id: string
   name: string

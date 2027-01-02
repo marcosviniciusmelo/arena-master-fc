@@ -114,6 +114,26 @@ export function adminEmails() {
     .filter(Boolean)
 }
 
+async function sessionProfile(req: NextRequest, emailAuth: boolean, scope: string) {
+  const token = req.cookies.get(sessionCookie)?.value
+  if (!emailAuth || !token) return null
+  const session = await (await sessions()).findOne({ _id: digest(token), expiresAt: { $gt: new Date() } })
+  if (!session || (session.scope ?? 'email') !== scope) return null
+  const profile = session.profile
+  if (!session.scope && profile.id.startsWith('g-')) {
+    await accountFor('email:' + digest(profile.email), profile.email)
+    await (await sessions()).updateOne({ _id: session._id }, { $set: { scope: 'email' } })
+  }
+  return profile
+}
+
+// Input packets need a valid session and club ownership, not league creation permissions.
+export async function controllerId(req: NextRequest) {
+  const { demo, emailAuth, scope } = mode(req)
+  if (demo) return demoProfile(req.cookies.get(demoCookie)?.value ?? personas[0].id)?.id
+  return (await sessionProfile(req, emailAuth, scope))?.id
+}
+
 export async function currentUser(req: NextRequest, store: Store): Promise<User | null> {
   const { demo, emailAuth, scope } = mode(req)
   if (demo) {
@@ -121,15 +141,9 @@ export async function currentUser(req: NextRequest, store: Store): Promise<User 
     if (user && !user.admin) user.canCreate = await store.mayCreate(user.email)
     return user
   }
-  const token = req.cookies.get(sessionCookie)?.value
-  if (!emailAuth || !token) return null
-  const session = await (await sessions()).findOne({ _id: digest(token), expiresAt: { $gt: new Date() } })
-  if (!session || (session.scope ?? 'email') !== scope) return null
-  const { trusted, ...profile } = session.profile
-  if (!session.scope && profile.id.startsWith('g-')) {
-    await accountFor('email:' + digest(profile.email), profile.email)
-    await (await sessions()).updateOne({ _id: session._id }, { $set: { scope: 'email' } })
-  }
+  const identity = await sessionProfile(req, emailAuth, scope)
+  if (!identity) return null
+  const { trusted, ...profile } = identity
   const admin = trusted && adminEmails().includes(profile.email)
   const canCreate = admin || (trusted && (await store.mayCreate(profile.email)))
   return { ...profile, admin, canCreate }

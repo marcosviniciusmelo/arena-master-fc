@@ -17,35 +17,43 @@ export function createPlayCamera() {
     y = 34,
     lift = 0,
     zoom = 0,
+    offsetX = 0,
+    offsetY = 0,
+    targetSpace = 1,
     space = 1
 
   return (frame: PitchFrame, side: Side, aspect: number, mode: 'tv' | 'close', dt: number): CameraRig => {
     const b = frame.ball
     const p = frame.actors[frame.active] ?? b
+    // Track the carrier's centre while dribbling. The ball alternates between
+    // feet every stride, which would otherwise rock the camera at running pace.
+    const carrier = frame.event.type === 'chance' ? frame.actors[frame.source] : undefined
+    const focus = carrier ?? b
     const sign = side === 0 ? 1 : -1
     const ratio = Number.isFinite(aspect) ? limit(aspect, 0.4, 3.8) : 1.8
     // Never sweep across the pitch on a restart, tab restore or change of team.
-    const reset = lastSide !== side || dt > 0.32 || Math.hypot(b.x - lastX, b.y - lastY) > 10
+    const reset = lastSide !== side || dt > 0.32 || Math.hypot(focus.x - lastX, focus.y - lastY) > 10
     const elapsed = dt > 0 ? Math.min(dt, 0.32) : 0
     const ease = (rate: number) => (reset ? 1 : 1 - Math.exp(-rate * elapsed))
     if (reset) vx = vy = 0
     else if (elapsed) {
-      vx = blend(vx, limit((b.x - lastX) / elapsed, -40, 40), ease(7))
-      vy = blend(vy, limit((b.y - lastY) / elapsed, -40, 40), ease(7))
+      vx = blend(vx, limit((focus.x - lastX) / elapsed, -40, 40), ease(7))
+      vy = blend(vy, limit((focus.y - lastY) / elapsed, -40, 40), ease(7))
     }
     lastSide = side
-    lastX = b.x
-    lastY = b.y
+    lastX = focus.x
+    lastY = focus.y
     zoom = blend(zoom, mode === 'close' ? 1 : 0, ease(7))
 
     // Frame by metres, not by a fixed vertical FOV. A portrait screen still
     // shows the next passing lane. Widen gently when control jumps to a receiver.
     const base = limit(22 + (ratio - 0.7) * 17, 19, 49) / (1 + 0.45 * zoom)
-    const dx = p.x - b.x,
-      dy = p.y - b.y
+    const dx = p.x - focus.x,
+      dy = p.y - focus.y
     const spread = Math.max(Math.abs(dx), Math.abs(dy) * ratio * 0.54)
     const widen = limit(Math.max((spread + 3) / 0.63, (b.z + 1.1) * ratio * 2) / base, 1, 1.42)
-    space = blend(space, widen, ease(widen > space ? 6 : 2.8))
+    targetSpace = blend(targetSpace, widen, ease(12))
+    space = blend(space, targetSpace, ease(targetSpace > space ? 6 : 2.8))
     const width = base * space
     const height = width / ratio
     const leadX = limit(vx * 0.15, -width * 0.1, width * 0.1)
@@ -53,15 +61,20 @@ export function createPlayCamera() {
     const margin = width * 0.16
     const line = limit(height * 0.135, 1.5, 4.3)
     const bias = sign * width * 0.05 * limit(1 - spread / 12, 0, 1)
-    const aimX = limit(b.x + bias + leadX + dx * 0.4, margin, 105 - margin)
-    const aimY = limit(b.y + leadY + dy * 0.36, line, 68 - line)
     // Clamp tracking lag on fast clearances. Limit the room given to the
     // receiver so that an unusually long pass can never remove the ball.
     const roomX = width * 0.205
     const roomY = Math.min(6, height * 0.275)
+    // Lead the ball immediately. Ease the framing of the selected player
+    // separately so switching to a distant receiver never whips the camera.
+    const reframe = ease(10)
+    offsetX = blend(offsetX, limit(bias + dx * 0.4, -roomX, roomX), reframe)
+    offsetY = blend(offsetY, limit(dy * 0.36, -roomY, roomY), reframe)
+    const aimX = limit(focus.x + leadX + offsetX, margin, 105 - margin)
+    const aimY = limit(focus.y + leadY + offsetY, line, 68 - line)
     x = limit(blend(x, aimX, ease(8.5)), b.x - roomX, b.x + roomX)
     y = limit(blend(y, aimY, ease(8)), b.y - roomY, b.y + roomY)
-    lift = blend(lift, b.z * 0.48, ease(10))
+    lift = blend(lift, carrier ? 0 : b.z * 0.48, ease(10))
     lift = limit(lift, Math.max(0, b.z * 0.48 - 0.45), b.z * 0.48 + 0.45)
 
     // Gently yaw toward the goal, always from inside the posts, to avoid

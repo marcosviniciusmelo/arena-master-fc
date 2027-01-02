@@ -39,9 +39,11 @@ Crie `.env.local` a partir de [.env.example](.env.example) e reinicie o servidor
 
 ### Participantes e donos
 
-Em **Clubes permitidos**, o dono escolhe quais times podem ser assumidos pelos participantes. Por padrão todos os clubes estão liberados. Use **Limpar** para montar uma lista ou **Selecionar todos** para liberar o catálogo inteiro. O formato de grupos exige pelo menos quatro opções e o de pontos corridos exige duas.
+Em **Criar campeonato → Times participantes**, escolha os clubes individualmente, por país ou com **Selecionar todos**. Use **Limpar** para começar do zero. A busca aceita nome, sigla ou país. Toque em **Concluir seleção** para recolher a lista e depois escolha seu clube entre os selecionados. O formato de grupos exige pelo menos quatro opções e o de pontos corridos exige duas.
 
-Enquanto as inscrições estão abertas, os donos podem revisar a lista em **Gerenciar liga → Editar campeonato**. Os clubes ocupados ficam marcados até o treinador trocar de time ou sair. A seleção vale para convites, trocas e inclusão manual de participantes. Em novos campeonatos, todos os clubes da lista entram no sorteio. A IA assume os que restarem sem treinador, com o mesmo orçamento inicial. Ela escolhe escalação e estilo de jogo e avalia as ofertas ao fim do leilão pelo valor, pelo caixa e pelo efeito no elenco. Clubes fora da lista ficam de fora. Ligas antigas sem a opção de preenchimento mantêm os inscritos.
+Em **Gerenciar liga → Editar campeonato**, os donos podem revisar a seleção até a primeira partida oficial, inclusive depois do sorteio. Os clubes ocupados ficam marcados até o treinador trocar de time ou sair. A seleção vale para convites, trocas e inclusão manual de participantes. Em novos campeonatos, todos os clubes da lista entram no sorteio. A IA assume os que restarem sem treinador, com o mesmo orçamento inicial. Ela escolhe escalação e estilo de jogo e avalia as ofertas ao fim do leilão pelo valor, pelo caixa e pelo efeito no elenco. Clubes fora da lista ficam de fora. Ligas antigas mantêm seus inscritos até a lista ser alterada.
+
+Se os participantes mudarem depois do sorteio, o calendário será sorteado novamente sem mudar os saldos, as transferências e o prazo do mercado. Times com treinador, propostas pendentes, negócios fechados, desafios em andamento, amistosos premiados ou alterações no caixa ou elenco ficam protegidos. Os novos times entram com a IA.
 
 O criador é o dono principal. Em **Liga → Gerenciar liga → Participantes e donos**, ele pode adicionar uma conta já cadastrada pelo e-mail, escolher um clube ou promover alguém que já participa. Os outros donos podem editar o campeonato, controlar o mercado e iniciar jogos, mesmo sem clube. Somente o dono principal gerencia os acessos. **Transferir posse** continua disponível para ele e para o administrador do site. A transferência exige um participante, retira a função do dono principal anterior e mantém os demais donos.
 
@@ -99,7 +101,7 @@ A seta verde marca o jogador controlado. Aponte antes de passar. Segure o chute 
 
 ### Sincronização das partidas
 
-O servidor calcula o jogo em passos de 50 ms com os titulares e o esquema congelados no início da rodada. O navegador envia direções e ações a `POST /api/play` nas partidas oficiais e `POST /api/duel` nos amistosos e interpola o movimento localmente. O MongoDB salva o estado e valida alterações simultâneas dos dois lados. O placar, os pênaltis, a classificação e os prêmios são confirmados no servidor. Uma conexão sem comandos por um segundo devolve o controle à IA.
+O servidor calcula o jogo em passos de 50 ms com os titulares e o esquema congelados no início da rodada. O navegador envia direções e ações a `POST /api/play` nas partidas oficiais e `POST /api/duel` nos amistosos e interpola o movimento localmente. O MongoDB salva o estado e valida alterações simultâneas dos dois lados. O placar, os pênaltis, a classificação e os prêmios são confirmados no servidor. Uma conexão sem comandos por um segundo devolve o controle à IA. Entre atualizações, o navegador mantém o movimento por até meio segundo. A câmera suaviza mudanças de jogador e o 3D ajusta a resolução à velocidade do aparelho. O relógio oficial e o placar continuam no servidor.
 
 ## Acompanhar os jogos
 

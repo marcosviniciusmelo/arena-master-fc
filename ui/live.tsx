@@ -55,12 +55,14 @@ function mmss(seconds: number) {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 
-function useTime(live: WindowInfo, offset: number, match: Match) {
+function useTime(live: WindowInfo, offset: number, match: Match, suspended = false) {
   const [now, set] = useState(Date.now())
   useEffect(() => {
+    if (suspended) return
+    set(Date.now())
     const interval = setInterval(() => set(Date.now()), 250)
     return () => clearInterval(interval)
-  }, [])
+  }, [suspended])
   const serverNow = now + offset
   const time = fixtureClock(live.startsAt, serverNow, match.playEndsAt)
   const { elapsed, duration, playhead, finished } = time
@@ -442,7 +444,7 @@ function Stats({ match, minute }: { match: Match; minute: number }) {
   )
 }
 
-export function LiveCenter() {
+export function LiveCenter({ suspended = false }: { suspended?: boolean }) {
   const { league, mine, tab, go, offset, reconnecting, motion, show } = useGame()
   const live = league.live!
   const round = league.rounds.find((r) => r.number === live.round)!
@@ -460,7 +462,8 @@ export function LiveCenter() {
     round.matches.find((m) => m.home === tab) ??
     round.matches.find((m) => m.home === mine?.clubId || m.away === mine?.clubId) ??
     round.matches[0]
-  const clock = useTime(live, offset, featured)
+  const clock = useTime(live, offset, featured, suspended)
+  if (suspended) return null
   const visible = onAir(featured, clock)
   const lastPointsRound = league.format === 'points' && round.number === league.rounds.at(-1)?.number
   const expandTitle = expanded ? 'Reduzir partida' : 'Ampliar partida'

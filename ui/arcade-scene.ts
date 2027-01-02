@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Arcade, Side } from '@/lib/arcade'
 import { createArcadeMotion } from '@/lib/arcade-motion'
+import { renderBudget } from '@/lib/render-budget'
 import { createPlayCamera } from '@/lib/play-camera'
 import { buildStands } from './stands3d'
 import { buildTurf } from './turf3d'
@@ -94,10 +95,13 @@ export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanEleme
   let kits: Kit[] | undefined
   let w = 0,
     h = 0
-  let density = 1,
-    scale = 1,
-    samples = 0,
-    total = 0
+  const budget = renderBudget(window.devicePixelRatio >= 1.75)
+  let density = 1
+  function setBuffer() {
+    const x = Math.max(1, Math.round(w * density * budget.scale))
+    const y = Math.max(1, Math.round(h * density * budget.scale))
+    if (canvas.width !== x || canvas.height !== y) renderer.setSize(x, y, false)
+  }
   let lastX = 0,
     lastZ = 0
   function resize(width: number, height: number) {
@@ -110,31 +114,22 @@ export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanEleme
       Math.sqrt(1540000 / (w * h)),
       2048 / Math.max(w, h),
     )
-    renderer.setSize(Math.round(w * density * scale), Math.round(h * density * scale), false)
+    budget.reset()
+    setBuffer()
     camera.aspect = w / h
     camera.updateProjectionMatrix()
   }
+  // Build the materials and all player attributes during loading. Otherwise a
+  // newly visible keeper or kit can force a new shader in the middle of play.
+  function prepare(game: Arcade) {
+    kits = uniforms(...game.teams)
+    const { frame, minute } = motion(game, side, 1)
+    athletes.update(frame, minute, kits, players)
+    renderer.compile(scene, camera)
+  }
   function render(game: Arcade, mode: Angle, dt: number, watch: boolean) {
     if (!w || !h || gl!.isContextLost()) return
-    // Adjust resolution in small steps only after a sustained change in frame time.
-    // No change to clock speed, collision rules, screen coordinates, or input rate.
-    if (dt > 0 && dt < 0.16) {
-      total += dt
-      if (++samples >= 48) {
-        const next =
-          total / samples > 0.041
-            ? Math.max(0.62, scale - 0.14)
-            : total / samples < 0.021
-              ? Math.min(1, scale + 0.07)
-              : scale
-        if (next !== scale) {
-          scale = next
-          resize(w, h)
-        }
-        total = 0
-        samples = 0
-      }
-    }
+    if (budget.sample(dt)) setBuffer()
     kits ??= uniforms(...game.teams)
     const { frame, minute } = motion(game, side, dt)
     const rig = follow(frame, side, camera.aspect, mode, dt)
@@ -171,7 +166,7 @@ export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanEleme
         angle +
         'rad)'
     }
-    marker.hidden = !ring.group.visible
+    if (marker.hidden === ring.group.visible) marker.hidden = !ring.group.visible
     const b = frame.ball
     const k = mode === 'close' ? 1.21 : 1.52
     ball.scale.setScalar(k)
@@ -201,5 +196,5 @@ export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanEleme
     renderer.dispose()
     if (!gl!.isContextLost()) renderer.forceContextLoss()
   }
-  return { render, resize, dispose }
+  return { prepare, render, resize, dispose }
 }
