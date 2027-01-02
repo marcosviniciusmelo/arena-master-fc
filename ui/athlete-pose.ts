@@ -217,9 +217,11 @@ export function createPoseSolver() {
     const sideStep = Math.abs(lateralSpeed) * running
     const brake = Math.max(0, -powerShift) * running
     const cut = Math.abs(a.turn) * running
+    const outside = (a.cut ?? 0) * (1 - action) * (1 - gesture)
     const bank =
       a.turn * (0.058 * move + 0.2 * sprint) * (1 - action) * (profile?.swing ?? 1) +
-      lateralSpeed * (0.076 + powerShift * 0.1) * running
+      lateralSpeed * (0.076 + powerShift * 0.1) * running +
+      0.09 * outside
     const roll = (attempt?.roll ?? a.dive * 1.44) * a.dir
     const hipWave = 0.5 - 0.5 * Math.cos((cycle - 0.108) * 2)
     const rest = 0.958 + 0.005 * breath
@@ -228,7 +230,8 @@ export function createPoseSolver() {
       0.05 * pressure -
       0.04 * shuffle * running -
       0.061 * brake -
-      0.025 * cut
+      0.025 * cut -
+      0.046 * Math.abs(outside)
     const hop = 0.135 * celebration * Math.max(0, Math.sin((elapsed - frame.impact) * 9))
     const hipHeight = mix(pelvis - 0.142 * guard - 0.024 * Math.abs(bank) + hop, 0.92 - 0.01 * power, action)
     const landing = keeper && elapsed > frame.impact ? Math.sin(Math.PI * dive) * dive : 0
@@ -373,7 +376,8 @@ export function createPoseSolver() {
       }
       lift *= move * (0.86 + 0.14 * sprint)
       pitch *= move * (0.7 + 0.3 * sprint) * (1 - 0.79 * shuffle)
-      const contact = a.control * ease((Math.cos(phase + 0.75) - 0.78) / 0.22) * (1 - action)
+      const contact =
+        a.control * ease((Math.cos(phase + 0.75) - 0.78) / 0.22) * (1 - action) * (1 - Math.abs(outside))
       // Undo the non-uniform pelvis scale so a broad and a slender athlete
       // moving at the same speed both keep the stance foot fixed in world space.
       let x = s * stance + (f * lateralSpeed * size - shift) / width
@@ -386,6 +390,16 @@ export function createPoseSolver() {
       let y = 0.086 + lift - hipHeight + hop
       let angle = s * (0.072 + 0.17 * guard) + lateralSpeed * 0.25 * move
       angle += s * (0.125 * contact + 0.104 * pressure)
+      // Brush the ball outwards with the leading boot while the opposite
+      // knee flexes under the body's weight.
+      if (s * outside > 0) {
+        const brush = s * outside
+        x = mix(x, (s * 0.195) / width, brush)
+        z = mix(z, 0.155 / size, brush)
+        y = mix(y, 0.11 / size - hipHeight, brush)
+        angle = mix(angle, -s * 0.14, brush)
+        pitch = mix(pitch, 0.034, brush)
+      }
       if (action > 0) {
         if (support) {
           // Weight passes over the planted boot before the opposite leg follows through.

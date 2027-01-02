@@ -12,6 +12,7 @@ export type PitchActor = Shirt &
   Point & {
     physique?: AthleteProfile
     acceleration?: number
+    cut?: number
     metresPerRadian?: number
     vx: number
     vy: number

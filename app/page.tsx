@@ -438,7 +438,7 @@ export default function Page() {
       if (['create', 'demo', 'logout', 'join', 'switch', 'leave', 'start', 'reopen'].includes(action.type))
         go('home')
       else if (action.type === 'close' || action.type === 'startGames') go('live')
-      else if (action.type === 'offer') go('market', 'offers')
+      else if (action.type === 'offer') go('market', action.direct ? 'history' : 'offers')
       else if (
         ![
           'grant',

@@ -96,3 +96,23 @@ export function canEditFormat(league: League) {
     )
   )
 }
+
+// Only the current bracket is drawn. Calculate its boundary before the
+// final whistle can append the next fixtures. Points leagues also support
+// advancing just one matchday instead of settling the entire season.
+export function stagePlan(league: League, scope: 'round' | 'stage' = 'stage') {
+  if (league.champion || league.status === 'lobby' || league.status === 'finished') return
+  const rounds = league.rounds.filter((r) => r.playedAt === undefined)
+  const first = rounds[0]
+  if (!first) return
+  const points = league.format === 'points'
+  const last = scope === 'round' ? first : rounds.at(-1)!
+  const closing = first.stage === 'final' || (points && last === rounds.at(-1))
+  const title =
+    scope === 'round'
+      ? first.label
+      : first.stage === 'league'
+        ? formatLabel(league)
+        : first.label.split(' · ')[0]
+  return { first: first.number, last: last.number, count: last.number - first.number + 1, title, closing }
+}

@@ -1,14 +1,14 @@
 'use client'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { DuelCommand, DuelFrame } from '@/lib/duel-types'
 import type { League, Match } from '@/lib/types'
 import { HALF_TICKS, startArcade, stepArcade, type Arcade, type Pad, type Side } from '@/lib/arcade'
 import { STEP_MS, LAST_TICK } from '@/lib/play-room'
 import { createPlayClock, driveDue, predictionPads, type Movement } from '@/lib/play-timing'
+import { createPlayInput } from '@/lib/play-input'
 import { players } from './common'
 
 const catalog = new Map(Object.entries(players))
-const neutral = (): Pad => ({ x: 0, y: 0, sprint: false })
 type Session = {
   duelId?: string
   match: Match
@@ -50,9 +50,6 @@ function frame(g: Arcade, side: Side, rival: boolean): Frame {
     rival,
   }
 }
-function oriented(input: Pad, side: Side): Pad {
-  return side === 0 ? { ...input } : { ...input, x: -input.x, y: -input.y }
-}
 
 // A local friendly runs the same fixed-step engine as the league. In official games
 // draw a short prediction between server snapshots, never submit a position or score.
@@ -65,14 +62,14 @@ export function usePlaySession({
   watch = false,
   paused = false,
 }: Session) {
-  const input = useRef<Pad>(neutral())
+  const input = useMemo(() => createPlayInput(side), [side])
   const game = useRef<Arcade | null>(null)
   const [duel, setDuel] = useState<DuelFrame>()
   const pending = useRef<DuelCommand | undefined>(undefined)
   const [working, wait] = useState(false)
   const request = (cmd: DuelCommand) => {
     if (working || pending.current) return
-    input.current = neutral()
+    input.clear()
     pending.current = cmd
     wait(true)
   }
@@ -81,7 +78,7 @@ export function usePlaySession({
   const [started, start] = useState(false)
   const [ended, finish] = useState(false)
   const status = useRef({ paused })
-  useEffect(() => {
+  useLayoutEffect(() => {
     status.current = { paused }
   }, [paused])
   const initial = useRef(match)
@@ -103,10 +100,9 @@ export function usePlaySession({
       sending = false,
       hadControl = false,
       remote = false,
-      queued: Pad | undefined,
-      previousPad: Pad | undefined,
-      localAction: Pad | undefined
+      previousPad: Pad | undefined
     let projected: [Pad | null, Pad | null] = [null, null]
+    const pads: [Pad | null, Pad | null] = [null, null]
     let generation = 0
     const clock = createPlayClock()
     let correction: Arcade | undefined
@@ -149,14 +145,20 @@ export function usePlaySession({
       fetch(duelId ? '/api/duel' : '/api/play', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...info, command, input: pad, ...operation }),
+        body: JSON.stringify({
+          ...info,
+          command,
+          input: pad,
+          movement: pad?.action ? input.axes : undefined,
+          ...operation,
+        }),
         keepalive: command === 'release',
         signal,
       })
     function release() {
       if (!hadControl || !running) return
       hadControl = false
-      queued = localAction = previousPad = undefined
+      previousPad = undefined
       void post('release').catch(() => {})
     }
     async function sync() {
@@ -169,11 +171,12 @@ export function usePlaySession({
       const operation = pending.current
       pending.current = undefined
       const passive = watch || status.current.paused || frozen
-      const pad = queued ?? oriented(input.current, side)
-      queued = undefined
+      const entry = passive ? undefined : input.pending(sent)
+      if (entry) entry.sent = true
+      const pad = entry?.pad ?? input.axes
       if (!passive) {
         hadControl = true
-        previousPad = pad
+        previousPad = { ...input.axes }
       }
       const abort = new AbortController()
       // Pause, substitute or resume may have already committed on the server.
@@ -221,8 +224,8 @@ export function usePlaySession({
           }
           frozen = snap.duel.phase !== 'first' && snap.duel.phase !== 'second'
           if (frozen) {
-            input.current = neutral()
-            queued = localAction = previousPad = undefined
+            input.clear()
+            previousPad = undefined
           }
           if (snap.duel.phase === 'finished') running = false
         }
@@ -245,17 +248,24 @@ export function usePlaySession({
           // Rebase before the next paint. A packet is captured immediately before its
           // input takes effect on the server, so replay a pending touch on that step.
           correction = snap.game
-          if (!passive && !status.current.paused) localAction = queued ?? (pad.action ? pad : localAction)
+          input.confirm(snap.game.tick, entry)
         }
       } catch {
         if (!stale()) warn('Reconectando… A IA assume se a conexão cair.')
       } finally {
+        if (entry && entry.at === undefined) input.discard(entry)
         if (operation && !closed) wait(false)
         clearTimeout(timeout)
         controller = undefined
         sending = false
+        // Flush taps that arrived while the previous drive was in flight.
+        if (!stale() && !frozen && !status.current.paused && input.pending(performance.now())) void sync()
       }
     }
+    if (official && !watch)
+      input.listen(() => {
+        if (!status.current.paused && !frozen && !sending) void sync()
+      })
     function update(now: number) {
       if (closed) return
       raf = requestAnimationFrame(update)
@@ -264,21 +274,16 @@ export function usePlaySession({
       if (document.hidden) return
       const passive = status.current.paused || watch
       if (passive && hadControl) release()
-      const pad = oriented(input.current, side)
-      if (!official && !running && !passive && (pad.x || pad.y || pad.action || pad.sprint)) {
+      const pad = input.axes
+      if (!official && !running && !passive && (pad.x || pad.y || pad.sprint || input.pending(now))) {
         running = true
         start(true)
       }
       if (!running) return
       if (official) {
-        if (!passive && !frozen && pad.action) {
-          queued = localAction = { ...pad }
-          delete input.current.action
-          delete input.current.power
-        }
         const elapsed = now - lastSend
         const due = frozen ? elapsed >= 155 : passive ? elapsed >= 245 : driveDue(previousPad, pad, elapsed)
-        if (!sending && (pending.current || queued || due)) void sync()
+        if (!sending && (pending.current || due || (!passive && !frozen && input.pending(now)))) void sync()
         if (frozen) return
       } else if (passive) return
       const g = correction ?? game.current
@@ -290,18 +295,13 @@ export function usePlaySession({
         : Math.min(LAST_TICK, g.tick + Math.floor(accumulated / STEP_MS))
       const stepped = g.tick < target
       while (g.tick < target) {
-        const pads: [Pad | null, Pad | null] = [projected[0], projected[1]]
-        if (!passive) pads[side] = localAction ?? pad
+        pads[rival] = projected[rival]
+        pads[side] = passive ? projected[side] : input.step(g.tick + 1, official, now)
         stepArcade(g, pads)
-        localAction = undefined
-        delete pad.action
-        delete pad.power
         if (!official) accumulated -= STEP_MS
       }
       game.current = g
       if (!official && stepped) {
-        delete input.current.action
-        delete input.current.power
         publish(g)
         if (g.tick >= LAST_TICK) running = false
       }
@@ -313,7 +313,7 @@ export function usePlaySession({
         generation++
         controller?.abort()
         release()
-        input.current = neutral()
+        input.clear()
         correction = undefined
         clock.reset()
       }
@@ -323,12 +323,14 @@ export function usePlaySession({
     raf = requestAnimationFrame(update)
     return () => {
       closed = true
+      input.listen()
+      input.clear()
       controller?.abort()
       cancelAnimationFrame(raf)
       release()
       document.removeEventListener('visibilitychange', visibility)
       window.removeEventListener('pagehide', release)
     }
-  }, [leagueId, duelId, round, startsAt, home, side, watch])
+  }, [leagueId, duelId, round, startsAt, home, side, watch, input])
   return { game, input, hud, warning, started, ended, duel, request, working }
 }

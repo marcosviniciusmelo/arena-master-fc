@@ -130,6 +130,8 @@ export type League = {
   teams: Team[]
   rounds: Round[]
   live?: { round: number; startsAt: number; endsAt: number; remaining: 1 | 2 }
+  // An active participant keeps control until the current final whistle.
+  stageEnd?: { last: number; after: 'wait' | 'play' }
   offers: Offer[]
   // Server-only state for the current round. Never sent in the league feed.
   duels?: Duel[]
@@ -150,9 +152,11 @@ export type Action =
   | { type: 'addOwner'; manager: Manager }
   | { type: 'removeParticipant' | 'removeOwner'; userId: string }
   | { type: 'leave' | 'start' | 'close' | 'closeMarket' | 'startGames' | 'reopen' }
+  | { type: 'endStage'; scope: 'round' | 'stage'; after: 'wait' | 'play'; round: number; version: number }
   | { type: 'lineup'; players: string[]; formation?: string; style?: Style }
   | {
       type: 'offer'
+      direct?: boolean
       to: string
       give: string[]
       want: string[]

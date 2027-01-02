@@ -290,6 +290,25 @@
       0 0 0 3px var(--lime),
       0 0 16px #baff3970;
   }
+  .play-pad[data-aim='pass'] .play-pad-cluster [data-control='pass'],
+  .play-pad[data-aim='strike'] .play-pad-cluster [data-control='strike'],
+  .play-pad[data-aim='lob'] .play-pad-cluster [data-control='lob'] {
+    z-index: 2;
+  }
+  .play-pad[data-aim='pass'] .play-pad-cluster [data-control='pass']::before,
+  .play-pad[data-aim='strike'] .play-pad-cluster [data-control='strike']::before,
+  .play-pad[data-aim='lob'] .play-pad-cluster [data-control='lob']::before {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    width: 30%;
+    height: 30%;
+    top: 35%;
+    left: 35%;
+    background: var(--lime);
+    clip-path: polygon(0 0, 100% 50%, 0 100%, 22% 50%);
+    transform: rotate(var(--pad-direction)) translateX(250%);
+  }
   .play-pad-power {
     opacity: 0;
     position: absolute;

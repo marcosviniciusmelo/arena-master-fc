@@ -42,7 +42,10 @@ export function readPad(value: unknown): Pad {
 export async function play(req: NextRequest) {
   try {
     const { demo, emailAuth } = mode(req)
-    const { leagueId, home, round, startsAt, command, device, input, compact } = await readJson(req, 1600)
+    const { leagueId, home, round, startsAt, command, device, input, movement, compact } = await readJson(
+      req,
+      1600,
+    )
     const watch = command === 'watch'
     if (!demo && !emailAuth) throw new RequestError('Entre para jogar.', 401)
     if (
@@ -56,6 +59,7 @@ export async function play(req: NextRequest) {
     )
       throw new RequestError('Partida inválida.')
     const pad = command === 'drive' ? readPad(input) : null
+    const held = pad?.action && movement !== undefined ? readPad(movement) : undefined
     const store = await storeFor(demo)
     const user = watch ? null : await controllerId(req)
     if (!watch && !user) throw new RequestError('Entre para jogar.', 401)
@@ -92,7 +96,7 @@ export async function play(req: NextRequest) {
       const tick = fieldTick(room, live.startsAt, now)
       advance(room, tick)
       if (!watch && typeof device === 'string') {
-        control(room, mine === match.home ? 0 : 1, device, pad)
+        control(room, mine === match.home ? 0 : 1, device, pad, held)
         if (!(await store.savePlay(leagueId, league.version, round, home, room))) continue
       }
       // No session identifiers, controller tokens, or future simulated events go to clients.

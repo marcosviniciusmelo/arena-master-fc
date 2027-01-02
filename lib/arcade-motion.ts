@@ -1,6 +1,6 @@
 import { slotHeight, type Arcade, type Side } from './arcade'
 import { diveAt, tuckedBall } from './goalkeeping'
-import { strideLength, touchDistance } from './locomotion'
+import { strideLength, touchDistance, cutTouch } from './locomotion'
 import { athleteProfile } from './athlete-profile'
 import type { PitchActor, PitchFrame } from './pitch-motion'
 import type { MatchEvent } from './types'
@@ -158,6 +158,7 @@ function pose(
   }
   // Sample on the same fractional clock as the runner's position. In particular
   // the recovery should not jump in 50 ms steps on a high refresh display.
+  if (g.cut && g.owner === i) actor.cut = cutTouch((g.tick - g.cut.at) * step + timing.offset, g.cut.side)
   if (p.save) {
     const { at, ...target } = p.save
     const time = (g.tick - at) * step + (g.restart ? lag : timing.offset)
@@ -247,10 +248,12 @@ function controlled(a: PitchActor, caught: boolean, age: number): Ball {
   const contact = Math.abs(pulse)
   const speed = Math.hypot(a.vx, a.vy)
   const moving = clamp(speed / 6)
-  const point = atFoot(a, a.heading, (0.13 - 0.036 * moving) * pulse, touchDistance(speed, pulse))
+  const cut = a.cut ?? 0
+  const lateral = (0.13 - 0.036 * moving) * pulse * (1 - Math.abs(cut)) + cut * 0.225
+  const point = atFoot(a, a.heading, lateral, touchDistance(speed, pulse, cut))
   point.x = clamp(point.x, 0.08, 104.92)
   point.y = clamp(point.y, 0.08, 67.92)
-  const tap = 0.045 * moving * (1 - contact * contact)
+  const tap = 0.045 * moving * (1 - contact * contact) * (1 - Math.abs(cut))
   if (!caught) return { ...point, z: tap }
   const release = ease((age - 0.18) / 0.34)
   return {

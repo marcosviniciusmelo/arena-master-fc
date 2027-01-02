@@ -1,6 +1,6 @@
 import type { Match, MatchEvent, MatchSide, Player, Style } from './types'
 import { diveAt, intercept, tuckedBall, type KeeperAction } from './goalkeeping'
-import { strideLength, touchDistance } from './locomotion'
+import { strideLength, touchDistance, cutTouch } from './locomotion'
 import { effectiveRating, formations } from './tactics'
 
 export type Side = 0 | 1
@@ -53,6 +53,7 @@ export type Arcade = {
   restart: number
   score: [number, number]
   events: MatchEvent[]
+  cut?: { at: number; side: number }
   // A one-touch request is valid for the intended receiver only.
   firstTouch?: { receiver: number; until: number; pad: Pad }
   lastTouchId?: string
@@ -114,7 +115,10 @@ export function substituteRunner(
   p.skill = skillAt(incoming, formation, i % 11)
   p.stamina = 1
   p.vx = p.vy = p.kick = p.dive = p.recovery = 0
-  if (game.owner === i) carry(game, p)
+  if (game.owner === i) {
+    delete game.cut
+    carry(game, p)
+  }
   delete game.firstTouch
 }
 
@@ -234,6 +238,7 @@ function take(g: Arcade, i: number) {
   if (g.possession !== p.side) g.switchLock[g.possession] = 0
   g.possession = p.side
   g.owner = i
+  delete g.cut
   g.selected[p.side] = i
   g.switchLock[p.side] = 0
   delete g.aerial
@@ -253,10 +258,13 @@ function carry(g: Arcade, p: Runner) {
     return
   }
   // Faster dribbles expose the ball on the forward stride, close touches protect it.
-  const d = touchDistance(length2D(p.vx, p.vy), Math.cos(p.stride + 0.75))
+  const cut = g.cut ? cutTouch((g.tick - g.cut.at) * dt, g.cut.side) : 0
+  const d = touchDistance(length2D(p.vx, p.vy), Math.cos(p.stride + 0.75), cut)
   const b = g.ball
-  b.x = clamp(p.x + d * Math.sin(p.heading), 0.08, 104.92)
-  b.y = clamp(p.y + d * Math.cos(p.heading), 0.08, 67.92)
+  const fx = Math.sin(p.heading),
+    fy = Math.cos(p.heading)
+  b.x = clamp(p.x + d * fx + cut * 0.225 * fy, 0.08, 104.92)
+  b.y = clamp(p.y + d * fy - cut * 0.225 * fx, 0.08, 67.92)
   b.z = b.vz = 0
   b.vx = p.vx
   b.vy = p.vy
@@ -292,7 +300,15 @@ function kickOff(g: Arcade, side: Side) {
 
 const shortestTurn = (angle: number) => angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI))
 
-function advance(p: Runner, dx: number, dy: number, speed: number, sprint = false, watch?: Point) {
+function advance(
+  p: Runner,
+  dx: number,
+  dy: number,
+  speed: number,
+  sprint = false,
+  watch?: Point,
+  onBall = false,
+) {
   const strength = length2D(dx, dy)
   const input = Math.max(1, strength)
   const fast = sprint && strength > 0.35
@@ -307,7 +323,10 @@ function advance(p: Runner, dx: number, dy: number, speed: number, sprint = fals
     ay = (dy / input) * v - p.vy
   const braking = p.vx * ax + p.vy * ay < 0
   const accel = braking ? 25 + 3 * cut : 18.2 - 6.3 * clamp((pace - 2) / 6)
-  const rate = Math.min(1, (dt * accel * agility) / Math.max(0.01, length2D(ax, ay)))
+  // More grip on the planted foot. A full reversal still has to decelerate
+  // through zero and sprinting still needs room to build up speed.
+  const grip = onBall ? 1 + 0.19 * clamp((5 - pace) / 4) + 0.17 * cut * clamp(1 + alignment) : 1
+  const rate = Math.min(1, (dt * accel * agility * grip) / Math.max(0.01, length2D(ax, ay)))
   p.vx += ax * rate
   p.vy += ay * rate
   // Stop at the line without continuing to run in place.
@@ -340,7 +359,8 @@ function advance(p: Runner, dx: number, dy: number, speed: number, sprint = fals
     }
   }
   const turnRate = dt * (11.7 - Math.min(5, 0.6 * speedNow)) * agility
-  p.heading += clamp(shortestTurn(facing - p.heading), -turnRate, turnRate)
+  const pivot = onBall ? Math.min(0.59, turnRate + 0.115 * cut) : turnRate
+  p.heading += clamp(shortestTurn(facing - p.heading), -pivot, pivot)
   const forward = (p.vx * Math.sin(p.heading) + p.vy * Math.cos(p.heading)) / Math.max(0.01, speedNow)
   p.stride += (speedNow * dt) / strideLength(speedNow, p.heightCm ?? 180, forward)
   p.stamina = clamp(p.stamina + (fast && speedNow > 4 ? -0.004 : speedNow > 5.5 ? 0.0004 : 0.0026))
@@ -576,7 +596,13 @@ function passTarget(g: Arcade, p: Runner, pad: Pad | null) {
       score -= Math.max(0, 13 - d) * 5 + Math.max(0, d - 52) * 4
       if (cross) score -= 2.2 * distance(q, { x: goal(side) - sign(side) * 9, y: 34 })
     }
-    if (d < 5) score -= 16
+    // A small change of thumb angle should not switch a short layoff to a
+    // distant, unmarked runner on the other wing. Keep distance significant
+    // for two teammates in the same lane, especially on a charged pass.
+    if (pad && !lob) {
+      if (aim) score -= 37 * Math.max(0, 0.985 - alignment)
+      score -= 8 * Math.max(0, 2.6 - d)
+    } else if (d < 5) score -= 16
     if (!aim) score -= Math.max(0, d - Math.max(29, preferred)) * 1.4 + Math.abs(q.y - 34) * 0.17
     score += Math.min(distance(q, g.players[nearest(g, other(side), q)]), 10)
     for (let j = other(side) * 11 + 1; j < other(side) * 11 + 11; j++) {
@@ -596,6 +622,13 @@ function passTarget(g: Arcade, p: Runner, pad: Pad | null) {
   return best
 }
 
+// Use the human branch only. A preview must never mutate the game RNG.
+export function intendedReceiver(g: Arcade, side: Side, pad: Pad) {
+  if (g.owner < 0 || g.possession !== side || g.restart || (pad.action !== 'pass' && pad.action !== 'lob'))
+    return -1
+  return passTarget(g, g.players[g.owner], pad)
+}
+
 function launch(g: Arcade, p: Runner, x: number, y: number, speed: number, vz: number) {
   const b = g.ball
   const angle = Math.atan2(x - p.x, y - p.y)
@@ -609,6 +642,35 @@ function launch(g: Arcade, p: Runner, x: number, y: number, speed: number, vz: n
   g.kicker = g.owner
   g.owner = -1
   g.flight = 0
+}
+
+// Ground drag is 0.34 m/s per 50 ms tick in travel(). Use the reduced
+// closing speed to anticipate a run across the ball's path.
+function groundTime(distance: number, speed: number) {
+  return (2 * distance) / (speed + Math.sqrt(Math.max(0, speed * speed - 2 * (0.34 / dt) * distance)))
+}
+
+function meetGroundPass(p: Runner, b: Arcade['ball']) {
+  if (b.z || b.vz || p.vx * p.vx + p.vy * p.vy < 2.25) return false
+  const speed = length2D(b.vx, b.vy)
+  if (speed < 6) return false
+  const ux = b.vx / speed,
+    uy = b.vy / speed
+  const dx = p.x - b.x,
+    dy = p.y - b.y
+  const along = dx * ux + dy * uy
+  const run = p.vx * ux + p.vy * uy
+  // On a pass to feet from behind, keep running. On a diagonal ball,
+  // adjust only the component across its path rather than turning back.
+  if (along <= 0 || speed - run < 3) return false
+  const time = groundTime(along, speed - run)
+  const across = (dx * uy - dy * ux) / Math.max(0.14, time)
+  const vx = run * ux - across * uy
+  const vy = run * uy + across * ux
+  if (p.vx * vx + p.vy * vy <= 0) return false
+  const pace = Math.min(7.3, length2D(vx, vy) / (0.93 + p.skill * 0.12))
+  advance(p, vx, vy, pace, false, b)
+  return true
 }
 
 function pass(g: Arcade, p: Runner, pad: Pad | null) {
@@ -639,11 +701,21 @@ function pass(g: Arcade, p: Runner, pad: Pad | null) {
     g.aerial = { x, y, z, at: g.tick + ticks - 1, bids: [null, null] }
     return
   }
-  const lead = Math.min(d / speed, 0.65 + power * 0.42)
+  // Cushion a tap to a close teammate and drive longer ground passes.
+  // Solve twice: a run away from the passer increases the time to contact.
+  let lead = Math.min(d / speed, 0.65 + power * 0.42)
+  let pace = speed
+  if (pad) {
+    const away = ((q.x - p.x) * q.vx + (q.y - p.y) * q.vy) / Math.max(0.1, d)
+    pace = clamp(11.5 + power * 6.5 + d * 0.4 + clamp(0.7 * away, 0, 3.5), 13, 27)
+    const t = Math.min(1.05, groundTime(d, pace))
+    const range = length2D(q.x + q.vx * t - p.x, q.y + q.vy * t - p.y)
+    lead = Math.min(1.05, groundTime(range, pace))
+  }
   const x = clamp(q.x + q.vx * lead, 1, 104)
   const y = clamp(q.y + q.vy * lead, 1, 67)
   if ((g.events.at(-1)?.minute ?? -10) + 4 <= minute(g)) record(g, g.owner, d > 24 ? 'through' : 'pass', i)
-  launch(g, p, x, y, speed, 0)
+  launch(g, p, x, y, pace, 0)
 }
 
 function shoot(g: Arcade, p: Runner, pad: Pad | null) {
@@ -652,22 +724,38 @@ function shoot(g: Arcade, p: Runner, pad: Pad | null) {
     keeper = g.players[other(s) * 11]
   const range = distance(p, { x, y: 34 })
   const power = clamp(pad?.power ?? (pad ? 0.65 : 0.48 + random(g) * 0.43))
-  const side =
-    pad && Math.abs(pad.y) > 0.23
-      ? clamp(pad.y * 1.5, -1, 1)
-      : Math.abs(keeper.y - 34) < 0.4
-        ? random(g) < 0.5
-          ? -1
-          : 1
-        : Math.sign(34 - keeper.y)
   const angleError = Math.abs(p.y - 34) / Math.max(5, Math.abs(p.x - x))
-  const spread = (0.052 + (1 - p.skill) * 0.079 + Math.abs(power - 0.66) * 0.068) * range + angleError * 1.1
-  // The CPU has a range of shot placement, rather than always painting a corner.
-  const placement = pad ? 2.35 : 1.16 + random(g) * 1.12
-  const y = 34 + side * (placement + power * 0.58) + (random(g) * 2 - 1) * spread
-  const speed = 17 + 13 * power + 3 * p.skill
+  let y: number, speed: number, height: number
+  if (pad) {
+    // A released stick favours open space. A held stick maps continuously
+    // across the goalmouth, with no sudden switch at a lateral threshold.
+    const open =
+      Math.abs(keeper.y - 34) < 0.4
+        ? Math.sign(34 - p.y) || (random(g) < 0.5 ? -1 : 1)
+        : Math.sign(34 - keeper.y)
+    const assist = 1 - clamp(length2D(pad.x, pad.y) / 0.46)
+    const aim = clamp(pad.y * 1.48, -1, 1)
+    const target = aim + (open * 0.92 - aim) * assist
+    const pace = length2D(p.vx, p.vy)
+    const forward = ((x - p.x) * p.vx + (34 - p.y) * p.vy) / Math.max(1, range)
+    const imbalance =
+      clamp((pace - 3.5) / 5) * (1 - 0.75 * clamp(forward / Math.max(1, pace))) + 0.4 * (1 - p.stamina)
+    const spread =
+      (0.04 + (1 - p.skill) * 0.072 + Math.abs(power - 0.63) * 0.054 + 0.05 * imbalance) * range +
+      angleError * 1.05
+    y = 34 + target * (2.48 + power * 0.5) + (random(g) * 2 - 1) * spread
+    speed = 16 + 14 * power + 3 * p.skill + forward * 0.15
+    // A tap stays low. A fully loaded drive rises and can clear the bar.
+    height = 0.1 + power * power * (1.04 + random(g) * 1.12 + Math.max(0, range - 17) * 0.09)
+  } else {
+    const side = Math.abs(keeper.y - 34) < 0.4 ? (random(g) < 0.5 ? -1 : 1) : Math.sign(34 - keeper.y)
+    const spread = (0.052 + (1 - p.skill) * 0.079 + Math.abs(power - 0.66) * 0.068) * range + angleError * 1.1
+    const placement = 1.16 + random(g) * 1.12
+    y = 34 + side * (placement + power * 0.58) + (random(g) * 2 - 1) * spread
+    speed = 17 + 13 * power + 3 * p.skill
+    height = 0.12 + power * (random(g) * 1.9 + Math.max(0, range - 17) * 0.068)
+  }
   const travel = Math.max(0.1, (length2D(x - p.x, y - p.y) - 0.58) / speed)
-  const height = 0.12 + power * (random(g) * 1.9 + Math.max(0, range - 17) * 0.068)
   record(g, g.owner, range > 21 ? 'longshot' : 'shot')
   g.shooting = true
   g.anticipation =
@@ -686,6 +774,7 @@ function dribble(g: Arcade, p: Runner, pad: Pad | null) {
     }
     delete p.save
   }
+  if (g.cut && (g.tick - g.cut.at >= 9 || pad?.action || !pad)) delete g.cut
   if (pad?.action === 'pass' || pad?.action === 'lob') return pass(g, p, pad)
   if (pad?.action === 'shoot' && p.depth >= 0) return shoot(g, p, pad)
   if (p.depth < 0) {
@@ -694,10 +783,20 @@ function dribble(g: Arcade, p: Runner, pad: Pad | null) {
     return advance(p, 0, 0, 0)
   }
   if (pad) {
-    // Ease a partial stick into a controlled run. A full stick keeps maximum precision.
     const length = Math.min(1, length2D(pad.x, pad.y))
-    const gain = 1 + 0.46 * (1 - length)
-    return advance(p, pad.x * gain, pad.y * gain, 5.95, pad.sprint)
+    // A committed change of direction puts the outside boot on the ball.
+    // Ignore jitter near neutral and straight reversals (a braking step).
+    if (!g.cut && length > 0.54 && g.held >= 3) {
+      const pace = length2D(p.vx, p.vy)
+      if (pace > 2.25) {
+        const across = (pad.x * p.vy - pad.y * p.vx) / (length * pace)
+        const along = (pad.x * p.vx + pad.y * p.vy) / (length * pace)
+        if (along < 0.57 && Math.abs(across) > 0.44) g.cut = { at: g.tick - 1, side: Math.sign(across) }
+      }
+    }
+    // Keep a little more room for close control on the inner half of the stick.
+    const gain = 1 + 0.22 * (1 - length)
+    return advance(p, pad.x * gain, pad.y * gain, 5.95, pad.sprint, undefined, true)
   }
   const s = p.side,
     dir = sign(s)
@@ -1128,8 +1227,15 @@ function challenge(g: Arcade, pad: Pad | null) {
   for (let j = s * 11; j < s * 11 + 11; j++) {
     const q = g.players[j]
     if (q.recovery > 0) continue
-    const radius = j % 11 === 0 ? 1.7 : 1.16 + 0.28 * q.skill + 0.65 * clamp((g.held - 40) / 10)
-    if (Math.abs(q.x - g.ball.x) > radius || distance(q, g.ball) > radius) continue
+    let radius = j % 11 === 0 ? 1.7 : 1.16 + 0.28 * q.skill + 0.65 * clamp((g.held - 40) / 10)
+    if (Math.abs(q.x - g.ball.x) > radius) continue
+    // A marker has to get around the planted leg to steal from behind.
+    // A tackle that actually reaches the ball still wins it.
+    if (g.cut && j % 11 !== 0) {
+      const behind = (owner.x - q.x) * (g.ball.x - owner.x) + (owner.y - q.y) * (g.ball.y - owner.y)
+      radius -= 0.39 * clamp(behind / 0.35) * Math.abs(cutTouch((g.tick - g.cut.at) * dt, g.cut.side))
+    }
+    if (distance(q, g.ball) > radius) continue
     if (random(g) < 0.46 + 0.36 * (q.skill - owner.skill)) {
       if ((g.events.at(-1)?.minute ?? -10) + 3 <= minute(g)) record(g, j, 'tackle')
       take(g, j)
@@ -1259,6 +1365,16 @@ export function stepArcade(g: Arcade, inputs: [Pad | null, Pad | null]): void {
         const lead = Math.min(0.32, distance(p, b) / 22)
         advance(p, b.x + b.vx * lead - p.x - sign(p.side) * 0.65, b.y + b.vy * lead - p.y, 6.2, false, b)
       }
+    } else if (
+      i === runner &&
+      g.receiver === i &&
+      pad &&
+      !g.contact &&
+      !g.aerial &&
+      !g.shooting &&
+      meetGroundPass(p, b)
+    ) {
+      continue
     } else if (i === runner || (i === press && (g.owner < 0 || g.players[g.owner].depth >= 0))) {
       const gap = distance(p, b)
       const receiving = i === runner && g.receiver === i

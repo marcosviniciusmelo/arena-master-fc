@@ -1,8 +1,8 @@
 'use client'
 
-import { useLayoutEffect, useRef, type CSSProperties, type MutableRefObject } from 'react'
+import { memo, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { ArrowRightLeft, ChevronsRight, Crosshair, MoveUpRight, Shield } from 'lucide-react'
-import type { Pad } from '@/lib/arcade'
+import { stickAxes, type PlayInput } from '@/lib/play-input'
 
 type Trigger = 'pass' | 'strike' | 'lob'
 type Control = 'left' | 'right' | 'up' | 'down' | Trigger | 'run' | 'stick'
@@ -21,13 +21,18 @@ const keys: Record<string, Control> = {
   ShiftLeft: 'run',
   ShiftRight: 'run',
 }
-const chargeMs = { pass: 540, strike: 680, lob: 640 }
+const chargeMs = { pass: 465, strike: 565, lob: 585 }
 const tapMs = 90
 const tapPower = { pass: 0.25, strike: 0.33, lob: 0.5 }
 const onAttack = { pass: 'pass', strike: 'shoot', lob: 'lob' } as const
 const onDefense = { pass: 'switch', strike: 'tackle', lob: 'slide' } as const
 const isTrigger = (control?: string): control is Trigger =>
   control === 'pass' || control === 'strike' || control === 'lob'
+function powerAt(control: Trigger, elapsed: number) {
+  const fraction = Math.max(0, Math.min(1, (elapsed - tapMs) / (chargeMs[control] - tapMs)))
+  const base = tapPower[control]
+  return base + fraction * (1 - base)
+}
 const swipeId = (id: number) => 'slide-' + id
 const chargeStyle = {
   '--pad-tap': tapMs + 'ms',
@@ -79,25 +84,31 @@ function PowerMeter() {
   )
 }
 
-export function PlayPad({
+export const PlayPad = memo(function PlayPad({
   input,
   attack,
   aerial,
   disabled,
 }: {
-  input: MutableRefObject<Pad>
+  input: PlayInput
   attack: boolean
   aerial: boolean
   disabled: boolean
 }) {
   const pad = useRef<HTMLDivElement>(null)
-  const charging = useRef<{ control: Trigger; start: number } | null>(null)
+  const charging = useRef<{
+    control: Trigger
+    start: number
+    pointer?: { id: number; x: number; y: number }
+    aim?: { x: number; y: number }
+  } | null>(null)
 
   // An offensive gesture must never turn into a defensive action on a turnover.
   useLayoutEffect(() => {
     if (!attack || (aerial && charging.current?.control === 'strike')) {
       charging.current = null
       pad.current?.removeAttribute('data-charging')
+      pad.current?.removeAttribute('data-aim')
     }
   }, [attack, aerial])
 
@@ -112,21 +123,26 @@ export function PlayPad({
     let stick: { x: number; y: number; radius: number } | null = null
     const cluster = root.querySelector<HTMLElement>('.play-pad-cluster')!
 
-    function direction(x: number, y: number) {
-      // A radial dead zone prevents idle drift. Keep fine walking speeds near
-      // its edge and full speed at every angle, including keyboard diagonals.
-      const length = Math.hypot(x, y)
-      const dead = stick ? 0.12 : 0
-      const magnitude = Math.min(1, Math.max(0, (length - dead) / (1 - dead)))
-      const scale = length > 0 ? magnitude / length : 0
-      const dx = x * scale
-      const dy = y * scale
-      input.current.x = dx
-      input.current.y = dy
-      thumb.style.transform = 'translate(' + dx * 60 + '%, ' + dy * 60 + '%)'
+    input.showPass((now) => {
+      const shot = charging.current
+      if (!shot || shot.control === 'strike') return
+      return input.command(onAttack[shot.control], powerAt(shot.control, now - shot.start), now, shot.aim)
+    })
+    const buttons = Array.from(cluster.querySelectorAll<HTMLButtonElement>('button[data-control]'))
+    // Read layout once at the beginning of the sprint swipe. Pointer moves
+    // no longer force a layout after updating the stick or charging ring.
+    let swipeZones: { x: number; y: number; radius: number; control: string }[] = []
+    function paintStick(dx: number, dy: number) {
+      const magnitude = dx * dx + dy * dy
+      thumb.style.transform = 'translate3d(' + dx * 60 + '%, ' + dy * 60 + '%, 0)'
       const base = thumb.parentElement!
       base.classList.toggle('is-aiming', magnitude > 0)
       if (magnitude > 0) base.style.setProperty('--aim', Math.atan2(dy, dx) + 'rad')
+    }
+    function direction(x: number, y: number) {
+      const axes = stickAxes(x, y)
+      input.move(axes.x, axes.y)
+      paintStick(axes.x, axes.y)
     }
     function arrows() {
       if (!stick) direction(+pressed('right') - +pressed('left'), +pressed('down') - +pressed('up'))
@@ -136,67 +152,94 @@ export function PlayPad({
         node.classList.toggle('is-held', down)
       })
     }
-    function fire(action: NonNullable<Pad['action']>, power?: number) {
-      input.current.action = action
-      if (power !== undefined) input.current.power = power
-      else delete input.current.power
-    }
-    function press(source: number | string, control: Control) {
+    function press(source: number | string, control: Control, event?: PointerEvent) {
       const alreadyHeld = pressed(control)
       held.set(source, control)
       if (alreadyHeld) return
       mark(control, true)
-      if (control === 'run') input.current.sprint = true
+      if (control === 'run') input.axes.sprint = true
       else if (isTrigger(control)) {
         if (control === 'strike' && aerialBall()) {
           charging.current = null
           delete root.dataset.charging
-          return fire('header')
+          delete root.dataset.aim
+          return input.fire('header', undefined, performance.now())
         }
-        if (!attacking()) return fire(onDefense[control])
-        charging.current = { control, start: performance.now() }
+        if (!attacking()) return input.fire(onDefense[control], undefined, performance.now())
+        delete root.dataset.aim
+        charging.current = {
+          control,
+          start: event?.timeStamp ?? performance.now(),
+          pointer:
+            event && typeof source === 'number'
+              ? { id: source, x: event.clientX, y: event.clientY }
+              : undefined,
+        }
         root.dataset.charging = control
       } else arrows()
     }
-    function release(source: number | string, cancel = false) {
+    function release(source: number | string, cancel = false, event?: PointerEvent) {
       const control = held.get(source)
       held.delete(source)
       if (!control || pressed(control)) return
       mark(control, false)
-      if (control === 'run') input.current.sprint = false
-      if (control === 'stick') stick = null
+      if (control === 'run') input.axes.sprint = false
+      if (control === 'stick') {
+        stick = null
+        input.lift(performance.now(), cancel)
+        paintStick(0, 0)
+        if (pressed('up') || pressed('down') || pressed('left') || pressed('right')) arrows()
+        return
+      }
       const shot = charging.current
       if (shot && control === shot.control) {
         charging.current = null
         delete root.dataset.charging
+        delete root.dataset.aim
         if (!cancel && attacking()) {
-          const elapsed = performance.now() - shot.start
-          const fraction = Math.max(0, Math.min(1, (elapsed - tapMs) / (chargeMs[control] - tapMs)))
-          const base = tapPower[control]
-          fire(onAttack[control], base + fraction * (1 - base))
+          const elapsed = (event?.timeStamp ?? performance.now()) - shot.start
+          input.fire(onAttack[control], powerAt(control, elapsed), performance.now(), shot.aim)
         }
       }
-      arrows()
+      if (control !== 'run' && !isTrigger(control)) arrows()
     }
     function reset() {
       held.forEach((_, id) => release(id, true))
-      input.current.x = input.current.y = 0
-      input.current.sprint = false
-      delete input.current.action
-      delete input.current.power
+      input.clear()
+      delete root.dataset.aim
+    }
+
+    // Drag an action button to aim separately from the run. The dead zone
+    // allows a tap or a long press with a small amount of thumb drift.
+    function aim(e: PointerEvent) {
+      const shot = charging.current
+      if (!shot?.pointer || shot.pointer.id !== e.pointerId) return
+      const x = e.clientX - shot.pointer.x,
+        y = e.clientY - shot.pointer.y
+      const d = Math.hypot(x, y)
+      if (d < (shot.aim ? 11 : 18)) {
+        shot.aim = undefined
+        delete root.dataset.aim
+        return
+      }
+      shot.aim = { x: x / d, y: y / d }
+      root.dataset.aim = shot.control
+      cluster.style.setProperty('--pad-direction', Math.atan2(y, x) + 'rad')
     }
 
     function move(e: PointerEvent) {
       const origin = held.get(e.pointerId)
+      if (isTrigger(origin)) return aim(e)
       if (origin === 'stick' && stick) {
-        direction((e.clientX - stick.x) / stick.radius, (e.clientY - stick.y) / stick.radius)
+        return direction((e.clientX - stick.x) / stick.radius, (e.clientY - stick.y) / stick.radius)
       }
       // Keep sprint held while the same thumb slides onto another action.
       // Pointer capture routes the release back here even outside the panel.
       if (origin !== 'run' || (!attacking() && !aerialBall())) return
-      const target = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-control]')
-      if (!target || !cluster.contains(target)) return
-      const trigger = target.dataset.control
+      const trigger = swipeZones.find(
+        (z) => (z.x - e.clientX) ** 2 + (z.y - e.clientY) ** 2 <= z.radius ** 2,
+      )?.control
+      if (!trigger) return
       const source = swipeId(e.pointerId)
       if (held.get(source) === trigger) return
       release(source, true)
@@ -213,14 +256,25 @@ export function PlayPad({
         const box = button.getBoundingClientRect()
         stick = { x: box.left + box.width / 2, y: box.top + box.height / 2, radius: box.width * 0.27 }
       }
+      if (control === 'run')
+        swipeZones = buttons.map((node) => {
+          const rect = node.getBoundingClientRect()
+          return {
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+            radius: rect.width * 0.53,
+            control: node.dataset.control!,
+          }
+        })
       button.setPointerCapture(e.pointerId)
-      press(e.pointerId, control)
+      press(e.pointerId, control, e)
       move(e)
     }
     function up(e: PointerEvent) {
       const cancel = e.type !== 'pointerup'
+      if (!cancel) aim(e)
       release(swipeId(e.pointerId), cancel)
-      release(e.pointerId, cancel)
+      release(e.pointerId, cancel, e)
     }
     // Assistive technology can activate buttons without sending pointer events.
     function activate(e: MouseEvent) {
@@ -269,6 +323,7 @@ export function PlayPad({
     document.addEventListener('visibilitychange', reset, options)
     return () => {
       listeners.abort()
+      input.showPass()
       reset()
     }
   }, [input, disabled])
@@ -305,7 +360,7 @@ export function PlayPad({
             disabled={disabled}
             aria-keyshortcuts="J"
             aria-description={
-              attack ? 'Segure e solte para um passe rasteiro mais forte.' : 'Troque de jogador.'
+              attack ? 'Toque para passar. Arraste para mirar e segure para dar força.' : 'Troque de jogador.'
             }
           >
             {attack ? <MoveUpRight aria-hidden /> : <ArrowRightLeft aria-hidden />}
@@ -321,7 +376,7 @@ export function PlayPad({
               aerial
                 ? 'Toque para disputar a bola no alto.'
                 : attack
-                  ? 'Segure e solte para chutar forte.'
+                  ? 'Arraste para escolher o canto e segure para chutar forte.'
                   : undefined
             }
           >
@@ -399,4 +454,4 @@ export function PlayPad({
       </div>
     </div>
   )
-}
+})

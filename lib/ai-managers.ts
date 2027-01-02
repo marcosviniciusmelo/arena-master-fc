@@ -36,8 +36,8 @@ export function optimizeAI(team: Team, catalog: Catalog) {
 }
 
 function worthwhile(team: Team, offer: Offer, catalog: Catalog) {
-  // All proposals evaluated here are addressed to the AI. Positive money comes in.
-  const players = [...team.players.filter((id) => !offer.want.includes(id)), ...offer.give]
+  // Only a human selling to the AI still opens a timed negotiation.
+  const players = [...team.players, ...offer.give]
   if (players.length < 16 || -offer.money > team.cash) return false
   const roster = players.flatMap((id) => catalog.get(id) ?? [])
   if (roster.length !== players.length || new Set(players).size !== players.length) return false
@@ -49,29 +49,21 @@ function worthwhile(team: Team, offer: Offer, catalog: Catalog) {
   if (before.length !== 11 || after.length !== 11) return false
   const score = (xi: Player[]) => xi.reduce((sum, p) => sum + p.rating, 0)
   const loss = score(before) - score(after)
-  // Only spend the club's cash on a stronger XI. Surplus reserves are worth
-  // less in a swap, and replacing a starter with a weaker backup costs extra.
-  if (offer.money < 0 && loss >= 0) return false
+  // Only spend the club's cash on a stronger XI.
+  if (loss >= 0) return false
   const proceeds = offer.give.reduce((sum, id) => {
     const value = catalog.get(id)!.value
     return sum + (after.some((p) => p.id === id) ? value : value * 0.8)
   }, offer.money)
-  const price = offer.want.reduce((sum, id) => {
-    const value = catalog.get(id)?.value ?? Infinity
-    const premium = loss > 0 && before.some((p) => p.id === id) ? Math.min(30, 8 + 2 * loss) : 0
-    return sum + (value * (100 + premium)) / 100
-  }, 0)
-  return proceeds >= price
+  return proceeds >= 0
 }
 
 function due(league: League, offer: Offer, now: number) {
   if (offer.status !== 'pending') return false
+  if (!league.teams.some((t) => t.clubId === offer.to && t.ai && !t.manager.id)) return false
+  if (offer.want.length) return true
   const at = bidDeadline(league, offer)
-  return (
-    at <= now &&
-    (league.deadline === null || at < league.deadline) &&
-    league.teams.some((t) => t.clubId === offer.to && t.ai && !t.manager.id)
-  )
+  return at <= now && (league.deadline === null || at < league.deadline)
 }
 
 export function aiOffersDue(league: League, now: number) {
@@ -90,6 +82,13 @@ export function settleAIOffers(league: League, clubs: Club[], now: number, accep
   for (const offer of offers) {
     // A previous transfer may have replaced teams and expired other lots.
     if (offer.status !== 'pending') continue
+    // Expire legacy AI auctions. Never debit a manager for an old bid
+    // or reprice that bid without a fresh confirmation.
+    if (offer.want.length) {
+      offer.status = 'expired'
+      offer.updatedAt = now
+      continue
+    }
     const team = league.teams.find((t) => t.clubId === offer.to)!
     const at = bidDeadline(league, offer)
     if (!worthwhile(team, offer, catalog)) {

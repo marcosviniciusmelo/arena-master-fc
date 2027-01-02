@@ -203,7 +203,8 @@ export function Market() {
   const offers = inTab
     .filter((o) => !filterMine || involved(o))
     .sort((a, b) => rank(b) - rank(a) || (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt))
-  const { canSend, canPropose } = useBidding()
+  const { canSend, canPropose, marketOpen } = useBidding()
+  const aiAvailable = marketOpen && !!mine && league.teams.some((t) => t.ai && !t.manager.id)
   const pending = offers.filter((o) => o.status === 'pending')
   const previous = offers.filter((o) => o.status !== 'pending')
   const separate = !history && previous.length > 0
@@ -237,7 +238,11 @@ export function Market() {
         )}
       </div>
       {league.status === 'open' && !canSend && !history && (
-        <small role="status">Fim da janela. Só as propostas já enviadas podem ser concluídas.</small>
+        <small role="status">
+          {aiAvailable
+            ? 'Ainda dá para comprar da IA pelo valor de mercado.'
+            : 'Prazo para novas propostas encerrado.'}
+        </small>
       )}
       {tab === 'offers' || history ? (
         <>
@@ -305,6 +310,7 @@ export function Market() {
                 {league.teams.map((t) => (
                   <option key={t.clubId} value={t.clubId}>
                     {club[t.clubId].name}
+                    {t.ai ? ' · IA' : ''}
                   </option>
                 ))}
               </select>
@@ -346,7 +352,7 @@ export function PlayerInfo({ id }: { id: string }) {
     const item = lot(o)
     return item.seller === team?.clubId && item.ids.length === 1 && item.ids[0] === id
   })
-  const { canPropose, canCover } = useBidding(best)
+  const { canPropose, canCover, marketOpen } = useBidding(best)
   if (!team || !p) return <Empty>Este jogador mudou de elenco.</Empty>
   const own = team.clubId === mine?.clubId
   const c = club[team.clubId]
@@ -417,7 +423,15 @@ export function PlayerInfo({ id }: { id: string }) {
         </button>
       )}
       {best && <BidClock offer={best} compact />}
-      {best && canCover && !own && mine && lot(best).buyer !== mine.clubId ? (
+      {team.ai && mine && !own && marketOpen ? (
+        <button
+          className="primary full"
+          disabled={!p.value}
+          onClick={() => show({ kind: 'offer', target: team.clubId, want: id })}
+        >
+          {p.value ? 'Comprar por ' + euros(p.value) : 'Valor indisponível'}
+        </button>
+      ) : best && canCover && !own && mine && lot(best).buyer !== mine.clubId ? (
         <button className="primary full" onClick={() => show({ kind: 'offer', bid: best })}>
           <Gavel size={17} /> Cobrir oferta
         </button>
@@ -666,7 +680,9 @@ function ProposalForm({ modal }: { modal: Extract<Modal, { kind: 'offer' }> }) {
   const [to, setTo] = useState(o?.from ?? target ?? other[0]?.clubId)
   const [send, setSend] = useState<string[]>(o?.want ?? (give ? [give] : []))
   const [get, setGet] = useState<string[]>(o?.give ?? (want ? [want] : []))
-  const [picker, setPicker] = useState<'get' | 'send' | null>(null)
+  const [picker, setPicker] = useState<'get' | 'send' | null>(
+    !o && !give && !want && other.find((t) => t.clubId === to)?.ai ? 'get' : null,
+  )
   const [mode, change] = useState(o ? (o.money > 0 ? 'get' : 'give') : give ? 'get' : 'give')
   const [amount, price] = useState(
     o
@@ -701,9 +717,12 @@ function ProposalForm({ modal }: { modal: Extract<Modal, { kind: 'offer' }> }) {
           }).key,
         )
       : undefined
-  const { canCover, canSend, minutes } = useBidding(existing)
+  const { canCover, canSend, marketOpen, minutes } = useBidding(existing)
   if (!mine || !them) return <Empty>Clube indisponível para negociação.</Empty>
-  if (!canSend) return <Empty>Prazo para novas propostas encerrado.</Empty>
+  const ai = !!them.ai && !them.manager.id && !o
+  const direct = ai && mode === 'give'
+  if (direct ? !marketOpen : !canSend)
+    return <Empty>{marketOpen ? 'Prazo para novas propostas encerrado.' : 'Mercado fechado.'}</Empty>
   if (o && !league.offers.some((p) => p.id === o.id && p.status === 'pending'))
     return <Empty>Esta proposta já foi encerrada.</Empty>
   const competing = existing && lot(existing).buyer !== mine.clubId ? lot(existing) : undefined
@@ -720,10 +739,10 @@ function ProposalForm({ modal }: { modal: Extract<Modal, { kind: 'offer' }> }) {
             : competing && (money < 0 || proposedValue <= competing.value)
               ? 'Para cobrir, ofereça mais de ' + euros(competing.value) + ' em dinheiro ou jogadores.'
               : ''
-  return (
+  const selector = (
     <>
       <label>
-        Negociar com
+        {direct ? 'Comprar de' : 'Negociar com'}
         <span className="club-select">
           <ClubLink inline id={to}>
             <Crest id={to} size={24} />
@@ -733,27 +752,108 @@ function ProposalForm({ modal }: { modal: Extract<Modal, { kind: 'offer' }> }) {
             value={to}
             onChange={(e) => {
               setTo(e.target.value)
+              const byAI = other.find((t) => t.clubId === e.target.value)?.ai
+              if (byAI) {
+                change(send.length ? 'get' : 'give')
+                if (!send.length) price('')
+              }
               setGet([])
-              setPicker(null)
+              setPicker(byAI && !send.length ? 'get' : null)
             }}
           >
             {other.map((t) => (
-              <option key={t.clubId} value={t.clubId}>
+              <option key={t.clubId} value={t.clubId} disabled={!canSend && !t.ai}>
                 {club[t.clubId].name} · {t.manager.name}
               </option>
             ))}
           </select>
         </span>
       </label>
-      <Picker
-        key={to}
-        team={them}
-        value={get}
-        set={setGet}
-        label="Você recebe"
-        open={picker === 'get'}
-        toggle={(open) => setPicker(open ? 'get' : null)}
-      />
+      {ai && canSend && (
+        <Tabs
+          value={mode}
+          options={{ give: 'Comprar', get: 'Vender' }}
+          change={(v) => {
+            if (v === mode) return
+            change(v)
+            setSend([])
+            setGet([])
+            setPicker(v === 'give' ? 'get' : 'send')
+            price('')
+          }}
+        />
+      )}
+    </>
+  )
+  if (direct) {
+    if (get.some((id) => !them.players.includes(id)))
+      return <Empty>Um jogador já mudou de clube. Selecione o novo elenco.</Empty>
+    const total = get.reduce((sum, id) => sum + players[id].value, 0)
+    const missingPrice = get.some((id) => !players[id].value)
+    const problem = missingPrice
+      ? 'Valor de mercado indisponível.'
+      : total > mine.cash
+        ? 'Caixa insuficiente para esta compra.'
+        : ''
+    return (
+      <>
+        {selector}
+        <Picker
+          key={to}
+          team={them}
+          value={get}
+          set={setGet}
+          label="Jogadores"
+          open={picker === 'get'}
+          toggle={(open) => setPicker(open ? 'get' : null)}
+        />
+
+        <div className="deal-check" role="group" aria-label="Compra direta">
+          <div className="deal-cash">
+            <span>Valor de mercado</span>
+            <strong>{missingPrice ? 'Indisponível' : euros(total)}</strong>
+          </div>
+          <small>
+            {get.length && !problem ? 'Caixa após a compra' : 'Seu caixa'}{' '}
+            <b>{euros(mine.cash - (problem ? 0 : total))}</b>
+          </small>
+          {problem ? (
+            <small role="alert" className="danger">
+              {problem}
+            </small>
+          ) : (
+            <small>Compra imediata da IA, sem leilão.</small>
+          )}
+        </div>
+        <button
+          className="primary full"
+          disabled={busy || !!problem || !get.length}
+          onClick={() =>
+            act(
+              { type: 'offer', direct: true, to, give: [], want: get, money: total },
+              'Compra concluída · ' + euros(total),
+            )
+          }
+        >
+          <Check size={17} /> Confirmar compra{get.length && !missingPrice ? ' · ' + euros(total) : ''}
+        </button>
+      </>
+    )
+  }
+  return (
+    <>
+      {selector}
+      {!ai && (
+        <Picker
+          key={to}
+          team={them}
+          value={get}
+          set={setGet}
+          label="Você recebe"
+          open={picker === 'get'}
+          toggle={(open) => setPicker(open ? 'get' : null)}
+        />
+      )}
       <Picker
         team={mine}
         value={send}
@@ -771,7 +871,12 @@ function ProposalForm({ modal }: { modal: Extract<Modal, { kind: 'offer' }> }) {
           </small>
         </div>
         <div className="row price">
-          <select aria-label="Movimento de dinheiro" value={mode} onChange={(e) => change(e.target.value)}>
+          <select
+            aria-label="Movimento de dinheiro"
+            disabled={ai}
+            value={mode}
+            onChange={(e) => change(e.target.value)}
+          >
             <option value="give">Pagar</option>
             <option value="get">Receber</option>
           </select>
@@ -833,7 +938,10 @@ function ProposalForm({ modal }: { modal: Extract<Modal, { kind: 'offer' }> }) {
         className="primary full"
         disabled={busy || !!problem || incomplete}
         onClick={() =>
-          act({ type: 'offer', to, give: send, want: get, money, parentId: o?.id }, 'Proposta enviada')
+          act(
+            { type: 'offer', direct: false, to, give: send, want: get, money, parentId: o?.id },
+            'Proposta enviada',
+          )
         }
       >
         <Send size={17} />

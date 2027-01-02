@@ -55,12 +55,13 @@ export function useBidding(offer?: Offer) {
   const until = offer?.status === 'pending' ? bidDeadline(league, offer) : 0
   const canSend = useBefore(close ? close - duration : 0, offset) && league?.status === 'open'
   const waiting = useBefore(until, offset)
-  const marketOpen = useBefore(close, offset) && league?.status === 'open'
+  const marketOpen = (useBefore(close, offset) || league?.deadline === null) && league?.status === 'open'
   return {
     minutes,
     waiting,
     available,
     canSend,
+    marketOpen,
     canPropose: canSend && !!mine && league.teams.some((t) => t.clubId !== mine.clubId && canTrade(t)),
     canCover: waiting && canSend,
     canAccept: !!until && !waiting && marketOpen,

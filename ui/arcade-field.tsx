@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { bufferDensity, renderBudget } from '@/lib/render-budget'
 import { Camera } from 'lucide-react'
+import type { PlayInput } from '@/lib/play-input'
 import type { Arcade, Side } from '@/lib/arcade'
 import type { createPlayScene } from './arcade-scene'
 import type { createPitchRenderer } from './arcade-draw'
@@ -83,11 +84,13 @@ export function ArcadeField({
   game,
   side,
   view,
+  input,
   watch = false,
 }: {
   game: RefObject<Arcade | null>
   side: Side
   view: View
+  input?: PlayInput
   watch?: boolean
 }) {
   const holder = useRef<HTMLDivElement>(null)
@@ -110,6 +113,7 @@ export function ArcadeField({
       last = 0,
       tick = -1,
       changed = 0,
+      target = -1,
       previous = angle.current
     let scene: ReturnType<typeof createPlayScene> | undefined
     let ctx: CanvasRenderingContext2D | null = null
@@ -197,7 +201,9 @@ export function ArcadeField({
         return
       }
       const mode = angle.current
-      if (tick !== state.tick || !last || previous !== mode) {
+      const recipient = input?.receiver(state, now) ?? -1
+      if (tick !== state.tick || !last || previous !== mode || target !== recipient) {
+        target = recipient
         tick = state.tick
         changed = now
         previous = mode
@@ -206,14 +212,14 @@ export function ArcadeField({
       last = now
       if (scene) {
         try {
-          scene.render(state, mode === 'close' ? 'close' : 'tv', dt, watch)
+          scene.render(state, mode === 'close' ? 'close' : 'tv', dt, watch, recipient)
         } catch {
           void fallback()
           return
         }
       } else if (draw) {
         if (lightBudget.sample(dt)) lightSize()
-        draw(state, width, height, dt)
+        draw(state, width, height, dt, recipient)
       }
       if (!ready) {
         ready = true
@@ -230,7 +236,7 @@ export function ArcadeField({
       resizeObserver.disconnect()
       clear()
     }
-  }, [game, side, light, watch, setStatus])
+  }, [game, side, light, watch, setStatus, input])
 
   return (
     <>

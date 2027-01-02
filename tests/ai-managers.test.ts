@@ -55,48 +55,95 @@ test('os clubes não escolhidos entram com IA, titulares válidos e o mesmo caix
   assert.equal(l.groups?.[0].length, 4)
 })
 
-test('a IA espera a cobertura final, só fecha a oferta líder e credita a venda uma vez', () => {
-  const l = open()
-  const player = real.players.find((p) => p.position === 'ATA' && !team(l, real).lineup.includes(p.id))!
-  const action: Action = { type: 'offer', to: real.id, give: [], want: [player.id], money: player.value }
-  const first = run(l, action)
-  const price = player.value + 1e6
-  const second = run(first, { ...action, money: price, bidId: first.offers[0].id }, rival, base + 1000)
-  const due = base + minute + 1000
-  assert.equal(tick(second, clubs, due - 1), second)
-  const sold = tick(second, clubs, due)
-  assert.deepEqual(
-    sold.offers.map((o) => o.status),
-    ['outbid', 'accepted'],
-  )
-  assert.equal(sold.offers[1].updatedAt, due)
-  assert.ok(team(sold, city).players.includes(player.id))
-  assert.ok(!team(sold, real).players.includes(player.id))
-  assert.equal(team(sold, real).cash, l.budget + price)
-  assert.equal(team(sold, city).cash, l.budget - price)
-  assert.equal(team(sold, barca).cash, l.budget)
-  assert.ok(sold.offers[1].notifyClubs?.includes(barca.id))
-  assert.equal(tick(sold, clubs, due + 101), sold)
+test('a compra de titular da IA é imediata, pública, pelo preço exato e sem leilão', () => {
+  const original = open()
+  const star = real.players.find((p) => p.position === 'ATA' && team(original, real).lineup.includes(p.id))!
+  const action: Action = {
+    type: 'offer',
+    direct: true,
+    to: real.id,
+    want: [star.id],
+    give: [],
+    money: star.value,
+  }
+  const sold = run(original, action)
+  const deal = sold.offers[0]
+  assert.equal(deal.status, 'accepted')
+  assert.equal(deal.updatedAt, base)
+  assert.deepEqual(deal.notifyClubs, [city.id])
+  assert.equal(team(sold, barca).cash, original.budget - star.value)
+  assert.equal(team(sold, real).cash, original.budget + star.value)
+  assert.ok(team(sold, barca).players.includes(star.id))
+  assert.ok(!team(sold, real).players.includes(star.id))
+  assert.ok(!team(sold, real).lineup.includes(star.id))
+  assert.equal(team(sold, real).lineup.length, 11)
+  assert.ok(team(sold, real).lineup.every((id) => team(sold, real).players.includes(id)))
+  assert.deepEqual(team(sold, barca).lineup, team(original, barca).lineup)
+  assert.throws(() => run(sold, action, rival), /mudou de clube/)
+  assert.throws(() => run(sold, { ...action, bidId: deal.id }, rival), /pendente/)
+  assert.equal(tick(sold, clubs, base + minute), sold)
 })
 
-test('a IA protege o valor dos titulares e a reserva do gol, e respeita o fechamento antecipado', () => {
+test('a IA recusa desconto, ágio, troca, saldo insuficiente e compra do último goleiro', () => {
   const l = open()
-  const starter = real.players.find((p) => p.position === 'ATA' && team(l, real).lineup.includes(p.id))!
-  const keeper = real.players.find((p) => p.position === 'GOL' && !team(l, real).lineup.includes(p.id))!
-  const low = run(l, { type: 'offer', to: real.id, give: [], want: [starter.id], money: 1e6 })
-  const pair = run(low, { type: 'offer', to: real.id, give: [], want: [keeper.id], money: 400e6 })
-  const rejected = tick(pair, clubs, base + minute)
-  assert.deepEqual(
-    rejected.offers.map((o) => o.status),
-    ['declined', 'declined'],
-  )
-  assert.deepEqual(rejected.teams, l.teams)
-  const closed = run(pair, { type: 'closeMarket' }, owner, base + minute - 1)
-  assert.equal(tick(closed, clubs, base + minute), closed)
-  assert.deepEqual(
-    closed.offers.map((o) => o.status),
-    ['expired', 'expired'],
-  )
+  const keepers = real.players.filter((p) => p.position === 'GOL')
+  const first = keepers[0]
+  const action: Action = { type: 'offer', to: real.id, give: [], want: [first.id], money: first.value }
+  for (const money of [first.value - 1, first.value + 1]) {
+    assert.throws(() => run(l, { ...action, money }), /valor de mercado/)
+  }
+  assert.throws(() => run(l, { ...action, give: [barca.players[0].id] }), /sem troca/)
+  const poor = structuredClone(l)
+  team(poor, barca).cash = first.value - 1
+  assert.throws(() => run(poor, action), /Saldo insuficiente/)
+  let current = l
+  for (const [i, p] of keepers.entries()) {
+    const buy = { ...action, want: [p.id], money: p.value }
+    if (i === keepers.length - 1) assert.throws(() => run(current, buy), /escalação|titulares/)
+    else current = run(current, buy)
+  }
+  assert.deepEqual(l, open())
+})
+
+test('a compra soma os valores de mercado até fechar a janela e não contorna o leilão de um humano', () => {
+  const l = open()
+  const choices = real.players.filter((p) => p.position !== 'GOL').slice(0, 2)
+  const sum = choices.reduce((total, p) => total + p.value, 0)
+  const action: Action = {
+    type: 'offer',
+    direct: true,
+    to: real.id,
+    want: choices.map((p) => p.id),
+    give: [],
+    money: sum,
+  }
+  assert.throws(() => run(l, { ...action, money: sum + 1 }), /valor de mercado/)
+  const late = run(l, action, owner, l.deadline! - 1)
+  assert.equal(late.offers[0].money, sum)
+  assert.equal(late.offers[0].status, 'accepted')
+  assert.throws(() => run(l, action, owner, l.deadline!), /prazo/)
+  assert.throws(() => run(run(l, { type: 'closeMarket' }), action), /fechado/)
+  assert.throws(() => run(l, { ...action, direct: false }), /treinador/)
+  assert.throws(() => run(l, { ...action, to: city.id, want: [city.players[0].id] }), /treinador/)
+})
+
+test('uma antiga oferta de compra da IA expira sem débito, mesmo no preço de mercado', () => {
+  const l = open()
+  const p = real.players[0]
+  l.offers.push({
+    id: 'o1',
+    from: barca.id,
+    to: real.id,
+    money: p.value,
+    want: [p.id],
+    give: [],
+    createdAt: base,
+    status: 'pending',
+  })
+  const latest = tick(l, clubs, base + 1)
+  assert.equal(latest.offers[0].status, 'expired')
+  assert.deepEqual(latest.teams, l.teams)
+  assert.equal(tick(latest, clubs, base + minute), latest)
 })
 
 test('a IA reescala o reforço ao comprar e uma proposta a humano continua manual', () => {

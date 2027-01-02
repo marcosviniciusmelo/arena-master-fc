@@ -2,7 +2,7 @@
 import { ClubSelection } from './club-selection'
 import { useClubFilter } from './club-filter'
 import { PushSettings } from './push-settings'
-import { isOwner } from '@/lib/ownership'
+import { hasManager, isOwner } from '@/lib/ownership'
 import { useState } from 'react'
 import {
   ArrowRight,
@@ -15,6 +15,7 @@ import {
   PencilLine,
   Plus,
   ShieldCheck,
+  SkipForward,
   Trash2,
   Trophy,
   UserPlus,
@@ -44,7 +45,7 @@ import { fromMillions } from '@/lib/money'
 import { EmailLogin } from './email-login'
 import { Notifications } from './bidding'
 import { DEFAULT_BID_MINUTES } from '@/lib/auction'
-import { canEditFormat, formatLabel, legacyGroupDraw, marketPaused } from '@/lib/formats'
+import { canEditFormat, formatLabel, legacyGroupDraw, marketPaused, stagePlan } from '@/lib/formats'
 import { FormatPicker, FormatEditor, useFormatPicker } from './format-picker'
 import { Members } from './members'
 import { PrizeRules } from './prizes'
@@ -286,7 +287,7 @@ function Signup({ create }: { create: boolean }) {
               placeholder="Ex. Liga dos amigos"
             />
           </label>
-          <ClubSelection selection={picker.selection} />
+          <ClubSelection selection={picker.selection} creatorClubId={selected} />
           <FormatPicker picker={picker} />
           <div className="two-grid">
             <label>
@@ -440,7 +441,86 @@ function MarketControls() {
   )
 }
 
+type EndSelection = { scope: 'round' | 'stage'; version: number }
+
+function StageConfirmation({ choice, back }: { choice: EndSelection; back: () => void }) {
+  const { league, busy, act, go } = useGame()
+  const plan = stagePlan(league, choice.scope)
+  if (!plan || choice.version !== league.version)
+    return (
+      <div className="stack">
+        <p>A liga foi atualizada. Confira a fase antes de avançar.</p>
+        <button className="secondary full" onClick={back}>
+          Voltar à gestão
+        </button>
+      </div>
+    )
+  const live = league.live
+  const playing =
+    live && league.rounds.find((r) => r.number === live.round)?.matches.some((m) => m.interactive)
+  const pending = league.offers.filter((o) => o.status === 'pending').length
+  const later = choice.scope === 'round' ? 'próxima rodada' : 'próxima fase'
+  const remaining = plan.count - (playing ? 1 : 0)
+  async function confirm(after: 'play' | 'wait') {
+    if (!plan || busy) return
+    const ok = await act({
+      type: 'endStage',
+      round: plan.first,
+      scope: choice.scope,
+      version: choice.version,
+      after,
+    })
+    if (ok) {
+      if (playing || after === 'play') go('live')
+      else go('league', plan.closing ? 'table' : 'results')
+    }
+  }
+  return (
+    <div className="stack">
+      <span className="kicker">{plan.title}</span>
+      <h3>{plan.closing ? 'Encerrar o campeonato?' : 'Encerrar esta fase?'}</h3>
+      {playing && <b>A rodada em jogo termina normalmente. A mudança acontece no apito final.</b>}
+      {remaining > 0 && (
+        <p>
+          {remaining === 1
+            ? 'A rodada pendente será simulada.'
+            : `As ${remaining} rodadas pendentes serão simuladas.`}{' '}
+          Os resultados anteriores serão mantidos.
+        </p>
+      )}
+      <p>
+        {plan.closing
+          ? 'O campeão será definido e os prêmios serão pagos.'
+          : 'A classificação e os prêmios serão atualizados.'}{' '}
+        Não é possível desfazer.
+      </p>
+      {pending > 0 && <small>O mercado fecha e as propostas pendentes expiram.</small>}
+      {!plan.closing && (
+        <button className="primary full" disabled={busy} onClick={() => void confirm('play')}>
+          <Play size={17} /> Encerrar e iniciar a {later}
+        </button>
+      )}
+      <button
+        className={(plan.closing ? 'primary' : 'secondary') + ' full'}
+        disabled={busy}
+        onClick={() => void confirm('wait')}
+      >
+        {plan.closing ? 'Confirmar encerramento' : 'Encerrar e aguardar'}
+      </button>
+      {!plan.closing && (
+        <small>
+          Se preferir aguardar, o mercado fica fechado até um dono abrir a janela ou iniciar os jogos.
+        </small>
+      )}
+      <button className="text-btn" disabled={busy} onClick={back}>
+        Cancelar
+      </button>
+    </div>
+  )
+}
+
 function Control() {
+  const [ending, chooseEnd] = useState<EndSelection>()
   const { league, act, busy, show, go, state } = useGame()
   const [editing, setEditing] = useState(false)
   const [transferEmail, setTransferEmail] = useState('')
@@ -453,16 +533,28 @@ function Control() {
   if (!owner && !canTransfer) return <p>Você não tem mais acesso à gestão desta liga.</p>
   if (status === 'finished') return <p>Campeonato encerrado.</p>
   const minimum = league.format === 'groups' ? 4 : 2
-  const bots = league.fillAI ? (league.allowedClubIds?.length ?? clubs.length) - league.teams.length : 0
-  const enough = league.teams.length + bots >= minimum
+  if (ending && owner) return <StageConfirmation choice={ending} back={() => chooseEnd(undefined)} />
+  const total =
+    status === 'lobby' && league.fillAI
+      ? (league.allowedClubIds?.length ?? clubs.length)
+      : league.teams.length
+  const managed = league.teams.filter(hasManager).length
+  const bots = league.fillAI ? total - managed : league.teams.filter((t) => t.ai).length
+  const enough = total >= minimum
+  const phase = stagePlan(league)
+  const single = league.format === 'points' && !!phase && phase.count > 1
+  const end = (scope: EndSelection['scope']) => chooseEnd({ scope, version: league.version })
   return (
     <>
       <div>
         <h3>{league.name}</h3>
         <p className="lime">{formatLabel(league)}</p>
         <p className="hint">
-          {league.teams.length} {league.teams.length === 1 ? 'clube' : 'clubes'} · {euros(league.budget)} por
-          clube · Janelas de {league.windowHours}h
+          {total} {total === 1 ? 'clube' : 'clubes'} · {managed}{' '}
+          {managed === 1 ? 'participante' : 'participantes'} · {bots} com IA
+        </p>
+        <p className="hint">
+          {euros(league.budget)} por clube · Janelas de {league.windowHours}h
         </p>
       </div>
       {primary && (
@@ -472,7 +564,7 @@ function Control() {
       )}
       {editable && (
         <button className="secondary full" disabled={busy} onClick={() => setEditing(true)}>
-          <PencilLine size={17} /> Editar campeonato
+          <PencilLine size={17} /> Editar campeonato e clubes
         </button>
       )}
       {owner &&
@@ -509,6 +601,30 @@ function Control() {
           </button>
         ) : (
           <p>Campeonato encerrado.</p>
+        ))}
+      {owner &&
+        phase &&
+        (league.stageEnd ? (
+          <p className="notice">
+            Ao fim da rodada, o jogo conclui a fase e{' '}
+            {league.stageEnd.after === 'play' ? 'inicia a próxima.' : 'atualiza a classificação.'}
+          </p>
+        ) : (
+          <div className="stack">
+            <span className="kicker">
+              {phase.title} · {phase.count} {phase.count === 1 ? 'rodada restante' : 'rodadas restantes'}
+            </span>
+            {single && (
+              <button className="secondary full" disabled={busy} onClick={() => end('round')}>
+                <SkipForward size={16} />
+                Encerrar rodada {phase.first}
+              </button>
+            )}
+            <button className="secondary full" disabled={busy} onClick={() => end('stage')}>
+              {phase.closing ? <Trophy size={16} /> : <SkipForward size={16} />}
+              {phase.closing ? 'Encerrar campeonato' : 'Encerrar fase'}
+            </button>
+          </div>
         ))}
       <button className="secondary full" onClick={() => show({ kind: 'invite' })}>
         Compartilhar campeonato
@@ -611,7 +727,9 @@ export function Modals({ modal, message }: { modal: Modal; message: string }) {
         ? 'Cobrir oferta'
         : modal.kind === 'offer' && modal.counter
           ? 'Contraproposta'
-          : 'Nova proposta',
+          : modal.kind === 'offer' && league?.teams.some((t) => t.ai && t.clubId === modal.target)
+            ? 'Mercado da IA'
+            : 'Nova proposta',
     print: 'Imagem da escalação',
   }
   return (
@@ -669,9 +787,11 @@ export function Modals({ modal, message }: { modal: Modal; message: string }) {
             <summary>
               <b>Propostas e transferências</b>
             </summary>
+            <p>Os clubes da IA vendem pelo valor de mercado. A compra é imediata, sem troca ou leilão.</p>
             <p>
-              No Mercado, negocie até três jogadores de cada lado. Digite valores em milhões de euros. A
-              transferência é imediata após o aceite. Propostas pendentes expiram ao fechar o mercado.
+              Entre participantes, negocie até três jogadores de cada lado. Digite valores em milhões de
+              euros. A transferência é imediata após o aceite. Propostas pendentes expiram ao fechar o
+              mercado.
             </p>
             <p>
               Todos veem as propostas. Para cobrir, ofereça mais pelos mesmos jogadores. Vale a soma do

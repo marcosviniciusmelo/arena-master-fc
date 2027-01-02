@@ -129,7 +129,7 @@ export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanEleme
     athletes.update(frame, minute, kits, players)
     renderer.compile(scene, camera)
   }
-  function render(game: Arcade, mode: Angle, dt: number, watch: boolean) {
+  function render(game: Arcade, mode: Angle, dt: number, watch: boolean, recipient = -1) {
     if (!w || !h || gl!.isContextLost()) return
     if (budget.sample(dt)) setBuffer()
     kits ??= uniforms(...game.teams)
@@ -146,11 +146,16 @@ export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanEleme
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
     const a = game.aerial
-    target.visible = !!a && !watch
+    const candidate = frame.actors[recipient]
+    target.visible = (!!a || !!candidate) && !watch
     if (a && !watch) {
       target.position.set(a.x, 0.031, a.y)
       target.scale.setScalar(1 + Math.min(1, (a.at - game.tick) / 28) * 0.69)
       target.material.color.setHex(a.bids[side] ? 0xc7ff36 : 0xffd662)
+    } else if (candidate && !watch) {
+      target.position.set(candidate.x, 0.031, candidate.y)
+      target.scale.setScalar(0.85)
+      target.material.color.setHex(0x69efff)
     }
     const actor = frame.actors[frame.active]
     ring.group.visible = !watch && !!actor && Math.abs(actor.dive) < 0.3

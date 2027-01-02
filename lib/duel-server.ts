@@ -36,6 +36,7 @@ export async function duel(req: NextRequest) {
     const user = await controllerId(req)
     if (!user) throw new RequestError('Entre para jogar.', 401)
     const pad = command === 'drive' ? readPad(body.input) : null
+    const held = pad?.action && body.movement !== undefined ? readPad(body.movement) : undefined
     for (let attempt = 0; attempt < 7; attempt++) {
       const league = await store.forDuel(leagueId, duelId)
       const room = league?.duelRooms?.[duelId]
@@ -55,7 +56,7 @@ export async function duel(req: NextRequest) {
           write = true
         } else if (command === 'release' || (pad && (state.phase === 'first' || state.phase === 'second'))) {
           if (pad && (pad.x || pad.y || pad.action || pad.sprint)) room.participated[side] = true
-          control(room, side, device, pad)
+          control(room, side, device, pad, held)
           write = true
         }
         if (write && !(await store.saveDuel(leagueId, duelId, league.version, room, endTime(room)))) continue

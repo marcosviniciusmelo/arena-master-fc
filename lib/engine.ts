@@ -15,6 +15,7 @@ import { arrange, effectiveRating, formationOf, formations, styles, validTactics
 import { bidDeadline, DEFAULT_BID_MINUTES, lotOf } from './auction'
 import {
   marketPaused,
+  stagePlan,
   canEditFormat,
   DEFAULT_DRAW_PRIZE,
   DEFAULT_WIN_PRIZE,
@@ -262,10 +263,32 @@ function startGames(league: League, clubs: Club[], now: number, rng: () => numbe
   kickOff(league, clubs, now, rng, 2)
 }
 
+// Complete only the confirmed fixtures. Never redraw a frozen live score,
+// skip a second leg or award the same prize on a later clock update.
+function settleStage(league: League, clubs: Club[], now: number, rng: () => number) {
+  const plan = league.stageEnd!
+  delete league.stageEnd
+  let round = league.rounds.find((r) => r.playedAt === undefined)
+  while (round && round.number <= plan.last) {
+    if (league.live) {
+      finishPlayedMatches(league, clubs, rng)
+      delete league.live
+    } else simulateRound(league, clubs, rng)
+    finishRound(league, now)
+    check(round.playedAt !== undefined, 'Não foi possível concluir a rodada.', 409)
+    round = league.rounds.find((r) => r.playedAt === undefined)
+  }
+  league.deadline = null
+  if (league.champion) league.status = 'finished'
+  else if (plan.after === 'play') kickOff(league, clubs, now, rng, 2)
+  else league.status = 'closed'
+}
+
 function fullTime(league: League, clubs: Club[], now: number, rng: () => number) {
   // Older seasons already recorded both rounds before the ten-minute break.
   const current = league.live
   if (!current) return open(league, now)
+  if (league.stageEnd) return settleStage(league, clubs, now, rng)
   finishPlayedMatches(league, clubs, rng)
   finishRound(league, now)
   delete league.live
@@ -372,6 +395,10 @@ function exchange(league: League, offer: Offer, catalog: Catalog) {
 
 function accept(league: League, offer: Offer, catalog: Catalog, now: number) {
   check(now >= bidDeadline(league, offer), 'Aguarde o fim do prazo de lances para aceitar a proposta.', 409)
+  completeTransfer(league, offer, catalog, now)
+}
+
+function completeTransfer(league: League, offer: Offer, catalog: Catalog, now: number) {
   // Compute both outcomes before applying either. Recheck balances, ownership and lineups at acceptance.
   const { sender, recipient } = exchange(league, offer, catalog)
   league.teams = league.teams.map((t) =>
@@ -473,6 +500,33 @@ function propose(
     money,
     status: 'pending',
     createdAt: now,
+  }
+  const seller = league.teams.find((t) => t.clubId === to)
+  const direct = !!seller?.ai && !hasManager(seller) && want.length > 0
+  // A stale checkout must never turn into a human bid or vice versa.
+  check(
+    action.direct === undefined || action.direct === direct,
+    'O clube mudou de treinador. Atualize a negociação.',
+    409,
+  )
+  if (direct) {
+    check(
+      !give.length && !parent && !reference,
+      'Os clubes da IA vendem pelo valor de mercado, sem troca ou leilão.',
+    )
+    const price = roster(want, catalog).reduce((total, p) => {
+      check(Number.isSafeInteger(p.value) && p.value > 0, 'Valor de mercado indisponível.', 409)
+      return total + p.value
+    }, 0)
+    check(money === price, 'O preço de compra da IA é o valor de mercado de ' + euros(price) + '.', 409)
+    // A fixed-price purchase can complete until the market itself closes.
+    completeTransfer(league, offer, catalog, now)
+    optimizeAI(
+      league.teams.find((t) => t.clubId === to)!,
+      catalog,
+    )
+    league.offers.push(offer)
+    return
   }
   check(
     league.deadline === null || bidDeadline(league, offer) < league.deadline,
@@ -634,6 +688,28 @@ export function applyAction(
       schedule(next, rng)
       open(next, now)
       break
+    case 'endStage': {
+      check(owner, 'Só os donos podem encerrar fases.', 403)
+      check(
+        action.scope === 'stage' || (action.scope === 'round' && next.format === 'points'),
+        'Etapa inválida.',
+      )
+      check(action.after === 'wait' || action.after === 'play', 'Escolha como continuar.')
+      const plan = stagePlan(next, action.scope)
+      check(
+        plan && !next.stageEnd && action.version === league.version && action.round === plan.first,
+        'A competição mudou. Confira a fase atual antes de confirmar.',
+        409,
+      )
+      check(!plan.closing || action.after === 'wait', 'Esta é a última fase do campeonato.', 409)
+      next.stageEnd = { last: plan.last, after: action.after }
+      // Scheduled user games must keep both halves and the authoritative
+      // score. Other simulated matches already have their outcomes stored.
+      if (next.live && next.plays && Object.keys(next.plays).length) break
+      closeMarket(next, now)
+      settleStage(next, clubs, now, rng)
+      break
+    }
     case 'closeMarket':
       check(owner, 'Só o organizador pode fechar o mercado.', 403)
       check(next.status === 'open' && !next.live, 'O mercado já está fechado.', 409)

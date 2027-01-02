@@ -701,7 +701,7 @@ export function createPitchRenderer(c: Ink, side: Side) {
     spin = 0,
     lastTick = -1,
     poseTick = 0
-  return (game: Arcade, w: number, h: number, dt: number) => {
+  return (game: Arcade, w: number, h: number, dt: number, recipient = -1) => {
     kits ??= uniforms(...game.teams)
     const b = game.ball
     const snap =
@@ -801,9 +801,9 @@ export function createPitchRenderer(c: Ink, side: Side) {
       spot(c, p.x + s * 0.42, p.y + 0.2 * s, s * 0.95, s * 0.37, '#06281f51')
       spot(c, p.x, p.y, s * 0.55, s * 0.23, '#00151e64')
       if (i === sel) marker(c, p, false)
-      else if (i === game.receiver && game.players[i].side === side) {
+      else if (i === recipient || (i === game.receiver && game.players[i].side === side)) {
         spot(c, p.x, p.y, s * 0.89, s * 0.48, '#baff3942')
-        c.strokeStyle = '#e2ffbbef'
+        c.strokeStyle = i === recipient ? '#69efff' : '#e2ffbbef'
         c.lineWidth = 1.5
         c.stroke()
       }

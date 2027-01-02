@@ -12,6 +12,7 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react'
+import type { PlayInput } from '@/lib/play-input'
 import type { Arcade, Side } from '@/lib/arcade'
 import { uniforms } from './footballer'
 import { ArcadeField, CameraButton, CameraSettings, usePlayView } from './arcade-field'
@@ -74,12 +75,14 @@ export function WatchPlay({ match, live }: { match: Match; live: NonNullable<Lea
 // Compact overview for choosing a pass even when the camera is zoomed in on a phone.
 function MiniPitch({
   game,
+  input,
   side,
   home,
   away,
 }: {
   game: RefObject<Arcade | null>
   side: Side
+  input: PlayInput
   home: string
   away: string
 }) {
@@ -108,7 +111,9 @@ function MiniPitch({
         ctx!.arc(8 + (214 * (side ? 105 - x : x)) / 105, 6 + 2 * (side ? 68 - y : y), r, 0, 2 * Math.PI)
         ctx!.fill()
       }
+      const receiver = input.receiver(state, performance.now())
       state.players.forEach((p, i) => {
+        if (i === receiver) mark(p.x, p.y, '#69efff', 10)
         const active = i === state.selected[side]
         mark(p.x, p.y, active ? '#baff39' : p.side === 0 ? home : away, active ? 7 : 4.5)
       })
@@ -117,7 +122,7 @@ function MiniPitch({
     draw()
     const timer = setInterval(draw, 120)
     return () => clearInterval(timer)
-  }, [game, side, home, away])
+  }, [game, side, home, away, input])
   return (
     <canvas className="pg-overview" ref={ref} width={230} height={148} aria-label="Posições dos dois times" />
   )
@@ -129,19 +134,23 @@ function Guide() {
       <div>
         <strong className="pg-touch">Joystick</strong>
         <strong className="pg-keys">WASD / Setas</strong>
-        <span>Mova o jogador com a seta verde.</span>
+        <span>Mude de direção rápido para cortar com a bola.</span>
       </div>
       <div>
         <strong>
           <i className="pg-keys">J · </i>Passe
         </strong>
-        <span>Mire e toque. Na defesa, troca o marcador.</span>
+        <span className="pg-touch">Arraste para mirar no colega em azul. Na defesa, toque para trocar.</span>
+        <span className="pg-keys">Mire e toque. Na defesa, troca o marcador.</span>
       </div>
       <div>
         <strong>
           <i className="pg-keys">K · </i>Chute
         </strong>
-        <span>Segure e solte para chutar. Na defesa, desarma.</span>
+        <span className="pg-touch">
+          Arraste até o canto desejado. Segure para dar força. Na defesa, desarma.
+        </span>
+        <span className="pg-keys">Segure e solte para chutar. Na defesa, desarma.</span>
       </div>
       <div>
         <strong>
@@ -252,7 +261,7 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
     >
       <div className="pg-scene">
         <div className="pg-pitch">
-          <ArcadeField game={game} side={side} view={view} />
+          <ArcadeField game={game} side={side} view={view} input={input} />
         </div>
         <CameraButton view={view} />
         <div className="pg-hud" inert={!!(finished || stopped || menu)}>
@@ -301,7 +310,7 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
                 : 'Treino · IA'}
           </span>
         </div>
-        {hud && <MiniPitch game={game} side={side} home={colors[0]} away={colors[1]} />}
+        {hud && <MiniPitch game={game} side={side} input={input} home={colors[0]} away={colors[1]} />}
         {hud && (
           <div className="pg-player">
             <b

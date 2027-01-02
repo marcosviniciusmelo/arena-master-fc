@@ -4,7 +4,7 @@ import type { Match, League, Player } from './types'
 
 export const STEP_MS = DT_MS
 export const LAST_TICK = MATCH_TICKS
-type Control = { pad: Pad; until: number; device: string }
+type Control = { pad: Pad; actions?: Pad[]; until: number; device: string }
 export type PlayRoom = {
   revision: number
   game: Arcade
@@ -52,26 +52,37 @@ export function advance(room: PlayRoom, target: number) {
     for (const side of [0, 1] as const) {
       const held = controls[side]
       if (held && held.until <= game.tick) controls[side] = null
-      input[side] = controls[side]?.pad ?? null
+      const live = controls[side]
+      if (!live) input[side] = null
+      else if (live.pad.action) {
+        // Resume a room persisted by an older server.
+        input[side] = live.pad
+        live.pad = movement(live.pad)
+      } else input[side] = live.actions?.shift() ?? live.pad
     }
     stepArcade(game, input)
-    for (const pad of input)
-      if (pad?.action) {
-        delete pad.action
-        delete pad.power
-      }
   }
   return game
 }
 
-export function control(room: PlayRoom, side: Side, device: string, pad: Pad | null) {
+function movement({ x, y, sprint }: Pad): Pad {
+  return { x, y, sprint }
+}
+
+export function control(room: PlayRoom, side: Side, device: string, pad: Pad | null, held?: Pad) {
   const current = room.controls[side]
   if (pad) {
-    if (current?.device === device && current.pad.action && !pad.action && current.until > room.game.tick) {
-      pad.action = current.pad.action
-      pad.power = current.pad.power
+    // Fast taps and a new stick sample can all arrive within 50 ms. Keep
+    // their original aim and leave the request untouched for a database retry.
+    const same = current?.device === device && current.until > room.game.tick
+    const actions = same ? (current.actions?.slice() ?? (current.pad.action ? [current.pad] : [])) : []
+    if (pad.action && actions.length < 3) actions.push({ ...pad })
+    room.controls[side] = {
+      pad: movement(held ?? pad),
+      ...(actions.length ? { actions } : {}),
+      device,
+      until: room.game.tick + 20,
     }
-    room.controls[side] = { pad, device, until: room.game.tick + 20 }
   } else if (current?.device === device) room.controls[side] = null
 }
 

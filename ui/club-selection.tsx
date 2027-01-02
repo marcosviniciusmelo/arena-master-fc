@@ -3,6 +3,8 @@
 import { useId, useState } from 'react'
 import { Check, ChevronDown, LockKeyhole, ShieldCheck } from 'lucide-react'
 import { minimumClubs, effectiveClubIds, lockedClubIds, canEditFormat } from '@/lib/formats'
+import { hasManager } from '@/lib/ownership'
+import { clubPreset } from '@/lib/club-preset'
 import type { League, LeagueFormat } from '@/lib/types'
 import { clubs, Crest, normalize, SearchBox } from './common'
 
@@ -23,16 +25,27 @@ export function useClubSelection(format: LeagueFormat, league?: League) {
   const ids = all.filter((id) => selected.has(id))
   const minimum = minimumClubs(format)
   const error = editable && ids.length < minimum ? `Selecione pelo menos ${minimum} clubes.` : ''
-  const legacy = !!league && !drawn && !league.fillAI && draft === undefined
+  const unfilled = !!league && !league.fillAI && (!drawn || league.teams.some((team) => !hasManager(team)))
+  const legacy = unfilled && draft === undefined
   const changed =
     editable &&
-    ((!!league && !drawn && !league.fillAI && draft !== undefined) ||
+    ((unfilled && draft !== undefined) ||
       saved.length !== ids.length ||
       saved.some((id) => !selected.has(id)))
-  return { ids, drawn, selected, locked, setDraft, error, changed, legacy }
+  // A new tournament always reserves one club for its creator. Protected
+  // clubs with a transfer history may belong to the AI, so count actual managers.
+  const humans = league ? league.teams.filter(hasManager).length : Math.min(1, ids.length)
+  const ai = Math.max(0, ids.length - humans)
+  return { ids, drawn, selected, locked, setDraft, error, changed, legacy, humans, ai }
 }
 
-export function ClubSelection({ selection }: { selection: ReturnType<typeof useClubSelection> }) {
+export function ClubSelection({
+  selection,
+  creatorClubId,
+}: {
+  selection: ReturnType<typeof useClubSelection>
+  creatorClubId?: string
+}) {
   const { ids, selected, locked, setDraft, error } = selection
   const [expanded, toggle] = useState(true)
   const [search, setSearch] = useState('')
@@ -47,6 +60,12 @@ export function ClubSelection({ selection }: { selection: ReturnType<typeof useC
     : countries
   const panelId = useId()
   const full = ids.length === all.length
+  const sixteen = clubPreset(all, ids, locked, creatorClubId)
+  const { humans, ai } = selection
+  function applyPreset(next: string[]) {
+    setDraft(next)
+    setSearch('')
+  }
   function change(targets: string[]) {
     const next = new Set(selected)
     const remove = targets.every((id) => selected.has(id))
@@ -87,19 +106,43 @@ export function ClubSelection({ selection }: { selection: ReturnType<typeof useC
           <b>Alterar</b>
         </button>
       )}
-      <small className="ai-note">
-        {selection.legacy
-          ? 'Confirme a seleção para a IA assumir os times livres.'
-          : selection.drawn
-            ? 'A IA assume os novos times.'
-            : 'Os convidados escolhem entre estes times. A IA assume os que sobrarem.'}
+      <small className="ai-note" role="status">
+        {selection.legacy ? (
+          'Confirme a seleção para a IA assumir os times livres.'
+        ) : (
+          <>
+            <b>
+              {humans} {humans === 1 ? 'participante' : 'participantes'}
+            </b>
+            {' · '}
+            {ai} com IA{!selection.drawn && ai > 0 && ' se as vagas continuarem livres.'}
+          </>
+        )}
       </small>
       <div id={panelId} hidden={!expanded}>
-        <div className="allowed-tools">
-          <button type="button" disabled={full && !selection.legacy} onClick={() => setDraft(all)}>
-            <Check size={16} aria-hidden /> Selecionar todos
+        <div className="allowed-tools" role="group" aria-label="Seleção rápida de clubes">
+          <button
+            type="button"
+            aria-pressed={ids.length === 16 && !selection.legacy}
+            disabled={!sixteen || (ids.length === 16 && !selection.legacy)}
+            onClick={() => sixteen && applyPreset(sixteen)}
+          >
+            16 clubes
           </button>
-          <button type="button" disabled={ids.length === locked.size} onClick={() => setDraft([...locked])}>
+          <button
+            type="button"
+            aria-label="Selecionar todos"
+            aria-pressed={full && !selection.legacy}
+            disabled={full && !selection.legacy}
+            onClick={() => applyPreset(all)}
+          >
+            Todos
+          </button>
+          <button
+            type="button"
+            disabled={ids.length === locked.size}
+            onClick={() => applyPreset([...locked])}
+          >
             Limpar
           </button>
         </div>
@@ -114,9 +157,11 @@ export function ClubSelection({ selection }: { selection: ReturnType<typeof useC
         {locked.size > 0 && (
           <small className="allowed-note">
             <LockKeyhole size={13} aria-hidden />{' '}
-            {selection.drawn
-              ? 'Times com treinador, negociações ou histórico no jogo ficam marcados.'
-              : 'Times com treinador ficam marcados.'}
+            {locked.size > 16
+              ? `Há ${locked.size} clubes protegidos. Não é possível reduzir para 16.`
+              : selection.drawn
+                ? 'Times com treinador, negociações ou histórico no jogo ficam marcados.'
+                : 'Times com treinador ficam marcados.'}
           </small>
         )}
         <div className="allowed-list" key={term}>

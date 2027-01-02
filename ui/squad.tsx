@@ -389,7 +389,7 @@ function SwapSheet({
 
 export function Squad() {
   const { team, mine, league, show, visit, act, busy } = useGame()
-  const { canSend } = useBidding()
+  const { canSend, marketOpen } = useBidding()
   const c = club[team.clubId]
   const own = mine?.clubId === team.clubId
   const canEdit = own && ['open', 'lobby'].includes(league.status)
@@ -473,10 +473,10 @@ export function Squad() {
           </div>
           <Print team={valid ? preview : team} />
         </div>
-        {!own && mine && canTrade(team) && canSend && (
+        {!own && mine && canTrade(team) && (team.ai ? marketOpen : canSend) && (
           <button className="primary" onClick={() => show({ kind: 'offer', target: team.clubId })}>
             <ArrowLeftRight size={17} />
-            Negociar
+            {team.ai ? 'Comprar jogadores' : 'Negociar'}
           </button>
         )}
       </section>
