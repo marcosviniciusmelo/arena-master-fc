@@ -259,3 +259,26 @@ test('o replay preserva a altura, o lado e o rebote da defesa registrada', () =>
     assert.deepEqual(replay(8.26), instant)
   }
 })
+
+test('replay evita terceiros no passe, na inversão da posse e no chute sem deslocar os toques', () => {
+  for (const [formation, minute, index] of [
+    ['4-3-3', 9, 21],
+    ['4-3-3', 53, 6],
+    ['4-4-2', 12, 14],
+    ['4-2-3-1', 2, 15],
+    ['5-4-1', 89, 21],
+  ] as const) {
+    const sample = load({
+      ...match,
+      homeXI: { ...match.homeXI!, formation },
+      awayXI: { ...match.awayXI!, formation },
+    })
+    let gap = Infinity
+    for (let k = 0; k < 180; k++) {
+      const { actors, ball } = sample(minute + k / 180)
+      const p = actors[index]
+      if (ball.z < 1.7) gap = Math.min(gap, Math.hypot(ball.x - p.x, ball.y - p.y))
+    }
+    assert.ok(gap > 0.34, `${formation}, atleta ${index}, minuto ${minute}, distância ${gap}`)
+  }
+})

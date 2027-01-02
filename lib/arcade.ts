@@ -1,3 +1,4 @@
+import { bodyTime, bootTime, surfaceRadius, trapHeading } from './ball-contact'
 import { planAttack, type AttackPlan } from './off-ball'
 import type { Match, MatchEvent, MatchSide, Player, Style } from './types'
 import { diveAt, intercept, tuckedBall, type KeeperAction } from './goalkeeping'
@@ -60,7 +61,9 @@ export type Arcade = {
   // A one-touch request is valid for the intended receiver only.
   firstTouch?: { receiver: number; until: number; pad: Pad }
   lastTouchId?: string
-  contact?: 'lob' | 'header' | 'slide' | 'parry'
+  contact?: 'lob' | 'header' | 'slide' | 'parry' | 'block'
+  trapAngle?: number
+  blockedShot?: { index: number; player: string }
   // Shared, JSON-safe point of contact on the descending arc. One bid per team.
   aerial?: Point & { at: number; z: number; bids: [HeaderBid | null, HeaderBid | null] }
 }
@@ -119,6 +122,7 @@ export function substituteRunner(
   p.stamina = 1
   p.vx = p.vy = p.kick = p.dive = p.recovery = 0
   if (game.owner === i) {
+    delete game.trapAngle
     delete game.cut
     carry(game, p)
   }
@@ -238,13 +242,18 @@ function record(g: Arcade, i: number, type: MatchEvent['type'], target?: number)
   g.events.push(e)
 }
 
-function take(g: Arcade, i: number) {
+function take(g: Arcade, i: number, receive = false) {
   if (g.receiver !== i || g.possession !== g.players[i].side) {
     delete g.attackPlan
     delete g.giveGo
   }
   const p = g.players[i]
   if (g.possession !== p.side) g.switchLock[g.possession] = 0
+  delete g.trapAngle
+  if (receive && p.depth >= 0) {
+    const angle = Math.atan2(g.ball.x - p.x, g.ball.y - p.y)
+    if (Math.cos(angle - p.heading) < 0.9) g.trapAngle = angle
+  }
   g.possession = p.side
   g.owner = i
   delete g.cut
@@ -253,6 +262,7 @@ function take(g: Arcade, i: number) {
   delete g.aerial
   delete g.contact
   delete g.lastTouchId
+  delete g.blockedShot
   if (g.firstTouch && g.firstTouch.receiver !== i) delete g.firstTouch
   g.receiver = g.kicker = -1
   g.held = g.flight = 0
@@ -270,8 +280,10 @@ function carry(g: Arcade, p: Runner) {
   const cut = g.cut ? cutTouch((g.tick - g.cut.at) * dt, g.cut.side) : 0
   const d = touchDistance(length2D(p.vx, p.vy), Math.cos(p.stride + 0.75), cut)
   const b = g.ball
-  const fx = Math.sin(p.heading),
-    fy = Math.cos(p.heading)
+  if (g.trapAngle !== undefined && g.held >= 5) delete g.trapAngle
+  const facing = trapHeading(p.heading, g.trapAngle, g.held)
+  const fx = Math.sin(facing),
+    fy = Math.cos(facing)
   b.x = clamp(p.x + d * fx + cut * 0.225 * fy, 0.08, 104.92)
   b.y = clamp(p.y + d * fy - cut * 0.225 * fx, 0.08, 67.92)
   b.z = b.vz = 0
@@ -651,6 +663,7 @@ function launch(g: Arcade, p: Runner, x: number, y: number, speed: number, vz: n
   const b = g.ball
   const angle = Math.atan2(x - p.x, y - p.y)
   p.heading = angle
+  delete g.trapAngle
   p.kick = 1
   carry(g, p)
   b.vx = Math.sin(angle) * speed
@@ -925,7 +938,7 @@ function redirect(
   y: number,
   speed: number,
   vz: number,
-  contact: 'slide' | 'header',
+  contact: 'slide' | 'header' | 'block',
 ) {
   const p = g.players[i]
   const b = g.ball
@@ -935,6 +948,8 @@ function redirect(
   b.vz = vz
   delete g.giveGo
   delete g.attackPlan
+  delete g.trapAngle
+  delete g.blockedShot
   g.kicker = i
   g.lastTouchId = p.id
   g.possession = p.side
@@ -1071,68 +1086,178 @@ function slideStep(p: Runner, age: number) {
   p.vy *= decay
 }
 
-// Sweep the low ball's segment against the extended boot so fast passes
-// cannot skip a whole foot between two 50 ms updates.
-function slideContact(g: Arcade, oldX: number, oldY: number, oldZ = 0) {
-  const b = g.ball
-  if (Math.min(oldZ, b.z) > 0.46 || (g.owner >= 0 && (g.players[g.owner].depth < 0 || g.held < 3)))
-    return false
-  const side = other(g.possession)
-  for (let i = side * 11 + 1; i < side * 11 + 11; i++) {
+// Synchronous per-step scratch. Refilled before any contact tests and never
+// referenced by snapshots, prediction or the next match's state.
+const origin = new Float64Array(22 * 2)
+
+type Impact = { index: number; time: number; boot: boolean; vx: number; vy: number; radius: number }
+
+function firstImpact(
+  g: Arcade,
+  x: number,
+  y: number,
+  z: number,
+  vx: number,
+  vy: number,
+  vz: number,
+  limit: number,
+) {
+  let hit: Impact | undefined
+  for (let i = 0; i < 22; i++) {
+    if (i === g.owner || (g.owner < 0 && i === g.kicker && g.flight < 8 && g.contact !== 'block')) continue
     const p = g.players[i]
-    if (p.slideAt === undefined) continue
-    const age = g.tick - p.slideAt
-    if (age < 3 || age > 12) continue
+    const rx = x - origin[2 * i],
+      ry = y - origin[2 * i + 1]
+    const runX = (p.x - origin[2 * i]) / dt,
+      runY = (p.y - origin[2 * i + 1]) / dt
+    const ux = vx - runX,
+      uy = vy - runY
+    const age = p.slideAt === undefined ? -1 : g.tick - p.slideAt
+    const sliding = age >= 3 && age <= 12 && p.side !== g.possession
+    const reach = sliding ? 1.65 : 0.43
+    if (Math.abs(rx) > reach + Math.abs(ux) * limit || Math.abs(ry) > reach + Math.abs(uy) * limit) continue
+
+    // Keep the agreed header contest at the apex. A third player in the
+    // path earlier in the flight is still a real obstruction.
+    if (
+      g.aerial &&
+      p.jumpAt === g.aerial.at &&
+      g.aerial.at - g.tick <= 1 &&
+      g.aerial.bids[p.side]?.index === i &&
+      distance(p, g.aerial) <= 0.95 &&
+      Math.abs(standingHead(p) + (p.jumpHeight ?? 0) - g.aerial.z) <= 0.12
+    )
+      continue
+    const jump = p.jumpAt === undefined ? 1 : (g.tick - 0.5 - p.jumpAt) * dt
+    const lift = (p.jumpHeight ?? 0) * Math.max(0, 1 - (jump / (jump < 0 ? 0.21 : 0.25)) ** 2)
+    const low = (age >= 3 && age < 18) || (p.depth < 0 && p.recovery > 0 && Math.abs(p.dive) > 0.42)
+    const height = low ? 0.5 : clamp((p.heightCm ?? 180) / 100, 1.55, 2.12)
+    // Leave room for the keeper's own glove-plane calculation 32 cm in front.
+    const radiusLimit = p.depth < 0 ? 0.3 : 0.43
+    const body = bodyTime(rx, ry, z, ux, uy, vz, limit, height, lift, radiusLimit)
+    let boot = Infinity
+    if (sliding && (g.owner < 0 || g.held >= 3)) {
+      boot = bootTime(rx, ry, z, ux, uy, vz, limit, p.heading, p.skill)
+      if (boot <= limit && g.owner >= 0) {
+        const carrier = g.players[g.owner]
+        const dx = Math.sin(p.heading),
+          dy = Math.cos(p.heading)
+        const along = (carrier.x - p.x) * dx + (carrier.y - p.y) * dy
+        const ahead = (rx + boot * ux) * dx + (ry + boot * uy) * dy
+        if (
+          along > 0 &&
+          along < ahead - 0.18 &&
+          Math.abs((carrier.x - p.x) * dy - (carrier.y - p.y) * dx) < 0.46
+        )
+          boot = Infinity
+      }
+    }
+    const time = Math.min(body, boot)
+    if (time <= limit && (!hit || time < hit.time)) {
+      limit = time
+      const radius = time === 0 ? surfaceRadius(z - lift, height, radiusLimit) : 0
+      hit = { index: i, time, boot: boot <= body, vx: runX, vy: runY, radius }
+    }
+  }
+  return hit
+}
+
+function resolveImpact(g: Arcade, hit: Impact) {
+  const { index: i, time, boot } = hit
+  const b = g.ball,
+    p = g.players[i]
+  if (boot) {
     const dx = Math.sin(p.heading),
       dy = Math.cos(p.heading)
-    const vx = b.x - oldX,
-      vy = b.y - oldY
-    const t = clamp(((p.x + dx - oldX) * vx + (p.y + dy - oldY) * vy) / Math.max(0.0001, vx * vx + vy * vy))
-    const z = oldZ + (b.z - oldZ) * t
-    if (z > 0.46) continue
-    const x = oldX + vx * t - p.x,
-      y = oldY + vy * t - p.y
-    const ahead = x * dx + y * dy
-    if (ahead < 0.04 || ahead > 1.46 || Math.abs(x * dy - y * dx) > 0.49 + 0.16 * p.skill) continue
-    if (g.owner >= 0) {
-      const carrier = g.players[g.owner]
-      const along = (carrier.x - p.x) * dx + (carrier.y - p.y) * dy
-      if (
-        along > 0 &&
-        along < ahead - 0.18 &&
-        Math.abs((carrier.x - p.x) * dy - (carrier.y - p.y) * dx) < 0.46
-      )
-        continue
-    }
-    b.x = oldX + vx * t
-    b.y = oldY + vy * t
-    b.z = z
     redirect(g, i, b.x + dx, b.y + dy, 7.2 + 1.6 * p.skill, 1.32, 'slide')
-    g.selected[side] = nearest(g, side, { x: b.x + dx * 4, y: b.y + dy * 4 }, i)
+    g.selected[p.side] = nearest(g, p.side, { x: b.x + dx * 4, y: b.y + dy * 4 }, i)
     record(g, i, 'tackle')
-    return true
+    return
   }
-  return false
+  const ux = b.vx - hit.vx,
+    uy = b.vy - hit.vy
+  const speed = length2D(ux, uy)
+  const opposing = g.possession !== p.side
+  const ready = p.slideAt === undefined && p.jumpAt === undefined && p.recovery <= 0
+  // A deliberately lofted pass can be cushioned just below head height
+  // after the header window closes. Rising shots still bounce off the body.
+  const cushion = i === g.receiver && g.contact === 'lob' && !g.aerial && b.vz < 0
+  const control =
+    ready &&
+    !g.shooting &&
+    (cushion ||
+      p.depth < 0 ||
+      g.owner >= 0 ||
+      ((b.z <= 1.1 || (b.vz < 0 && b.z <= standingHead(p))) &&
+        (i === g.receiver || speed < 13 + 4 * p.skill)))
+  if (control) {
+    if (opposing && g.owner >= 0) record(g, i, 'tackle')
+    take(g, i, true)
+    return
+  }
+
+  // Resolve the incoming velocity relative to the moving body. A square
+  // strike loses more speed than a glancing deflection along the surface.
+  const dx = b.x - origin[2 * i] - hit.vx * time,
+    dy = b.y - origin[2 * i + 1] - hit.vy * time
+  const dist = length2D(dx, dy)
+  const nx = dist > 0.001 ? dx / dist : speed > 0.001 ? -ux / speed : sign(p.side)
+  const ny = dist > 0.001 ? dy / dist : speed > 0.001 ? -uy / speed : 0
+  const normal = Math.min(0, ux * nx + uy * ny)
+  const restitution = b.z > 0.54 ? 0.32 : 0.43
+  const tangent = 0.67
+  const vx = hit.vx + tangent * ux - (tangent + restitution) * normal * nx
+  const vy = hit.vy + tangent * uy - (tangent + restitution) * normal * ny
+  const vz = clamp(0.35 * b.vz + 0.085 * -normal, -4.8, 5.6)
+  // Don't leave the ball inside a moving blocker at the end of the step.
+  const separation = 0.012 + Math.max(0, hit.radius - dist)
+  b.x = clamp(b.x + hit.vx * (dt - time) + nx * separation, 0.01, 104.99)
+  b.y = clamp(b.y + hit.vy * (dt - time) + ny * separation, 0.01, 67.99)
+  const shot =
+    g.shooting && g.kicker >= 0
+      ? { index: g.kicker, player: g.lastTouchId ?? g.players[g.kicker].id }
+      : g.blockedShot
+  if (opposing && (g.shooting || g.owner >= 0)) record(g, i, 'tackle')
+  redirect(g, i, b.x + vx, b.y + vy, length2D(vx, vy), vz, 'block')
+  if (shot) g.blockedShot = shot
+  const chase = { x: b.x + b.vx * 0.29, y: b.y + b.vy * 0.29 }
+  g.selected[0] = nearest(g, 0, chase)
+  g.selected[1] = nearest(g, 1, chase)
+}
+
+// A long touch or a cut can also hit a planted leg between two steps.
+function carryContact(g: Arcade, oldX: number, oldY: number) {
+  if (g.players[g.owner].depth < 0) return
+  const b = g.ball
+  const vx = (b.x - oldX) / dt,
+    vy = (b.y - oldY) / dt
+  const contact = firstImpact(g, oldX, oldY, 0, vx, vy, 0, dt)
+  if (!contact) return
+  b.x = oldX + vx * contact.time
+  b.y = oldY + vy * contact.time
+  b.vx = vx
+  b.vy = vy
+  resolveImpact(g, contact)
 }
 
 function travel(g: Arcade) {
   const b = g.ball
   const s = g.possession,
     defender = other(s)
-  const oldX = b.x,
-    oldY = b.y,
-    oldZ = b.z
   g.flight++
   // Stop the trajectory at the first boundary crossed. Checking a whole frame
   // beyond the goal line otherwise turns angled shots into false goals/misses.
   const end = b.vx === 0 ? Infinity : ((b.vx > 0 ? 105 : 0) - b.x) / b.vx
   const touch = b.vy === 0 ? Infinity : ((b.vy > 0 ? 68 : 0) - b.y) / b.vy
-  const t = Math.min(dt, end, touch)
+  const limit = Math.min(dt, end, touch)
+  const hit = firstImpact(g, b.x, b.y, b.z, b.vx, b.vy, b.vz, limit)
+  const t = hit?.time ?? limit
   if (g.shooting && stopShot(g, t)) return
   b.x += b.vx * t
   b.y += b.vy * t
   b.z = Math.max(0, b.z + b.vz * t - 4.9 * t * t)
   b.vz = b.z > 0 ? b.vz - 9.8 * t : 0
+  if (hit) return resolveImpact(g, hit)
   if (!g.shooting && !b.z) {
     const speed = Math.max(0.1, length2D(b.vx, b.vy))
     const slow = Math.max(0, 1 - 0.34 / speed)
@@ -1141,11 +1266,18 @@ function travel(g: Arcade) {
   }
   if (end <= dt && end <= touch) {
     const conceded: Side = b.x < 52.5 ? 0 : 1
-    if (conceded !== s && Math.abs(b.y - 34) < 3.66 && b.z < 2.44) {
-      g.score[s]++
+    const deflected = g.blockedShot && g.players[g.blockedShot.index].side !== conceded
+    if ((conceded !== s || deflected) && Math.abs(b.y - 34) < 3.66 && b.z < 2.44) {
+      // A shot deflected into the net still belongs to the original shooter.
+      if (deflected && g.blockedShot) {
+        g.kicker = g.blockedShot.index
+        g.lastTouchId = g.blockedShot.player
+      }
+      g.possession = other(conceded)
+      g.score[g.possession]++
       record(g, g.kicker, 'goal')
       g.restart = 34
-      b.x = goal(s)
+      b.x = goal(g.possession)
       b.vx = b.vy = b.vz = 0
       g.receiver = -1
     } else {
@@ -1174,14 +1306,16 @@ function travel(g: Arcade) {
     return
   }
   if (g.aerial && g.tick >= g.aerial.at && contestHeader(g)) return
-  if (slideContact(g, oldX, oldY, oldZ)) return
+  // A shot needs physical contact. Only a playable pass or loose ball
+  // can be brought under control with an outstretched foot.
+  if (g.shooting) return
   // An unchallenged ball can be cushioned with the chest as it drops.
   const chest = g.contact === 'lob' && b.vz < 0 && !g.aerial
   if (b.z > (chest ? 1.72 : 1.1)) return
   let closest = -1,
     best = Infinity
   for (let i = 0; i < 22; i++) {
-    if ((i === g.kicker && g.flight < 8) || (g.shooting && g.players[i].side === s)) continue
+    if (i === g.kicker && g.flight < 8) continue
     const p = g.players[i]
     if (
       p.depth < 0 ||
@@ -1190,17 +1324,14 @@ function travel(g: Arcade) {
       (b.z > 1.1 && b.z > standingHead(p))
     )
       continue
-    const radius = g.shooting ? 0.74 : i === g.receiver ? (chest ? 1.86 : 1.65) : 1.1
+    const radius = i === g.receiver ? (chest ? 1.86 : 1.65) : 1.1
     const d = (p.x - b.x) ** 2 + (p.y - b.y) ** 2
     if (d < radius * radius && d < best) {
       closest = i
       best = d
     }
   }
-  if (closest !== -1) {
-    if (g.shooting) record(g, closest, 'tackle')
-    take(g, closest)
-  }
+  if (closest !== -1) take(g, closest, true)
 }
 
 function restartWide(g: Arcade, side: Side, x: number, y: number, corner: boolean) {
@@ -1327,7 +1458,10 @@ export function stepArcade(g: Arcade, inputs: [Pad | null, Pad | null]): void {
     g.firstTouch = { receiver: g.receiver, until: g.tick + 6, pad: { ...attack } }
   const oldX = b.x,
     oldY = b.y
-  const rebound = g.contact === 'parry' ? { x: b.x + b.vx * 0.32, y: b.y + b.vy * 0.32 } : undefined
+  const rebound =
+    g.contact === 'parry' || g.contact === 'block'
+      ? { x: b.x + b.vx * 0.32, y: b.y + b.vy * 0.32 }
+      : undefined
   const close = nearest(g, def, g.aerial ?? rebound ?? b)
   if (inputs[def]?.action === 'slide') beginSlide(g, def, inputs[def])
   chooseDefender(g, def, inputs[def], close)
@@ -1354,6 +1488,8 @@ export function stepArcade(g: Arcade, inputs: [Pad | null, Pad | null]): void {
   else if (g.attackPlan) delete g.attackPlan
   for (let i = 0; i < 22; i++) {
     const p = g.players[i]
+    origin[2 * i] = p.x
+    origin[2 * i + 1] = p.y
     p.kick = Math.max(0, p.kick - 0.12)
     if (p.save && g.tick - p.save.at > 17) delete p.save
     p.dive = p.save ? diveAt(p.save, (g.tick - p.save.at) * dt) : p.dive * 0.83
@@ -1432,7 +1568,7 @@ export function stepArcade(g: Arcade, inputs: [Pad | null, Pad | null]): void {
   separate(g.players)
   if (g.owner >= 0) {
     carry(g, g.players[g.owner])
-    slideContact(g, oldX, oldY)
+    carryContact(g, oldX, oldY)
   } else travel(g)
   if (!g.restart && g.possession === s) challenge(g, inputs[def])
 }

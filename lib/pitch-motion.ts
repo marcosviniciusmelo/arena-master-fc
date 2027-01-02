@@ -327,7 +327,14 @@ function separate(p: Point[], locked: Set<number>) {
       }
 }
 
-type Touch = { t: number; p: Ball; lift: number; curve: number; bounce: boolean }
+type Touch = {
+  departure?: Point & { rate: number }
+  t: number
+  p: Ball
+  lift: number
+  curve: number
+  bounce: boolean
+}
 // Vertical flight follows a parabola, with a low bounce along the final stretch
 // of a long ball. Ground speed drops more on grass than in the air.
 function flight(keys: Touch[], t: number): Ball {
@@ -343,7 +350,70 @@ function flight(keys: Touch[], t: number): Ball {
     const v = u < 0.8 ? u / 0.8 : (u - 0.8) / 0.2
     lift = b.lift * 4 * v * (1 - v) * (u < 0.8 ? 1 : 0.11)
   }
-  return { x: mix(a.p.x, b.p.x, k), y: mix(a.p.y, b.p.y, k) + b.curve * arc, z: mix(a.p.z, b.p.z, u) + lift }
+  const p = {
+    x: mix(a.p.x, b.p.x, k),
+    y: mix(a.p.y, b.p.y, k) + b.curve * arc,
+    z: mix(a.p.z, b.p.z, u) + lift,
+  }
+  // A backwards release rolls around the previous carrier's standing leg.
+  // Fade this short arc to zero, including its tangent, before reception.
+  if (b.departure) {
+    const r = clamp(u * b.departure.rate)
+    const amount = 6.75 * r * (1 - r) ** 2
+    p.x += b.departure.x * amount
+    p.y += b.departure.y * amount
+  }
+  return p
+}
+
+// Plan a sidestep only for bystanders. Compare relative motion between the
+// route samples, before the segment is cached, without changing a touch.
+function clearLane(run: Route, track: Ball[], height: number) {
+  const points = run.sample
+  let at = 0,
+    dx = 0,
+    dy = 0,
+    nearest = 0.49 ** 2
+  for (let k = 1; k < track.length; k++) {
+    const a = track[k - 1],
+      b = track[k]
+    if (Math.min(a.z, b.z) > height) continue
+    // Probe the ball twice per route step to catch changes of direction at a reception.
+    const segment = Math.floor((k - 1) / 2)
+    const start = points[segment],
+      end = points[segment + 1]
+    const w = ((k - 1) % 2) * 0.5
+    const x = mix(start.x, end.x, w) - a.x,
+      y = mix(start.y, end.y, w) - a.y
+    const endX = mix(start.x, end.x, w + 0.5) - b.x,
+      endY = mix(start.y, end.y, w + 0.5) - b.y
+    if (
+      (x > 0.5 && endX > 0.5) ||
+      (x < -0.5 && endX < -0.5) ||
+      (y > 0.5 && endY > 0.5) ||
+      (y < -0.5 && endY < -0.5)
+    )
+      continue
+    const vx = endX - x,
+      vy = endY - y
+    const u = clamp(-(x * vx + y * vy) / (vx * vx + vy * vy || 1))
+    const xx = x + vx * u,
+      yy = y + vy * u
+    const sq = xx * xx + yy * yy
+    if (sq >= nearest || mix(a.z, b.z, u) > height) continue
+    nearest = sq
+    at = (k - 1 + u) / 2
+    const d = Math.hypot(vx, vy)
+    dx = sq < 0.0001 && d > 0 ? vy / d : xx
+    dy = sq < 0.0001 && d > 0 ? -vx / d : yy
+  }
+  if (at < 1 || at > steps - 1) return false
+  const amount = (0.57 - Math.sqrt(nearest)) / Math.max(0.001, Math.hypot(dx, dy))
+  for (let k = 1; k < steps; k++) {
+    const offset = amount * smooth(clamp(1 - Math.abs(k - at) / Math.min(6, k < at ? at : steps - at)))
+    if (offset) points[k] = inside({ x: points[k].x + dx * offset, y: points[k].y + dy * offset })
+  }
+  return true
 }
 
 function initial(roster: Runner[]) {
@@ -766,6 +836,40 @@ function segment(
     const plant = atFoot(point, yaw, -0.18 * foot, 0.055)
     return { i, t, yaw, foot, power, plant }
   })
+  if (
+    (pass || shot || finish) &&
+    last &&
+    old !== source &&
+    !priorShot &&
+    dist(initialBall, from[old]) < 1.1
+  ) {
+    const out = keys[1]
+    const range = dist(initialBall, out.p)
+    const t = out.t * Math.min(0.35, 1 / Math.max(0.01, range))
+    const q = motion(old, t),
+      b = flight(keys, t)
+    const x = initialBall.x - from[old].x,
+      y = initialBall.y - from[old].y
+    const dx = b.x - q.x - x,
+      dy = b.y - q.y - y
+    const length = Math.hypot(dx, dy)
+    if (length > 0.01 && x * dx + y * dy < 0) {
+      const cross = (x * dy - y * dx) / length
+      if (Math.abs(cross) < 0.46) {
+        const k = ((Math.sign(cross) || side) * (0.7 - Math.abs(cross))) / length
+        out.departure = { x: dy * k, y: -dx * k, rate: Math.max(1, range / 2.8) }
+      }
+    }
+  }
+  if (pass || shot || finish) {
+    const track = Array.from({ length: 2 * steps + 1 }, (_, k) => flight(keys, k / (steps * 2)))
+    for (let i = 0; i < routes.length; i++) {
+      if (fixed.has(i) || i === shooter || !shirts[i].slot) continue
+      if (clearLane(routes[i], track, shirts[i].physique.height / 100)) {
+        paths[i] = path(from[i], routes[i], shirts[i].physique, shirts[i].dir !== attack ? mark : undefined)
+      }
+    }
+  }
   return (u) => {
     const saveAge = saveTime(u)
     const keeperPose = save && saveAge >= -0.32 && saveAge <= 0.85 ? { ...save, time: saveAge } : undefined

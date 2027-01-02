@@ -333,3 +333,82 @@ test('um mesmo quadro atrasado não dispara um segundo chute', () => {
     if (n > 18) assert.equal(a.kick, 0)
   }
 })
+
+function incomingShot(z: number, dir: -1 | 1) {
+  const g = startArcade(match, catalog, 37)
+  g.tick = 12
+  g.flight = 8
+  g.kicker = g.owner
+  g.owner = -1
+  g.shooting = true
+  for (const p of g.players) p.y = 4
+  const blocker = 15
+  Object.assign(g.players[blocker], { x: 40, y: 34, heightCm: 180 })
+  Object.assign(g.ball, { x: 40 - 0.85 * dir, y: 34, z, vx: 30 * dir, vy: 0, vz: 0 })
+  return { g, blocker }
+}
+
+test('um quadro atrasado não antecipa a bola através do marcador nem prende o lançamento alto', () => {
+  for (const fps of [30, 60, 120])
+    for (const dir of [-1, 1] as const) {
+      for (const z of [0, 1.1, 2.2]) {
+        const { g } = incomingShot(z, dir)
+        const render = createArcadeMotion()
+        const frozen = structuredClone(g)
+        let b = render(g, 0, 1 / fps).frame.ball
+        for (let n = 0; n < 10; n++) {
+          b = render(g, 0, 1 / fps).frame.ball
+          if (z < 2) assert.ok((40 - b.x) * dir >= (z ? 0.369 : 0.429))
+        }
+        if (z > 2) assert.ok((b.x - 40) * dir > 0.4)
+        assert.deepEqual(g, frozen)
+      }
+    }
+})
+
+test('no ricochete a bola sai do ponto de impacto sem atravessar o corpo ou disparar chute do defensor', () => {
+  for (const dir of [-1, 1] as const) {
+    const { g, blocker } = incomingShot(1.1, dir)
+    const render = createArcadeMotion()
+    render(g, 0, 1 / 60)
+    g.tick++
+    g.shooting = false
+    g.kicker = blocker
+    g.contact = 'block'
+    g.flight = 0
+    const x = 40 - 0.37 * dir
+    Object.assign(g.ball, { x, vx: -13 * dir })
+    for (let tick = 0; tick <= 4; tick++) {
+      if (tick) {
+        g.tick++
+        g.flight++
+        g.ball.x += g.ball.vx / 20
+      }
+      for (let i = 0; i < 3; i++) {
+        const { frame } = render(g, 0, 1 / 60)
+        assert.equal(frame.actors[blocker].strike, undefined)
+        assert.ok((frame.ball.x - x) * dir <= 1e-6)
+      }
+    }
+  }
+})
+
+test('a recepção por trás gira em volta das pernas antes de levar a bola à frente', () => {
+  const g = startArcade(match, catalog, 41)
+  const render = createArcadeMotion()
+  const runner = g.players[g.owner]
+  runner.heading = Math.PI / 2
+  g.trapAngle = -Math.PI / 2
+  let x = 0
+  for (let held = 0; held <= 5; held++) {
+    g.tick = 20 + held
+    g.held = held
+    for (let i = 0; i < 3; i++) {
+      const { ball } = render(g, 0, 1 / 60).frame
+      x = ball.x - runner.x
+      assert.ok(Math.hypot(x, ball.y - runner.y) > 0.42)
+      if (!held) assert.ok(x < 0)
+    }
+  }
+  assert.ok(x > 0.45)
+})

@@ -663,14 +663,21 @@ function aerialTarget(c: Ink, p: Screen, ticksLeft: number) {
   c.stroke()
 }
 
-function football(c: Ink, P: Project, b: Point & { z: number }, v: Arcade['ball'], turn: number) {
+function football(
+  c: Ink,
+  P: Project,
+  b: Point & { z: number },
+  v: Arcade['ball'],
+  turn: number,
+  trail: number,
+) {
   const base = P(b.x, b.y)
   const p = P(b.x, b.y, b.z + 0.33)
   const radius = clamp(p.s * 0.43, 4.8, 8.6)
   spot(c, base.x + radius * 0.4, base.y + radius * 0.28, radius * 1.08, radius * 0.57, '#02172998')
   const speed = Math.hypot(v.vx, v.vy)
-  if (speed > 10) {
-    const tail = P(b.x - v.vx * 0.11, b.y - v.vy * 0.11, Math.max(0, b.z - v.vz * 0.11) + 0.33)
+  if (speed > 10 && trail > 0) {
+    const tail = P(b.x - v.vx * trail, b.y - v.vy * trail, Math.max(0, b.z - v.vz * trail) + 0.33)
     segment(c, tail, p, '#fffde254', radius * 0.95)
   }
   spot(c, p.x, p.y, radius + 1.1, radius + 1.1, '#17283b')
@@ -830,6 +837,9 @@ export function createPitchRenderer(c: Ink, side: Side) {
       if (i === sel) lift = height
     }
     if (points[sel]) indicator(c, points[sel], w, h, lift)
-    football(c, P, ball, b, spin)
+    // The outgoing streak cannot extend behind the point of deflection.
+    const trail =
+      game.contact === 'block' ? clamp((poseTick - game.tick + game.flight) * 0.05, 0, 0.11) : 0.11
+    football(c, P, ball, b, spin, trail)
   }
 }

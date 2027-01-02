@@ -1,4 +1,5 @@
 import { slotHeight, type Arcade, type Side } from './arcade'
+import { bodyTime, trapHeading } from './ball-contact'
 import { diveAt, tuckedBall } from './goalkeeping'
 import { strideLength, touchDistance, cutTouch } from './locomotion'
 import { athleteProfile } from './athlete-profile'
@@ -99,7 +100,7 @@ function strikeAt(
 ) {
   const p = g.players[i]
   if (actor.jump || actor.slideTime !== undefined || actor.save) return
-  if (g.kicker === i && (g.contact === 'header' || g.contact === 'slide')) return
+  if (g.kicker === i && (g.contact === 'header' || g.contact === 'slide' || g.contact === 'block')) return
   // Retain one plant point in world space until the follow-through ends.
   const old = prev?.strike
   const isKick = g.kicker === i && g.flight > 0 && g.flight <= 4 && !g.restart
@@ -241,7 +242,7 @@ function pose(
   return actor
 }
 
-function controlled(a: PitchActor, caught: boolean, age: number): Ball {
+function controlled(a: PitchActor, caught: boolean, age: number, trap?: number): Ball {
   if (a.save?.kind === 'catch' && age < 0.72)
     return tuckedBall(a.save, Math.max(0, a.save.time), a.x, a.y, a.dir)
   const pulse = Math.cos(a.stride + 0.75)
@@ -250,7 +251,9 @@ function controlled(a: PitchActor, caught: boolean, age: number): Ball {
   const moving = clamp(speed / 6)
   const cut = a.cut ?? 0
   const lateral = (0.13 - 0.036 * moving) * pulse * (1 - Math.abs(cut)) + cut * 0.225
-  const point = atFoot(a, a.heading, lateral, touchDistance(speed, pulse, cut))
+  // Keep the receiving touch on the incoming side, then cushion it around the boot.
+  const heading = trapHeading(a.heading, trap, Math.max(0, age / step))
+  const point = atFoot(a, heading, lateral, touchDistance(speed, pulse, cut))
   point.x = clamp(point.x, 0.08, 104.92)
   point.y = clamp(point.y, 0.08, 67.92)
   const tap = 0.045 * moving * (1 - contact * contact) * (1 - Math.abs(cut))
@@ -274,9 +277,15 @@ function ballAt(g: Arcade, actors: PitchActor[], lag: number, goalAge: number, c
       z: b.z + 0.2 * Math.sin(Math.PI * ease((goalAge - 0.22) / 0.32)),
     }
   }
-  if (g.owner >= 0) return controlled(actors[g.owner], caught, g.held * step + lag)
+  if (g.owner >= 0) return controlled(actors[g.owner], caught, g.held * step + lag, g.trapAngle)
   if (g.contact === 'parry' && g.flight === 0) return { x: b.x, y: b.y, z: b.z }
   const shooter = actors[g.kicker]
+  // A block starts at the collision point. Its outgoing velocity cannot
+  // be extrapolated backwards into the body during the last fraction of a tick.
+  if (g.contact === 'block' && g.flight === 0) {
+    const p = g.players[g.kicker]
+    return { x: b.x + shooter.x - p.x, y: b.y + shooter.y - p.y, z: b.z }
+  }
   // Resolve the last few centimetres of a contested touch on the visible
   // forehead or extended boot. Rejoin the authoritative trajectory immediately
   // after release, without moving the player or changing the actual ball.
@@ -306,6 +315,49 @@ function ballAt(g: Arcade, actors: PitchActor[], lag: number, goalAge: number, c
     }
   }
   return { x: b.x + b.vx * lag, y: b.y + b.vy * lag, z: Math.max(0, b.z + b.vz * lag - 4.9 * lag * lag) }
+}
+
+// The display can lead physics by one tick, enough to clear a whole
+// defender. Clip only this unconfirmed segment and leave the actual
+// rebound, possession and event timing to stepArcade.
+function limitFlight(g: Arcade, actors: PitchActor[], ball: Ball, lead: number) {
+  const b = g.ball
+  const dx = ball.x - b.x,
+    dy = ball.y - b.y
+  if (lead <= 0 || dx * b.vx + dy * b.vy <= 0 || Math.min(b.z, ball.z) > 2.65) return
+  let safe = lead
+  for (let i = 0; i < actors.length; i++) {
+    if (i === g.kicker && g.flight < 8) continue
+    const p = actors[i]
+    const rx = b.x - p.x,
+      ry = b.y - p.y
+    if (
+      Math.abs(rx) > Math.abs(dx) + 1 ||
+      Math.abs(ry) > Math.abs(dy) + 1 ||
+      p.slideTime !== undefined ||
+      p.save
+    )
+      continue
+    const time = p.jump?.time ?? 0
+    const lift = p.jump ? p.jump.height * Math.max(0, 1 - (time / (time < 0 ? 0.21 : 0.25)) ** 2) : 0
+    const hit = bodyTime(
+      rx + p.vx * lead,
+      ry + p.vy * lead,
+      b.z,
+      dx / lead - p.vx,
+      dy / lead - p.vy,
+      b.vz,
+      safe,
+      (p.physique?.height ?? 180) / 100,
+      lift,
+    )
+    if (hit < safe) safe = hit
+  }
+  if (safe < lead) {
+    ball.x = b.x + (dx * safe) / lead
+    ball.y = b.y + (dy * safe) / lead
+    ball.z = mix(b.z, ball.z, safe / lead)
+  }
 }
 
 /** Per-view pose sampler. World coordinates stay fixed, even for the away camera.
@@ -411,6 +463,7 @@ export function createArcadeMotion() {
         ball.y = mix(before.y, ball.y, k)
         ball.z = mix(before.z, ball.z, k)
       }
+      if (game.owner < 0 && game.flight > 4) limitFlight(game, actors, ball, timing.offset)
       ball.x = clamp(ball.x, 0, 105)
       ball.y = clamp(ball.y, 0, 68)
     }
