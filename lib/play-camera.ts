@@ -29,9 +29,11 @@ export function createPlayCamera() {
     mode: 'tv' | 'close',
     dt: number,
     landing?: { x: number; y: number },
+    preview?: { x: number; y: number },
   ): CameraRig => {
     const b = frame.ball
-    const p = landing ?? frame.actors[frame.active] ?? b
+    const aiming = !!preview && !landing
+    const p = landing ?? preview ?? frame.actors[frame.active] ?? b
     // Track the carrier's centre while dribbling. The ball alternates between
     // feet every stride, which would otherwise rock the camera at running pace.
     const carrier = frame.event.type === 'chance' ? frame.actors[frame.source] : undefined
@@ -54,17 +56,19 @@ export function createPlayCamera() {
 
     // Frame by metres, not by a fixed vertical FOV. A portrait screen still
     // shows the next passing lane. Widen gently when control jumps to a receiver.
-    const base = limit(22 + (ratio - 0.7) * 17, 19, 49) / (1 + 0.45 * zoom)
+    // Leave room either side for the passing triangle on upright phones.
+    const span = Math.max(23.8 + (ratio - 0.7) * 5, limit(22 + (ratio - 0.7) * 17, 19, 49))
+    const base = span / (1 + 0.45 * zoom)
     const dx = p.x - focus.x,
       dy = p.y - focus.y
     // The near touchline is foreshortened. On a cross open the lens early
     // enough for the landing circle and the ball to share the middle of the screen.
-    const incoming = !!landing && dy * sign > 0
+    const incoming = (!!landing || aiming) && dy * sign > 0
     const spread = Math.max(Math.abs(dx), Math.abs(dy) * ratio * (incoming ? 0.83 : 0.54))
     const widen = limit(
       Math.max((spread + 3) / 0.63, (b.z + 1.1) * ratio * 2) / base,
       1,
-      landing ? 1.78 : 1.42,
+      landing ? 1.78 : aiming ? 1.32 : 1.42,
     )
     targetSpace = blend(targetSpace, widen, ease(12))
     space = blend(space, targetSpace, ease(targetSpace > space ? (landing ? 8 : 6) : 2.8))
@@ -81,7 +85,9 @@ export function createPlayCamera() {
     const roomY = Math.min(6, height * 0.275) + Math.min(5, Math.max(0, space - 1.32) * 11)
     // Lead the ball immediately. Ease the framing of the selected player
     // separately so switching to a distant receiver never whips the camera.
-    const reframe = ease(10)
+    // Preview changes can be faster than the thumb release. Ease toward the
+    // marked teammate while the carrier remains the tracking anchor.
+    const reframe = ease(aiming ? 6.5 : 10)
     offsetX = blend(offsetX, limit(bias + dx * 0.4, -roomX, roomX), reframe)
     offsetY = blend(offsetY, limit(dy * (incoming ? 0.56 : 0.36), -roomY, roomY), reframe)
     const aimX = limit(focus.x + leadX + offsetX, margin, 105 - margin)

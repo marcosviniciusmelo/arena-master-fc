@@ -16,6 +16,7 @@ import {
   Plus,
   ShieldCheck,
   SkipForward,
+  RotateCcw,
   Trash2,
   Trophy,
   UserPlus,
@@ -519,7 +520,41 @@ function StageConfirmation({ choice, back }: { choice: EndSelection; back: () =>
   )
 }
 
+function RestartConfirmation({ version, back }: { version: number; back: () => void }) {
+  const { league, act, busy } = useGame()
+  const changed = version !== league.version
+  return (
+    <div className="stack member-confirm">
+      <span className="kicker">{league.name}</span>
+      <h3>Reiniciar campeonato?</h3>
+      <p>As inscrições vão reabrir. Donos, participantes, clubes e configurações serão mantidos.</p>
+      <p>Os elencos voltam à formação original e cada clube começa com {euros(league.budget)}.</p>
+      <p className="danger">
+        Resultados, prêmios, transferências, ofertas e desafios serão apagados. Não é possível desfazer.
+      </p>
+      {league.restartBlocked ? (
+        <p role="status">Aguarde o fim das partidas jogadas para reiniciar.</p>
+      ) : changed ? (
+        <p role="status">A liga mudou. Volte e confira os dados antes de confirmar.</p>
+      ) : (
+        <button
+          type="button"
+          className="secondary full restart-confirm"
+          disabled={busy}
+          onClick={() => void act({ type: 'restart', version })}
+        >
+          <RotateCcw size={17} /> Confirmar reinício
+        </button>
+      )}
+      <button type="button" className="secondary full" disabled={busy} onClick={back}>
+        {changed || league.restartBlocked ? 'Voltar' : 'Cancelar'}
+      </button>
+    </div>
+  )
+}
+
 function Control() {
+  const [restartVersion, chooseRestart] = useState<number>()
   const [ending, chooseEnd] = useState<EndSelection>()
   const { league, act, busy, show, go, state } = useGame()
   const [editing, setEditing] = useState(false)
@@ -531,7 +566,28 @@ function Control() {
   if (editing && editable) return <FormatEditor cancel={() => setEditing(false)} />
   const status = league.status
   if (!owner && !canTransfer) return <p>Você não tem mais acesso à gestão desta liga.</p>
-  if (status === 'finished') return <p>Campeonato encerrado.</p>
+  if (owner && status !== 'lobby' && restartVersion !== undefined)
+    return <RestartConfirmation version={restartVersion} back={() => chooseRestart(undefined)} />
+  const restart = owner && status !== 'lobby' && (
+    <button
+      type="button"
+      className="secondary full restart-league"
+      disabled={busy}
+      onClick={() => chooseRestart(league.version)}
+    >
+      <RotateCcw size={17} /> Reiniciar campeonato
+    </button>
+  )
+  if (status === 'finished')
+    return (
+      <>
+        <div>
+          <h3>{league.name}</h3>
+          <p className="hint">Campeonato encerrado</p>
+        </div>
+        {restart}
+      </>
+    )
   const minimum = league.format === 'groups' ? 4 : 2
   if (ending && owner) return <StageConfirmation choice={ending} back={() => chooseEnd(undefined)} />
   const total =
@@ -661,6 +717,7 @@ function Control() {
           </form>
         </details>
       )}
+      {restart}
       <button className="text-btn" onClick={() => show({ kind: 'rules' })}>
         Regras do jogo
       </button>

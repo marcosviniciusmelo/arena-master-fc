@@ -5,7 +5,7 @@ import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { type NextRequest, NextResponse } from 'next/server'
 import clubData from '../data/clubs.json'
 import type { Action, Club, League, Offer, RequestAction, Round, State, User } from './types'
-import { applyAction, createLeague, GameError, tick, ROUND_MS } from './engine'
+import { applyAction, createLeague, GameError, restartBlocked, tick, ROUND_MS } from './engine'
 import { offerPush } from './push-offer'
 import { receivesDealNotice } from './deal-notices'
 import { advance, fieldTick, liveReport } from './play-room'
@@ -176,6 +176,8 @@ export function visibleLeague(league: League, user: User | null, now = Date.now(
   if (league.status !== 'lobby' && isOwner(league, user?.id) && canEditFormat(league))
     safe.lockedClubIds = [...lockedClubIds(league, clubs)]
   else delete safe.lockedClubIds
+  if (isOwner(league, user?.id) && restartBlocked(league)) safe.restartBlocked = true
+  else delete safe.restartBlocked
   delete safe.duelRooms
   delete safe.duelDueAt
   if (league.duels) safe.duels = club ? league.duels.filter((d) => involved(d, club)) : []

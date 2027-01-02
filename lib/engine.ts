@@ -19,6 +19,7 @@ import {
   canEditFormat,
   DEFAULT_DRAW_PRIZE,
   DEFAULT_WIN_PRIZE,
+  effectiveClubIds,
   lockedClubIds,
   MAX_GROUP_CLUBS,
   minimumClubs,
@@ -492,7 +493,8 @@ function propose(
   check(give.length || want.length, 'Selecione pelo menos um jogador.')
   check((give.length || money > 0) && (want.length || money < 0), 'Os dois clubes precisam receber algo.')
   const offer: Offer = {
-    id: 'o' + (league.offers.length + 1),
+    // An old push or confirmation must never refer to a new offer.
+    id: (league.season ? 's' + league.season + '-o' : 'o') + (league.offers.length + 1),
     from: team.clubId,
     to,
     give: [...give],
@@ -608,6 +610,52 @@ function manageMembership(league: League, action: MembershipAction, clubs: Club[
   league.coOwners = league.coOwners?.filter((m) => m.id !== id) ?? []
 }
 
+// The private duel rooms are not sent to other owners. Share only the fact that
+// someone is on the pitch. Unaccepted invites and simulated games can be reset.
+export function restartBlocked(league: League) {
+  return !!(
+    (league.live && league.plays && Object.keys(league.plays).length) ||
+    league.duels?.some((duel) => duel.status === 'playing')
+  )
+}
+
+function restartLeague(league: League, user: User, version: number, clubs: Club[]): League {
+  check(isOwner(league, user.id), 'Só os donos podem reiniciar o campeonato.', 403)
+  check(league.status !== 'lobby', 'O campeonato ainda não começou.', 409)
+  check(version === league.version, 'O campeonato mudou. Confira antes de reiniciar.', 409)
+  check(!restartBlocked(league), 'Aguarde o fim das partidas jogadas para reiniciar.', 409)
+
+  // Keep identity, permissions and settings only. Never copy a previous season's
+  // fixtures, player ownership, awards, auctions or controller state into the lobby.
+  const lobby: League = {
+    id: league.id,
+    name: league.name,
+    createdAt: league.createdAt,
+    ownerId: league.ownerId,
+    ...(league.coOwners && { coOwners: structuredClone(league.coOwners) }),
+    ...(league.removedManagerIds && { removedManagerIds: league.removedManagerIds.slice() }),
+    ...(league.format && { format: league.format }),
+    ...(league.format === 'points' && { winPrize: league.winPrize, drawPrize: league.drawPrize }),
+    budget: league.budget,
+    windowHours: league.windowHours,
+    ...(league.bidMinutes !== undefined && { bidMinutes: league.bidMinutes }),
+    season: (league.season ?? 1) + 1,
+    version: league.version + 1,
+    // Store.replace compares both revision counters to reject racing game commands.
+    ...(league.playRevision !== undefined && { playRevision: league.playRevision }),
+    status: 'lobby',
+    deadline: null,
+    teams: [],
+    rounds: [],
+    offers: [],
+  }
+  configureClubs(lobby, effectiveClubIds(league, clubs), clubs)
+  for (const team of league.teams) {
+    if (hasManager(team)) registerTeam(lobby, team.manager, team.clubId, clubs)
+  }
+  return lobby
+}
+
 export function applyAction(
   league: League,
   action: Action,
@@ -619,6 +667,7 @@ export function applyAction(
   checkUser(user)
   check(action && typeof action.type === 'string', 'Ação inválida.')
   check(league.deadline === null || now < league.deadline, 'O prazo terminou. Atualize o campeonato.', 409)
+  if (action.type === 'restart') return restartLeague(league, user, action.version, clubs)
   const next = structuredClone(league)
   next.version++
   const team = next.teams.find((t) => t.manager.id === user.id)

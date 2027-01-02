@@ -402,7 +402,7 @@ export function Competition() {
           <Tabs options={options} value={view} change={(v) => go('league', v)} />
         )}
         <div className="row">
-          {(isOwner(league, state.user?.id) || state.user?.admin) && league.status !== 'finished' && (
+          {(isOwner(league, state.user?.id) || (state.user?.admin && league.status !== 'finished')) && (
             <button className="secondary" onClick={() => show({ kind: 'control' })}>
               <Settings2 size={17} />
               Gerenciar liga

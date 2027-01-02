@@ -134,7 +134,8 @@ export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanEleme
     if (budget.sample(dt)) setBuffer()
     kits ??= uniforms(...game.teams)
     const { frame, minute } = motion(game, side, dt)
-    const rig = follow(frame, side, camera.aspect, mode, dt, game.aerial)
+    const candidate = watch ? undefined : frame.actors[recipient]
+    const rig = follow(frame, side, camera.aspect, mode, dt, game.aerial, candidate)
     if (Math.abs(camera.fov - rig.fov) > 0.012) {
       camera.fov = rig.fov
       camera.updateProjectionMatrix()
@@ -146,7 +147,6 @@ export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanEleme
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
     const a = game.aerial
-    const candidate = frame.actors[recipient]
     target.visible = (!!a || !!candidate) && !watch
     if (a && !watch) {
       target.position.set(a.x, 0.031, a.y)

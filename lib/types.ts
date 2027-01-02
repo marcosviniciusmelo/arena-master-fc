@@ -113,6 +113,8 @@ export type League = {
   allowedClubIds?: string[]
   fillAI?: boolean
   lockedClubIds?: string[] // owner-only projection for edits before kickoff
+  season?: number // Starts at 1 for leagues without a recorded restart.
+  restartBlocked?: boolean // Owner-only projection, never persisted.
   groups?: string[][]
   id: string
   name: string
@@ -152,6 +154,7 @@ export type Action =
   | { type: 'addOwner'; manager: Manager }
   | { type: 'removeParticipant' | 'removeOwner'; userId: string }
   | { type: 'leave' | 'start' | 'close' | 'closeMarket' | 'startGames' | 'reopen' }
+  | { type: 'restart'; version: number }
   | { type: 'endStage'; scope: 'round' | 'stage'; after: 'wait' | 'play'; round: number; version: number }
   | { type: 'lineup'; players: string[]; formation?: string; style?: Style }
   | {

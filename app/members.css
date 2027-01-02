@@ -156,3 +156,14 @@
     font-size: 11px;
   }
 }
+
+.secondary.restart-league,
+.secondary.restart-confirm {
+  color: #ff9b9d;
+  border-color: #ff85944a;
+  min-height: 46px;
+}
+.secondary.restart-confirm {
+  color: #25070f;
+  background: #ff9198;
+}

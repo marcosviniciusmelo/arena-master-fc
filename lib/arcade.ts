@@ -1,3 +1,4 @@
+import { planAttack, type AttackPlan } from './off-ball'
 import type { Match, MatchEvent, MatchSide, Player, Style } from './types'
 import { diveAt, intercept, tuckedBall, type KeeperAction } from './goalkeeping'
 import { strideLength, touchDistance, cutTouch } from './locomotion'
@@ -53,6 +54,8 @@ export type Arcade = {
   restart: number
   score: [number, number]
   events: MatchEvent[]
+  attackPlan?: AttackPlan
+  giveGo?: { index: number; receiver: number; until: number }
   cut?: { at: number; side: number }
   // A one-touch request is valid for the intended receiver only.
   firstTouch?: { receiver: number; until: number; pad: Pad }
@@ -119,6 +122,8 @@ export function substituteRunner(
     delete game.cut
     carry(game, p)
   }
+  delete game.attackPlan
+  delete game.giveGo
   delete game.firstTouch
 }
 
@@ -234,6 +239,10 @@ function record(g: Arcade, i: number, type: MatchEvent['type'], target?: number)
 }
 
 function take(g: Arcade, i: number) {
+  if (g.receiver !== i || g.possession !== g.players[i].side) {
+    delete g.attackPlan
+    delete g.giveGo
+  }
   const p = g.players[i]
   if (g.possession !== p.side) g.switchLock[g.possession] = 0
   g.possession = p.side
@@ -278,6 +287,8 @@ function resetMotion(p: Runner) {
 }
 
 function kickOff(g: Arcade, side: Side) {
+  delete g.attackPlan
+  delete g.giveGo
   delete g.firstTouch
   g.restart = 0
   g.anticipation = 0
@@ -377,7 +388,7 @@ function approach(p: Runner, x: number, y: number, speed: number, watch: Point) 
 
 // Keep the base formation but open different options as possession develops.
 // Coordinates are in the team's direction of play until the last step.
-function support(g: Arcade, p: Runner) {
+function support(g: Arcade, p: Runner, i: number) {
   const s = p.side,
     dir = sign(s),
     b = g.ball
@@ -402,32 +413,37 @@ function support(g: Arcade, p: Runner) {
   let y = 34 + p.lane * width + (b.y - 34) * 0.24 + drift
   let speed = own && style === 'counter' ? 6.55 : 5.25
   const owner = g.players[g.owner]
-  if (own && owner && owner.depth >= 0) {
-    const bx = progress * 105
-    const advancing = clamp((b.vx * dir) / 5)
-    const channel = Math.sign(p.lane || 34 - b.y || dir)
-    const forward = p.depth >= 0.85
-    const wide = Math.abs(b.y - 34) > 11
-    if (forward && wide && bx > 70) {
-      // Attack separate posts when a winger is in crossing position.
-      const far = p.lane * (b.y - 34) < 0
-      x = Math.min(98, Math.max(x, bx + (far ? 6 : 10)))
-      y = 34 + (far ? -5 : 3) * Math.sign(b.y - 34)
-      speed = 6.85
-    } else if (forward && advancing > 0) {
-      x += advancing * (p.lane === 0 ? 6 : 4)
-      y -= channel * advancing * clamp((bx - 42) / 35) * Math.min(6, Math.abs(p.lane))
-      speed += advancing * 1.15
-    } else if (p.depth > 0.2 && Math.abs(y - b.y) < 12 && Math.abs(x - bx) < 17) {
-      // A nearby midfielder offers a diagonal return instead of running
-      // immediately behind the carrier.
-      x += (bx - 7 - x) * 0.56
-      y += (b.y + channel * 8 - y) * 0.66
+  if (own && g.attackPlan) {
+    const plan = g.attackPlan
+    let assigned = false
+    for (const run of plan.runs) {
+      if (run.index !== i) continue
+      assigned = true
+      x = s ? 105 - run.x : run.x
+      y = run.y
+      const bursting =
+        run.role === 'deep' || run.role === 'return' || run.role === 'near' || run.role === 'far'
+      speed = (bursting ? 7.4 : run.role === 'short' ? 6.15 : 6.8) * (0.84 + 0.16 * p.stamina)
+      break
     }
-    const gap = distance(p, owner)
-    if (gap < 7) {
-      x += dir * (p.x - owner.x) * clamp((7 - gap) / 4)
-      y += (p.y - owner.y + channel * 1.8) * clamp((7 - gap) / 4)
+    const anchor = g.players[plan.anchor]
+    if (!assigned) {
+      // Keep width on the weak side. Leave the reserved receiving lanes
+      // to the runners rather than crowding the same post or cutback.
+      if (p.depth > 0 && Math.abs(p.lane) > 14 && p.lane * (anchor.y - 34) < 0) y = 34 + p.lane * 1.1
+      for (const run of plan.runs) {
+        const dx = x - (s ? 105 - run.x : run.x),
+          dy = y - run.y
+        if (Math.abs(dx) > 6 || Math.abs(dy) > 6) continue
+        const side = Math.sign(dy) || Math.sign(p.lane) || dir
+        y += side * (6 - Math.abs(dy)) * (1 - Math.abs(dx) / 6)
+      }
+    }
+    const gap = distance(p, anchor)
+    if (gap < 5 && !assigned) {
+      const drift = clamp((5 - gap) / 3)
+      x += dir * (p.x - anchor.x) * drift
+      y += (p.y - anchor.y + Math.sign(p.lane || dir) * 2) * drift
     }
   } else if (!own && p.depth < 0.55) {
     // Cover goal-side of the most dangerous runner in this lane. Predict a
@@ -630,6 +646,8 @@ export function intendedReceiver(g: Arcade, side: Side, pad: Pad) {
 }
 
 function launch(g: Arcade, p: Runner, x: number, y: number, speed: number, vz: number) {
+  delete g.giveGo
+  delete g.attackPlan
   const b = g.ball
   const angle = Math.atan2(x - p.x, y - p.y)
   p.heading = angle
@@ -716,6 +734,10 @@ function pass(g: Arcade, p: Runner, pad: Pad | null) {
   const y = clamp(q.y + q.vy * lead, 1, 67)
   if ((g.events.at(-1)?.minute ?? -10) + 4 <= minute(g)) record(g, g.owner, d > 24 ? 'through' : 'pass', i)
   launch(g, p, x, y, pace, 0)
+  // The passer keeps moving for a short one-two. Don't drag a central
+  // defender out of shape or start a run on a long ball.
+  if (p.depth > 0 && d <= 18 && (q.x - p.x) * sign(p.side) > -10 && Math.abs(goal(p.side) - p.x) > 10)
+    g.giveGo = { index: g.kicker, receiver: i, until: g.tick + 43 }
 }
 
 function shoot(g: Arcade, p: Runner, pad: Pad | null) {
@@ -911,6 +933,8 @@ function redirect(
   b.vx = speed * Math.sin(angle)
   b.vy = speed * Math.cos(angle)
   b.vz = vz
+  delete g.giveGo
+  delete g.attackPlan
   g.kicker = i
   g.lastTouchId = p.id
   g.possession = p.side
@@ -1324,6 +1348,10 @@ export function stepArcade(g: Arcade, inputs: [Pad | null, Pad | null]): void {
     !g.aerial && !g.shooting && (g.flight > 31 || (g.receiver < 0 && g.owner < 0))
       ? nearest(g, s, rebound ?? b)
       : g.receiver
+  if (g.giveGo && g.tick > g.giveGo.until) delete g.giveGo
+  const plan = planAttack(g)
+  if (plan) g.attackPlan = plan
+  else if (g.attackPlan) delete g.attackPlan
   for (let i = 0; i < 22; i++) {
     const p = g.players[i]
     p.kick = Math.max(0, p.kick - 0.12)
@@ -1393,7 +1421,7 @@ export function stepArcade(g: Arcade, inputs: [Pad | null, Pad | null]): void {
     } else if (p.kick > 0.62) {
       // Follow the kick through before breaking into the next run.
       advance(p, 0, 0, 0)
-    } else support(g, p)
+    } else support(g, p, i)
   }
   if (g.owner >= 0) {
     g.held++

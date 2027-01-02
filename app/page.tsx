@@ -176,7 +176,7 @@ function Topbar() {
       : next.stage === 'final'
         ? 'Final'
         : 'Mata-mata'
-  const manages = isOwner(league, state.user?.id) && league.status !== 'finished'
+  const manages = isOwner(league, state.user?.id)
   return (
     <div className="topbar row between">
       <div className="row">
@@ -364,6 +364,14 @@ export default function Page() {
       previous.current = state
       return
     }
+    if ((current.season ?? 1) !== (prior.league.season ?? 1)) {
+      previous.current = state
+      launched.current = ''
+      setNotification(null)
+      go('home')
+      toast('Campeonato reiniciado. Inscrições abertas.')
+      return
+    }
     // Wait until the other dialog closes to preserve any offer being drafted or replay in progress.
     if (modal || preview) return
     previous.current = state
@@ -435,7 +443,11 @@ export default function Page() {
   const act: Game['act'] = async (action, s) => {
     const ok = await load(id, action)
     if (ok) {
-      if (['create', 'demo', 'logout', 'join', 'switch', 'leave', 'start', 'reopen'].includes(action.type))
+      if (
+        ['create', 'demo', 'logout', 'join', 'switch', 'leave', 'restart', 'start', 'reopen'].includes(
+          action.type,
+        )
+      )
         go('home')
       else if (action.type === 'close' || action.type === 'startGames') go('live')
       else if (action.type === 'offer') go('market', action.direct ? 'history' : 'offers')
@@ -511,7 +523,7 @@ export default function Page() {
   return (
     <Context.Provider value={ctx}>
       {(league || state.user) && <Header view={view} />}
-      <main className="container" key={(id || '') + '/' + view}>
+      <main className="container" key={[id, league?.season ?? 1, view].join('/')}>
         <span key={tab + ':' + focus} className="arena-transition" aria-hidden="true" />
         {league && !(view === 'live' && league.live) && <Topbar />}
         {mine && <DuelBanner modal={modal} launched={launched} />}

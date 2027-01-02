@@ -746,7 +746,7 @@ export function createPitchRenderer(c: Ink, side: Side) {
       order.push(i)
     })
     const sel = game.selected[side]
-    const active = poses[sel] ?? ball
+    const active = poses[recipient] ?? poses[sel] ?? ball
     const sign = side ? -1 : 1
     const ratio = w / h
     const portrait = ratio < 1.06

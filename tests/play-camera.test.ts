@@ -190,3 +190,27 @@ test('a câmera acompanha o arco e mantém a disputa à vista antes do cabeceio'
         }
       }
 })
+
+test('ao mirar no celular o receptor e a bola ficam no quadro sem arrancar a câmera', () => {
+  for (const side of sides)
+    for (const aspect of [0.59, 0.7, 0.85]) {
+      const follow = createPlayCamera()
+      const f = frame(52.5, 34)
+      f.event.type = 'chance'
+      const dir = side ? -1 : 1
+      const runner = { x: 52.5 + dir * 15, y: 34 + dir * 6 }
+      const before = follow(f, side, aspect, 'tv', 1 / 60)
+      const first = follow(f, side, aspect, 'tv', 1 / 60, undefined, runner)
+      assert.ok(Math.abs(before.aim[0] - first.aim[0]) < 0.3)
+      assert.ok(Math.abs(before.fov - first.fov) < 0.6)
+      let rig = first
+      for (let n = 0; n < 28; n++) rig = follow(f, side, aspect, 'tv', 1 / 60, undefined, runner)
+      const projectPoint = project(rig, aspect)
+      const ball = projectPoint(f.ball.x, f.ball.y, 0.12),
+        target = projectPoint(runner.x, runner.y, 0)
+      assert.ok(Math.abs(ball.x) < 0.65 && Math.abs(ball.y) < 0.65)
+      assert.ok(target.x > 0 && target.x < 0.98 && Math.abs(target.y) < 0.95)
+      const opposite = follow(f, side, aspect, 'tv', 1 / 60, undefined, { x: 52.5 - dir * 15, y: 29 })
+      assert.ok(Math.abs(opposite.aim[0] - rig.aim[0]) < 0.4)
+    }
+})
