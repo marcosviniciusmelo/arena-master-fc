@@ -1,5 +1,5 @@
 'use client'
-import { hasManager } from '@/lib/ownership'
+import { canTrade } from '@/lib/ownership'
 import { useState } from 'react'
 import { ArrowLeftRight, Check, ChevronDown, ChevronRight, Gavel, Plus, Send, X } from 'lucide-react'
 import {
@@ -25,7 +25,7 @@ import type { Offer, Team } from '@/lib/types'
 import type { Modal } from './common'
 import { PlayerCard } from './home'
 import { fromMillions, millions } from '@/lib/money'
-import { BidClock, useBidding, lot, leading } from './bidding'
+import { DealSummary, BidClock, useBidding, lot, leading } from './bidding'
 
 const statuses = {
   pending: 'Pendente',
@@ -35,50 +35,6 @@ const statuses = {
   countered: 'Contraproposta',
   accepted: 'Aceita',
   outbid: 'Superada',
-}
-function Terms({
-  ids,
-  money,
-  id,
-  label,
-  requested,
-}: {
-  ids: string[]
-  money: number
-  id: string
-  label?: string
-  requested?: boolean
-}) {
-  const { show } = useGame()
-  return (
-    <div className="terms">
-      <ClubLink id={id} className="row trade-club">
-        <Crest id={id} size={25} />
-        <b>{label || (requested ? 'Pede ao ' + club[id].name : club[id].name + ' oferece')}</b>
-      </ClubLink>
-      {ids.map((pid) => (
-        <button
-          className="row"
-          key={pid}
-          type="button"
-          disabled={!!label}
-          onClick={() => show({ kind: 'player', id: pid })}
-        >
-          <BadgePortrait p={players[pid]} clubId={id} link={!label} />
-          <span className="grow">{players[pid].name}</span>
-          <small>
-            {players[pid].position} · #{players[pid].number}
-          </small>
-        </button>
-      ))}
-      {money > 0 && (
-        <strong className="lime">
-          {ids.length ? ' + ' : ''}
-          {euros(money)}
-        </strong>
-      )}
-    </div>
-  )
 }
 function Trade({ offer: o, leader = false }: { offer: Offer; leader?: boolean }) {
   const { mine, act, show, busy } = useGame()
@@ -101,27 +57,34 @@ function Trade({ offer: o, leader = false }: { offer: Offer; leader?: boolean })
       data-offer={o.id}
       data-needs-reply={(incoming && active) || undefined}
     >
-      <div className="row between">
-        <b>{incoming && active ? 'Para o seu clube' : direction}</b>
+      <div className="row between deal-status">
+        <b>
+          {o.status === 'accepted'
+            ? 'Transferência concluída'
+            : incoming && active
+              ? 'Para o seu clube'
+              : direction}
+        </b>
         <span className={active ? 'lime' : 'muted'}>
-          {incoming && active
-            ? canAccept
-              ? 'Sua vez de responder'
-              : 'Em leilão'
-            : active && canAccept
-              ? 'Aguardando resposta'
-              : active && o.bidId
-                ? mineOffered
-                  ? 'Você lidera'
-                  : 'Melhor lance'
-                : statuses[o.status]}
+          {o.status === 'accepted'
+            ? date(new Date(o.updatedAt ?? o.createdAt))
+            : incoming && active
+              ? canAccept
+                ? 'Sua vez de responder'
+                : 'Em leilão'
+              : active && canAccept
+                ? 'Aguardando resposta'
+                : active && o.bidId
+                  ? mineOffered
+                    ? 'Você lidera'
+                    : 'Melhor lance'
+                  : statuses[o.status]}
         </span>
       </div>
-      <Terms id={o.from} ids={o.give} money={o.money} />
-      <Terms id={o.to} ids={o.want} money={-o.money} requested />
+      <DealSummary offer={o} />
       {item && o.give.length > 0 && o.want.length > 0 && (
         <div className="bid-total row between">
-          <small>Valor para {club[item.seller].code}</small>
+          <small>Lance total · {club[item.seller].code}</small>
           <b>{euros(item.value)}</b>
         </div>
       )}
@@ -131,8 +94,12 @@ function Trade({ offer: o, leader = false }: { offer: Offer; leader?: boolean })
           label={incoming ? 'Pode aceitar em' : !canSend ? 'Aceite em' : 'Tempo para cobrir'}
         />
       )}
-      {confirm && incoming && active && (
-        <p className="hint">Ao confirmar, os jogadores e o dinheiro mudam de clube imediatamente.</p>
+      {confirm && incoming && active && mine && (
+        <div className="deal-check" role="status">
+          <small>
+            Seu caixa após a transferência <b>{euros(mine.cash + o.money)}</b>
+          </small>
+        </div>
       )}
       {active && (incoming || mineOffered || canBid) && (
         <div className="row wrap">
@@ -230,16 +197,16 @@ export function Market() {
   const leaders = leading(league.offers)
   const activeCount = league.offers.filter((o) => o.status === 'pending').length
   const involved = (o: Offer) => o.to === mine?.clubId || o.from === mine?.clubId
-  const filterMine = personal && mine && !history
+  const filterMine = personal && mine
   const rank = (o: Offer) => (o.status !== 'pending' ? 0 : o.to === mine?.clubId ? 2 : 1)
-  const offers = league.offers
-    .filter((o) => (history ? o.status === 'accepted' : !filterMine || involved(o)))
-    .reverse()
-    .sort((a, b) => rank(b) - rank(a))
+  const inTab = league.offers.filter((o) => history === (o.status === 'accepted'))
+  const offers = inTab
+    .filter((o) => !filterMine || involved(o))
+    .sort((a, b) => rank(b) - rank(a) || (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt))
   const { canSend, canPropose } = useBidding()
   const pending = offers.filter((o) => o.status === 'pending')
   const previous = offers.filter((o) => o.status !== 'pending')
-  const separate = !history && pending.length > 0 && previous.length > 0
+  const separate = !history && previous.length > 0
   return (
     <div className="stack">
       <div className="row between wrap">
@@ -274,10 +241,10 @@ export function Market() {
       )}
       {tab === 'offers' || history ? (
         <>
-          {!history && league.offers.length > 0 && (
+          {inTab.length > 0 && (
             <div className="row between wrap bid-heading">
-              <h2>{filterMine ? 'Meu clube' : 'Propostas da liga'}</h2>
-              {mine && league.offers.some((o) => !involved(o)) && (
+              <h2>{filterMine ? 'Meu clube' : history ? 'Transferências' : 'Propostas da liga'}</h2>
+              {mine && (personal || inTab.some((o) => !involved(o))) && (
                 <button className="text-btn" aria-pressed={personal} onClick={() => setPersonal(!personal)}>
                   {filterMine ? 'Ver todas' : 'Só meu clube'}
                 </button>
@@ -286,6 +253,7 @@ export function Market() {
           )}
           {offers.length ? (
             <>
+              {separate && !pending.length && <small>Nenhuma proposta pendente.</small>}
               <div className="two-grid">
                 {(separate ? pending : offers).map((o) => (
                   <Trade
@@ -309,10 +277,12 @@ export function Market() {
           ) : (
             <Empty>
               {history
-                ? 'Nenhuma transferência concluída.'
+                ? filterMine
+                  ? 'Seu clube ainda não concluiu transferências.'
+                  : 'Nenhuma transferência concluída.'
                 : filterMine
                   ? 'Seu clube ainda não tem propostas.'
-                  : 'Ainda não há propostas na liga.'}
+                  : 'Nenhuma proposta pendente.'}
             </Empty>
           )}
         </>
@@ -451,7 +421,7 @@ export function PlayerInfo({ id }: { id: string }) {
         <button className="primary full" onClick={() => show({ kind: 'offer', bid: best })}>
           <Gavel size={17} /> Cobrir oferta
         </button>
-      ) : best ? null : canPropose && hasManager(team) ? (
+      ) : best ? null : canPropose && canTrade(team) ? (
         <button
           className="primary full"
           onClick={() =>
@@ -489,7 +459,12 @@ function Picker({
   const list = roster(team).filter((p) => normalize(p.name).includes(normalize(query)))
   return (
     <div className="picker">
-      <button className="row between full" aria-expanded={open} onClick={() => toggle(!open)}>
+      <button
+        className="row between full"
+        aria-label={label + ' (' + value.length + '/3)'}
+        aria-expanded={open}
+        onClick={() => toggle(!open)}
+      >
         <ClubLink id={team.clubId} inline>
           <Crest id={team.clubId} size={24} />
         </ClubLink>
@@ -498,17 +473,24 @@ function Picker({
         </b>
         <ChevronDown size={18} />
       </button>
-      {open && value.length > 0 && (
-        <div className="row wrap">
+      {value.length > 0 && (
+        <div className="deal-selected">
           {value.map((id) => (
             <button
-              className="tag"
+              className="deal-player"
+              type="button"
               key={id}
               aria-label={'Remover ' + players[id].name}
               onClick={() => set(value.filter((k) => k !== id))}
             >
               <BadgePortrait p={players[id]} clubId={team.clubId} />
-              {players[id].shortName} <X size={13} />
+              <span>
+                <b>{players[id].name}</b>
+                <small>
+                  {players[id].position} · Mercado {euros(players[id].value)}
+                </small>
+              </span>
+              <X size={16} />
             </button>
           ))}
         </div>
@@ -602,7 +584,7 @@ function BidForm({ bid }: { bid: Offer }) {
             <span className="grow">
               <b>{players[id].name}</b>
               <small>
-                {players[id].position} · #{players[id].number}
+                {players[id].position} · Mercado {euros(players[id].value)}
               </small>
             </span>
           </div>
@@ -614,7 +596,7 @@ function BidForm({ bid }: { bid: Offer }) {
       </div>
       <div>
         <div className="row between wrap">
-          <label htmlFor="offer-money">Pagar em milhões</label>
+          <label htmlFor="offer-money">Pagar ao {club[seller].code}</label>
           <small>
             Caixa <b>{euros(mine.cash)}</b>
           </small>
@@ -635,26 +617,20 @@ function BidForm({ bid }: { bid: Offer }) {
         </div>
       </div>
       <Picker team={mine} value={send} set={select} label="Incluir jogadores" open={picker} toggle={toggle} />
-      {send.length > 0 && !picker && (
-        <div className="row wrap bid-players">
-          {send.map((id) => (
-            <button
-              key={id}
-              className="row"
-              onClick={() => select(send.filter((p) => p !== id))}
-              aria-label={'Remover ' + players[id].name}
-            >
-              <BadgePortrait p={players[id]} clubId={mine.clubId} />
-              {players[id].shortName} · {euros(players[id].value)}
-              <X size={14} />
-            </button>
-          ))}
-        </div>
-      )}
       <div className="bid-total row between" aria-live="polite">
         <b>Seu lance</b>
         <strong className={problem ? 'muted' : 'lime'}>{money === null ? '—' : euros(total)}</strong>
       </div>
+      {!problem && !picker && money !== null && money > 0 && (
+        <small className="row between wrap">
+          Seu caixa após a transferência <b>{euros(mine.cash - money)}</b>
+        </small>
+      )}
+      {assets > 0 && money !== null && (
+        <small className="deal-split">
+          {euros(assets)} em jogadores + {euros(money)} em dinheiro
+        </small>
+      )}
       {problem && (
         <small role="alert" id="offer-error" className="danger">
           {problem}
@@ -686,7 +662,7 @@ export function OfferForm({ modal }: { modal: Extract<Modal, { kind: 'offer' }> 
 function ProposalForm({ modal }: { modal: Extract<Modal, { kind: 'offer' }> }) {
   const { league, mine, busy, act } = useGame()
   const { target, give, want, counter: o } = modal
-  const other = league.teams.filter((t) => t.clubId !== mine?.clubId && hasManager(t))
+  const other = league.teams.filter((t) => t.clubId !== mine?.clubId && canTrade(t))
   const [to, setTo] = useState(o?.from ?? target ?? other[0]?.clubId)
   const [send, setSend] = useState<string[]>(o?.want ?? (give ? [give] : []))
   const [get, setGet] = useState<string[]>(o?.give ?? (want ? [want] : []))
@@ -769,20 +745,12 @@ function ProposalForm({ modal }: { modal: Extract<Modal, { kind: 'offer' }> }) {
           </select>
         </span>
       </label>
-      <div className="row between">
-        <small>
-          Seu caixa <b>{euros(mine.cash)}</b>
-        </small>
-        <small>
-          Caixa do {club[to].code} <b>{euros(them.cash)}</b>
-        </small>
-      </div>
       <Picker
         key={to}
         team={them}
         value={get}
         set={setGet}
-        label="Jogadores a receber"
+        label="Você recebe"
         open={picker === 'get'}
         toggle={(open) => setPicker(open ? 'get' : null)}
       />
@@ -790,12 +758,18 @@ function ProposalForm({ modal }: { modal: Extract<Modal, { kind: 'offer' }> }) {
         team={mine}
         value={send}
         set={setSend}
-        label="Jogadores a oferecer"
+        label="Você envia"
         open={picker === 'send'}
         toggle={(open) => setPicker(open ? 'send' : null)}
       />
       <div>
-        <label htmlFor="offer-money">Valor em milhões de euros</label>
+        <div className="row between wrap">
+          <label htmlFor="offer-money">Valor em dinheiro</label>
+          <small>
+            {mode === 'give' ? 'Seu caixa' : 'Caixa do ' + club[to].code}{' '}
+            <b>{euros(mode === 'give' ? mine.cash : them.cash)}</b>
+          </small>
+        </div>
         <div className="row price">
           <select aria-label="Movimento de dinheiro" value={mode} onChange={(e) => change(e.target.value)}>
             <option value="give">Pagar</option>
@@ -820,10 +794,23 @@ function ProposalForm({ modal }: { modal: Extract<Modal, { kind: 'offer' }> }) {
           </small>
         )}
       </div>
-      {(!picker || !incomplete) && (receives || sends) && (
-        <div className="summary" aria-label="Resumo da proposta" role="group">
-          {receives && <Terms ids={get} money={-money} id={to} label="Você recebe" />}
-          {sends && <Terms ids={send} money={money} id={mine.clubId} label="Você envia" />}
+      {!picker && !incomplete && !problem && (
+        <div className="deal-check" aria-label="Resumo da proposta" role="group">
+          {money ? (
+            <div className="deal-cash">
+              <span>
+                {money > 0 ? 'Você paga ao' : 'Você recebe do'} <ClubLink id={to}>{club[to].code}</ClubLink>
+              </span>
+              <strong>{euros(Math.abs(money))}</strong>
+            </div>
+          ) : (
+            <b>Troca sem dinheiro</b>
+          )}
+          {money !== 0 && (
+            <small>
+              Seu caixa após a transferência <b>{euros(mine.cash - money)}</b>
+            </small>
+          )}
         </div>
       )}
       {competing && canCover && existing && <BidClock offer={existing} />}
@@ -841,9 +828,7 @@ function ProposalForm({ modal }: { modal: Extract<Modal, { kind: 'offer' }> }) {
               : 'Escolha um jogador a receber ou selecione Receber e informe o valor.'}
         </small>
       )}
-      {!incomplete && !problem && !picker && (
-        <small>O aceite fica disponível após {minutes} min sem novos lances.</small>
-      )}
+      {!incomplete && !problem && !picker && <small>Prazo para cobrir a oferta · {minutes} min</small>}
       <button
         className="primary full"
         disabled={busy || !!problem || incomplete}

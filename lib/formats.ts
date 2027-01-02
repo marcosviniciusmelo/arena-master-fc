@@ -1,4 +1,4 @@
-import type { League } from './types'
+import type { League, LeagueFormat } from './types'
 
 export const DEFAULT_WIN_PRIZE = 5_000_000
 export const DEFAULT_DRAW_PRIZE = 2_000_000
@@ -16,6 +16,10 @@ export const GROUP_SIZE = GROUP_PRIZES.length
 export const MAX_GROUP_CLUBS = (STAGES[0].size / GROUP_SPOTS) * GROUP_SIZE
 export const RUNNER_UP = 65_000_000
 export const CHAMPION = 100_000_000
+
+export function minimumClubs(format?: LeagueFormat) {
+  return format === 'groups' ? GROUP_SIZE : 2
+}
 
 // Only brackets already awarded under the old rules keep their original entries.
 // The last group round records both the place prize and the first stage reached.

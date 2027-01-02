@@ -1,12 +1,14 @@
-import { startArcade, stepArcade, type Arcade, type Pad, type Side } from './arcade'
+import { GAME_MS } from './fixture-clock'
+import { DT_MS, MATCH_TICKS, startArcade, stepArcade, type Arcade, type Pad, type Side } from './arcade'
 import type { Match, League, Player } from './types'
 
-export const STEP_MS = 50
-export const LAST_TICK = 6000
+export const STEP_MS = DT_MS
+export const LAST_TICK = MATCH_TICKS
 type Control = { pad: Pad; until: number; device: string }
 export type PlayRoom = {
   revision: number
   game: Arcade
+  playEndsAt?: number
   controls: [Control | null, Control | null]
 }
 
@@ -14,9 +16,20 @@ export function elapsedTick(startsAt: number, now: number) {
   return Math.max(0, Math.min(LAST_TICK, Math.floor((now - startsAt) / STEP_MS)))
 }
 
-export function takeField(match: Match, catalog: Map<string, Player>, seed: number, tick: number): PlayRoom {
+export function fieldTick(room: PlayRoom, startsAt: number, now: number) {
+  const origin = room.playEndsAt !== undefined ? room.playEndsAt - GAME_MS : startsAt
+  return elapsedTick(origin, now)
+}
+
+export function takeField(
+  match: Match,
+  catalog: Map<string, Player>,
+  seed: number,
+  tick: number,
+  // Preserve the exact broadcast minute even on the boundary between physics steps.
+  minute = Math.floor((tick * 90) / LAST_TICK),
+): PlayRoom {
   // Discard the simulator's unrevealed future, including shootouts. Keep everything the crowd has seen.
-  const minute = Math.floor((tick * 90) / LAST_TICK)
   const occurred = (e: { minute: number }) => e.minute > 0 && e.minute <= minute
   const { home, away, homeXI, awayXI } = match
   const kickoff: Match = {
@@ -72,5 +85,8 @@ export function report(game: Arcade) {
 export function liveReport(league: League, home: string, now: number) {
   const room = league.plays?.[home]
   if (!room || !league.live) return
-  return report(advance(structuredClone(room), elapsedTick(league.live.startsAt, now)))
+  return {
+    ...report(advance(structuredClone(room), fieldTick(room, league.live.startsAt, now))),
+    playEndsAt: room.playEndsAt,
+  }
 }

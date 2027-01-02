@@ -1,4 +1,5 @@
 'use client'
+import { ClubSelection } from './club-selection'
 import { useClubFilter } from './club-filter'
 import { PushSettings } from './push-settings'
 import { isOwner } from '@/lib/ownership'
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react'
 import {
   club,
+  clubs,
   euros,
   Sheet,
   Crest,
@@ -34,6 +36,7 @@ import {
 } from './common'
 import { PlayerInfo, OfferForm, IncomingOffers } from './market'
 import { PrintPreview } from './print'
+import { DuelPicker } from './duel-lobby'
 import { PlayGame } from './play-game'
 import { MatchReplay } from './replay'
 import { RoundShowcase } from './broadcast'
@@ -233,8 +236,13 @@ function Signup({ create }: { create: boolean }) {
     [windowHours, hours] = useState('48'),
     [bidMinutes, setBidMinutes] = useState(String(DEFAULT_BID_MINUTES))
   const [clubId, pick] = useState('')
-  const { filters, visible } = useClubFilter()
   const picker = useFormatPicker()
+  const eligible = create ? picker.selection.ids : league.allowedClubIds
+  const { filters, visible } = useClubFilter(eligible)
+  const selected =
+    (!eligible || eligible.includes(clubId)) && (create || !league.teams.some((t) => t.clubId === clubId))
+      ? clubId
+      : ''
   if (!create && league.joinBlocked) return <p>Peça ao dono principal para adicionar você novamente.</p>
   if (!state.user)
     return (
@@ -247,12 +255,13 @@ function Signup({ create }: { create: boolean }) {
       className="stack"
       onSubmit={(e) => {
         e.preventDefault()
-        if (create && picker.error) return
+        if (busy || !selected || (create && picker.invalid)) return
         if (create)
           act(
             {
               type: 'create',
               ...picker.config,
+              allowedClubIds: picker.selection.ids,
               name,
               clubId,
               budget: fromMillions(budget) ?? 0,
@@ -312,6 +321,7 @@ function Signup({ create }: { create: boolean }) {
               ))}
             </select>
           </label>
+          <ClubSelection selection={picker.selection} />
         </>
       ) : (
         <>
@@ -328,8 +338,8 @@ function Signup({ create }: { create: boolean }) {
           )}
         </>
       )}
-      <h3>{clubId ? club[clubId].name : 'Escolha seu clube'}</h3>
-      {filters}
+      <h3>{selected ? club[selected].name : 'Escolha seu clube'}</h3>
+      {eligible?.length !== 0 && filters}
       <div className="chooser">
         {visible.map((c) => {
           const taken = !create && league.teams.find((t) => t.clubId === c.id)
@@ -337,8 +347,8 @@ function Signup({ create }: { create: boolean }) {
             <button
               key={c.id}
               type="button"
-              className={'row ' + (clubId === c.id ? 'selected' : '')}
-              aria-pressed={clubId === c.id}
+              className={'row ' + (selected === c.id ? 'selected' : '')}
+              aria-pressed={selected === c.id}
               onClick={() => (taken ? inspect(c.id) : pick(c.id))}
             >
               <BadgePortrait p={c.players[0]} clubId={c.id} link />
@@ -350,7 +360,7 @@ function Signup({ create }: { create: boolean }) {
           )
         })}
       </div>
-      <button className="primary full" disabled={busy || !clubId || (create && !!picker.error)}>
+      <button className="primary full" disabled={busy || !selected || (create && picker.invalid)}>
         {create ? 'Criar campeonato' : mine ? 'Trocar de clube' : 'Confirmar participação'}{' '}
         <ArrowRight size={17} />
       </button>
@@ -382,8 +392,8 @@ function MarketControls() {
         <p>
           {play
             ? next?.stage === 'final'
-              ? 'A final começa agora e dura 5 minutos.'
-              : 'Serão duas rodadas seguidas de 5 minutos.'
+              ? 'A final começa agora. Simulação de 5 min ou dois tempos de 5 min no modo jogado.'
+              : 'Duas rodadas seguidas. Simulação de 5 min ou dois tempos de 5 min no modo jogado.'
             : 'Os jogos ficam em espera até você iniciar as rodadas ou reabrir o mercado.'}
         </p>
         {isOpen && <small>O mercado e as escalações ficam bloqueados. {pending > 0 && expiry}</small>}
@@ -443,7 +453,8 @@ function Control() {
   if (!owner && !canTransfer) return <p>Você não tem mais acesso à gestão desta liga.</p>
   if (status === 'finished') return <p>Campeonato encerrado.</p>
   const minimum = league.format === 'groups' ? 4 : 2
-  const enough = league.teams.length >= minimum
+  const bots = league.fillAI ? (league.allowedClubIds?.length ?? clubs.length) - league.teams.length : 0
+  const enough = league.teams.length + bots >= minimum
   return (
     <>
       <div>
@@ -473,7 +484,9 @@ function Control() {
           <>
             <p>
               {enough
-                ? 'Ao iniciar, as inscrições terminam, os jogos são sorteados e o mercado abre.'
+                ? bots
+                  ? `A IA assume ${bots} ${bots === 1 ? 'clube livre' : 'clubes livres'}. Ao iniciar, as inscrições terminam e o mercado abre.`
+                  : 'Ao iniciar, as inscrições terminam, os jogos são sorteados e o mercado abre.'
                 : `Convide mais participantes. São necessários pelo menos ${minimum} clubes para começar.`}
             </p>
             <button
@@ -580,6 +593,7 @@ export function Modals({ modal, message }: { modal: Modal; message: string }) {
     )
   if (modal.kind === 'rounds') return <RoundShowcase summary={modal} />
   const titles = {
+    friendly: 'Jogar amistoso',
     leagues: 'Campeonatos',
     join: mine ? 'Trocar de clube' : 'Participar da liga',
     create: 'Criar campeonato',
@@ -611,7 +625,9 @@ export function Modals({ modal, message }: { modal: Modal; message: string }) {
           {message}
         </div>
       )}
-      {modal.kind === 'notifications' ? (
+      {modal.kind === 'friendly' ? (
+        <DuelPicker />
+      ) : modal.kind === 'notifications' ? (
         <Notifications />
       ) : modal.kind === 'inbox' ? (
         <IncomingOffers offerId={modal.offerId} />
@@ -688,7 +704,7 @@ export function Modals({ modal, message }: { modal: Modal; message: string }) {
             <p>
               Ao fim do prazo, os jogos começam automaticamente. O organizador pode fechar o mercado e
               aguardar, reabrir as negociações ou iniciar os jogos antes do prazo. O mercado reabre após duas
-              rodadas de 5 minutos, exceto no fim do torneio.
+              rodadas, exceto no fim do torneio. Simulações duram 5 min. Em campo, cada tempo dura 5 min.
             </p>
             <p>
               A vitória vale 3 pontos e o empate vale 1. Nos desempates, valem saldo de gols, gols marcados,

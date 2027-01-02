@@ -2,13 +2,14 @@
 import { useState } from 'react'
 import { clubs, normalize, SearchBox } from './common'
 
-const countries = [...new Set(clubs.map((c) => c.country))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
-
-export function useClubFilter() {
+export function useClubFilter(allowedClubIds?: string[]) {
+  const options = allowedClubIds ? clubs.filter((c) => allowedClubIds.includes(c.id)) : clubs
+  const countries = [...new Set(options.map((c) => c.country))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
   const [query, search] = useState('')
-  const [country, choose] = useState('')
+  const [selected, choose] = useState('')
+  const country = countries.includes(selected) ? selected : ''
   const term = normalize(query.trim())
-  const visible = clubs.filter(
+  const visible = options.filter(
     (c) =>
       (!country || country === c.country) &&
       (!term || normalize(c.name + ' ' + c.code + ' ' + c.country).includes(term)),
@@ -22,14 +23,14 @@ export function useClubFilter() {
     >
       <SearchBox value={query} onChange={search} placeholder="Buscar clube" />
       <select aria-label="País do clube" value={country} onChange={(e) => choose(e.target.value)}>
-        <option value="">Todos ({clubs.length})</option>
+        <option value="">Todos ({options.length})</option>
         {countries.map((name) => (
           <option key={name} value={name}>
-            {name} ({clubs.filter((c) => c.country === name).length})
+            {name} ({options.filter((c) => c.country === name).length})
           </option>
         ))}
       </select>
-      {!visible.length && (
+      {!!options.length && !visible.length && (
         <div role="status">
           Nenhum clube encontrado.{' '}
           <button

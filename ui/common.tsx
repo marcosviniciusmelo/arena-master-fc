@@ -64,11 +64,12 @@ export { euros }
 export type View = 'home' | 'squad' | 'market' | 'league' | 'clubs' | 'live'
 export type RoundSummary = { kind: 'rounds'; first: number; revealed?: boolean }
 export type Modal =
-  | { kind: 'play'; match: Match; clubId: string; live?: League['live'] }
+  | { kind: 'play'; duelId?: string; match: Match; clubId: string; live?: League['live'] }
   | RoundSummary
   | { kind: 'replay'; match: Match; label: string; back?: RoundSummary; practice?: boolean }
   | {
       kind:
+        | 'friendly'
         | 'profile'
         | 'leagues'
         | 'create'

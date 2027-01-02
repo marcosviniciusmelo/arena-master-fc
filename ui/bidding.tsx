@@ -1,9 +1,9 @@
 'use client'
 import { PushSettings } from './push-settings'
 import { dealNotices } from '@/lib/deal-notices'
-import { hasManager } from '@/lib/ownership'
+import { canTrade } from '@/lib/ownership'
 import { useEffect, useState } from 'react'
-import { Timer, CheckCircle2, Gavel, ChevronRight, Bell, ArrowLeftRight } from 'lucide-react'
+import { ArrowRight, Timer, CheckCircle2, Gavel, ChevronRight, Bell, ArrowLeftRight } from 'lucide-react'
 import { bidDeadline, DEFAULT_BID_MINUTES, lotOf } from '@/lib/auction'
 import type { Offer } from '@/lib/types'
 import { useGame, players, club, euros, ClubLink, Crest, BadgePortrait } from './common'
@@ -49,7 +49,7 @@ export function useBidding(offer?: Offer) {
   const available =
     !offer ||
     (offer.status === 'pending' &&
-      [offer.from, offer.to].every((id) => league.teams.some((t) => t.clubId === id && hasManager(t))))
+      [offer.from, offer.to].every((id) => league.teams.some((t) => t.clubId === id && canTrade(t))))
   const close = available ? (league?.deadline ?? 0) : 0
   const duration = minutes * 60000
   const until = offer?.status === 'pending' ? bidDeadline(league, offer) : 0
@@ -61,7 +61,7 @@ export function useBidding(offer?: Offer) {
     waiting,
     available,
     canSend,
-    canPropose: canSend && !!mine && league.teams.some((t) => t.clubId !== mine.clubId && hasManager(t)),
+    canPropose: canSend && !!mine && league.teams.some((t) => t.clubId !== mine.clubId && canTrade(t)),
     canCover: waiting && canSend,
     canAccept: !!until && !waiting && marketOpen,
   }
@@ -157,31 +157,67 @@ function NoticeTime({ offer }: { offer: Offer }) {
   )
 }
 
-function Received({ id, ids, cash }: { id: string; ids: string[]; cash: number }) {
-  const { show } = useGame()
+function ClubCode({ id }: { id: string }) {
   return (
-    <div className="deal-received">
-      <div className="row">
-        <ClubLink id={id} className="row">
-          <Crest id={id} size={25} />
-          {club[id].name}
-        </ClubLink>
-        <small>recebe</small>
-      </div>
-      <div className="row wrap">
-        {ids.map((pid) => (
-          <button type="button" key={pid} className="row" onClick={() => show({ kind: 'player', id: pid })}>
-            <BadgePortrait p={players[pid]} clubId={id} link />
-            {players[pid].shortName}
+    <ClubLink className="deal-code" id={id}>
+      <Crest id={id} size={18} />
+      {club[id].code}
+    </ClubLink>
+  )
+}
+
+function MovingPlayers({ ids, from, to }: { ids: string[]; from: string; to: string }) {
+  const { show } = useGame()
+  if (!ids.length) return null
+  return (
+    <div className="deal-leg">
+      {ids.map((id) => {
+        const player = players[id]
+        return (
+          <button key={id} type="button" className="deal-player" onClick={() => show({ kind: 'player', id })}>
+            <BadgePortrait p={player} clubId={from} />
+            <span>
+              <b>{player.name}</b>
+              <small>
+                {player.position} · Mercado {euros(player.value)}
+              </small>
+            </span>
+            <ChevronRight size={16} aria-hidden />
           </button>
-        ))}
-        {cash > 0 && (
-          <b className="lime">
-            {ids.length > 0 && '+ '}
-            {euros(cash)}
-          </b>
-        )}
+        )
+      })}
+      <div className="deal-path">
+        <ClubCode id={from} />
+        <ArrowRight size={15} aria-label="para" />
+        <ClubCode id={to} />
       </div>
+    </div>
+  )
+}
+
+// The transfer direction is fixed by the proposal, even if the player has since moved again.
+export function DealSummary({ offer }: { offer: Offer }) {
+  const { from, to, want, give, money, status } = offer
+  const payer = money > 0 ? from : to
+  const recipient = money > 0 ? to : from
+  return (
+    <div className="deal-summary">
+      <MovingPlayers ids={want} from={to} to={from} />
+      <MovingPlayers ids={give} from={from} to={to} />
+      {money !== 0 ? (
+        <div className="deal-cash">
+          <span>
+            <ClubCode id={payer} />
+            {status === 'accepted' ? 'pagou a' : 'paga a'}
+            <ClubCode id={recipient} />
+          </span>
+          <strong>{euros(Math.abs(money))}</strong>
+        </div>
+      ) : (
+        <small className="deal-swap">
+          <ArrowLeftRight size={15} /> Troca sem dinheiro
+        </small>
+      )}
     </div>
   )
 }
@@ -195,8 +231,7 @@ function DealEntry({ offer, unread }: ReturnType<typeof dealNotices>[number]) {
         </strong>
         <NoticeTime offer={offer} />
       </div>
-      <Received id={offer.from} ids={offer.want} cash={-offer.money} />
-      <Received id={offer.to} ids={offer.give} cash={offer.money} />
+      <DealSummary offer={offer} />
     </article>
   )
 }
@@ -274,7 +309,7 @@ export function OfferReminder() {
         ' · ' +
         firstPlayer.shortName +
         (ids.length > 1 ? ' + ' + (ids.length - 1) : '') +
-        (first.money ? ' · ' + euros(Math.abs(first.money)) : '')
+        (first.money ? (first.money > 0 ? ' · + ' : ' · − ') + euros(Math.abs(first.money)) : ' · Troca')
       : codes.length === 1
         ? club[first.from].name
         : codes.join(' · ')

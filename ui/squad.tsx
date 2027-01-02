@@ -1,5 +1,5 @@
 'use client'
-import { hasManager } from '@/lib/ownership'
+import { canTrade } from '@/lib/ownership'
 import { useState } from 'react'
 import {
   ArrowLeftRight,
@@ -473,7 +473,7 @@ export function Squad() {
           </div>
           <Print team={valid ? preview : team} />
         </div>
-        {!own && mine && hasManager(team) && canSend && (
+        {!own && mine && canTrade(team) && canSend && (
           <button className="primary" onClick={() => show({ kind: 'offer', target: team.clubId })}>
             <ArrowLeftRight size={17} />
             Negociar

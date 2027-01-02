@@ -7,3 +7,7 @@ export function isOwner(league: Pick<League, 'ownerId' | 'coOwners'>, userId?: s
 export function hasManager(team: Team) {
   return !!team.manager.id
 }
+
+export function canTrade(team: Team) {
+  return hasManager(team) || !!team.ai
+}

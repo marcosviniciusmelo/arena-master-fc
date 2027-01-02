@@ -19,7 +19,26 @@ const keys: Record<string, Control> = {
   ShiftLeft: 'run',
   ShiftRight: 'run',
 }
-const chargeMs = 700
+type Trigger = 'pass' | 'strike'
+const chargeMs = { pass: 540, strike: 680 }
+const tapMs = 90
+const tapPower = { pass: 0.25, strike: 0.33 }
+const swipeId = (id: number) => 'slide-' + id
+const chargeStyle = {
+  '--pad-tap': tapMs + 'ms',
+  '--pass-ms': chargeMs.pass - tapMs + 'ms',
+  '--strike-ms': chargeMs.strike - tapMs + 'ms',
+  '--pass-base': tapPower.pass,
+  '--strike-base': tapPower.strike,
+} as CSSProperties
+
+function PowerMeter() {
+  return (
+    <svg className="play-pad-power" viewBox="0 0 100 100" aria-hidden>
+      <circle cx="50" cy="50" r="47" pathLength="1" />
+    </svg>
+  )
+}
 
 export function PlayPad({
   input,
@@ -31,9 +50,9 @@ export function PlayPad({
   disabled: boolean
 }) {
   const pad = useRef<HTMLDivElement>(null)
-  const charging = useRef<number | null>(null)
+  const charging = useRef<{ control: Trigger; start: number } | null>(null)
 
-  // A shot started with the ball must not become a tackle when possession changes.
+  // An offensive gesture must never turn into a defensive action on a turnover.
   useLayoutEffect(() => {
     if (!attack) {
       charging.current = null
@@ -49,13 +68,23 @@ export function PlayPad({
     const pressed = (control: Control) => [...held.values()].includes(control)
     const attacking = () => root.dataset.attack === 'true'
     let stick: { x: number; y: number; radius: number } | null = null
+    const cluster = root.querySelector<HTMLElement>('.play-pad-cluster')!
 
     function direction(x: number, y: number) {
+      // A radial dead zone prevents idle drift. Keep fine walking speeds near
+      // its edge and full speed at every angle, including keyboard diagonals.
       const length = Math.hypot(x, y)
-      const scale = length > 0.12 ? 1 / Math.max(1, length) : 0
-      input.current.x = x * scale
-      input.current.y = y * scale
-      thumb.style.transform = 'translate(' + x * scale * 60 + '%, ' + y * scale * 60 + '%)'
+      const dead = stick ? 0.12 : 0
+      const magnitude = Math.min(1, Math.max(0, (length - dead) / (1 - dead)))
+      const scale = length > 0 ? magnitude / length : 0
+      const dx = x * scale
+      const dy = y * scale
+      input.current.x = dx
+      input.current.y = dy
+      thumb.style.transform = 'translate(' + dx * 60 + '%, ' + dy * 60 + '%)'
+      const base = thumb.parentElement!
+      base.classList.toggle('is-aiming', magnitude > 0)
+      if (magnitude > 0) base.style.setProperty('--aim', Math.atan2(dy, dx) + 'rad')
     }
     function arrows() {
       if (!stick) direction(+pressed('right') - +pressed('left'), +pressed('down') - +pressed('up'))
@@ -76,11 +105,10 @@ export function PlayPad({
       if (alreadyHeld) return
       mark(control, true)
       if (control === 'run') input.current.sprint = true
-      else if (control === 'pass') fire(attacking() ? 'pass' : 'switch')
-      else if (control === 'strike') {
-        if (!attacking()) return fire('tackle')
-        charging.current = performance.now()
-        root.dataset.charging = ''
+      else if (control === 'pass' || control === 'strike') {
+        if (!attacking()) return fire(control === 'pass' ? 'switch' : 'tackle')
+        charging.current = { control, start: performance.now() }
+        root.dataset.charging = control
       } else arrows()
     }
     function release(source: number | string, cancel = false) {
@@ -90,11 +118,16 @@ export function PlayPad({
       mark(control, false)
       if (control === 'run') input.current.sprint = false
       if (control === 'stick') stick = null
-      if (control === 'strike' && charging.current !== null) {
-        const fraction = Math.min(1, (performance.now() - charging.current) / chargeMs)
+      const shot = charging.current
+      if (shot && control === shot.control) {
         charging.current = null
         delete root.dataset.charging
-        if (!cancel && attacking()) fire('shoot', 0.33 + fraction * 0.67)
+        if (!cancel && attacking()) {
+          const elapsed = performance.now() - shot.start
+          const fraction = Math.max(0, Math.min(1, (elapsed - tapMs) / (chargeMs[control] - tapMs)))
+          const base = tapPower[control]
+          fire(control === 'pass' ? 'pass' : 'shoot', base + fraction * (1 - base))
+        }
       }
       arrows()
     }
@@ -107,8 +140,20 @@ export function PlayPad({
     }
 
     function move(e: PointerEvent) {
-      if (!stick || held.get(e.pointerId) !== 'stick') return
-      direction((e.clientX - stick.x) / stick.radius, (e.clientY - stick.y) / stick.radius)
+      const origin = held.get(e.pointerId)
+      if (origin === 'stick' && stick) {
+        direction((e.clientX - stick.x) / stick.radius, (e.clientY - stick.y) / stick.radius)
+      }
+      // Keep sprint held while the same thumb slides onto a pass or shot.
+      // Pointer capture routes the release back here even outside the panel.
+      if (origin !== 'run' || !attacking()) return
+      const target = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-control]')
+      if (!target || !cluster.contains(target)) return
+      const trigger = target.dataset.control
+      const source = swipeId(e.pointerId)
+      if (held.get(source) === trigger) return
+      release(source, true)
+      if ((trigger === 'pass' || trigger === 'strike') && !pressed(trigger)) press(source, trigger)
     }
     function down(e: PointerEvent) {
       const button = (e.target as Element).closest<HTMLButtonElement>('button[data-control]')
@@ -125,7 +170,9 @@ export function PlayPad({
       move(e)
     }
     function up(e: PointerEvent) {
-      release(e.pointerId, e.type !== 'pointerup')
+      const cancel = e.type !== 'pointerup'
+      release(swipeId(e.pointerId), cancel)
+      release(e.pointerId, cancel)
     }
     function key(e: KeyboardEvent) {
       const focused = e.target instanceof HTMLElement ? e.target : null
@@ -160,6 +207,8 @@ export function PlayPad({
     window.addEventListener('keydown', key, options)
     window.addEventListener('keyup', key, options)
     window.addEventListener('blur', reset, options)
+    window.addEventListener('pagehide', reset, options)
+    window.addEventListener('orientationchange', reset, options)
     document.addEventListener('visibilitychange', reset, options)
     return () => {
       listeners.abort()
@@ -177,7 +226,7 @@ export function PlayPad({
       aria-label="Controles da partida"
       aria-disabled={disabled}
       data-attack={attack}
-      style={{ '--pad-charge': chargeMs + 'ms' } as CSSProperties}
+      style={chargeStyle}
     >
       <div className="play-pad-touch">
         <button
@@ -187,12 +236,19 @@ export function PlayPad({
           disabled={disabled}
           aria-label="Arraste para mover o jogador"
         >
+          <span className="play-pad-aim" aria-hidden />
           <span className="play-pad-knob" />
         </button>
         <div className="play-pad-cluster">
-          <button type="button" data-control="pass" disabled={disabled}>
+          <button
+            type="button"
+            data-control="pass"
+            disabled={disabled}
+            aria-description={attack ? 'Toque para passar ou segure e solte para um passe longo.' : undefined}
+          >
             {attack ? <MoveUpRight aria-hidden /> : <ArrowRightLeft aria-hidden />}
             {pass}
+            <PowerMeter />
           </button>
           <button
             type="button"
@@ -202,11 +258,16 @@ export function PlayPad({
           >
             {attack ? <Crosshair aria-hidden /> : <Shield aria-hidden />}
             {strike}
-            <svg className="play-pad-power" viewBox="0 0 100 100" aria-hidden>
-              <circle cx="50" cy="50" r="47" pathLength="1" />
-            </svg>
+            <PowerMeter />
           </button>
-          <button type="button" data-control="run" disabled={disabled} aria-description="Segure para correr.">
+          <button
+            type="button"
+            data-control="run"
+            disabled={disabled}
+            aria-description={
+              attack ? 'Segure para correr. Deslize até Passe ou Chute e solte.' : 'Segure para correr.'
+            }
+          >
             <ChevronsRight aria-hidden />
             Correr
           </button>
@@ -223,6 +284,7 @@ export function PlayPad({
         <span>
           <kbd data-control="pass">J</kbd>
           {pass}
+          {attack && <small>Segure para lançar</small>}
         </span>
         <span>
           <kbd data-control="strike">K</kbd>

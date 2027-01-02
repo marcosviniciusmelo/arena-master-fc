@@ -1,3 +1,4 @@
+import type { Duel, DuelAction, DuelRoom } from './duel-types'
 import type { PlayRoom } from './play-room'
 export type Position = 'GOL' | 'DEF' | 'MEI' | 'ATA'
 export type Player = {
@@ -27,6 +28,7 @@ export type Manager = { id: string; name: string }
 export type User = Manager & { email: string; picture?: string; admin: boolean; canCreate: boolean }
 export type Style = 'balanced' | 'attack' | 'defense' | 'counter' | 'press'
 export type Team = {
+  ai?: boolean
   clubId: string
   manager: Manager
   cash: number
@@ -57,6 +59,7 @@ export type Match = {
   home: string
   away: string
   interactive?: boolean
+  playEndsAt?: number
   hg?: number
   ag?: number
   goals?: Goal[]
@@ -105,6 +108,9 @@ export type League = {
   format?: LeagueFormat
   winPrize?: number
   drawPrize?: number
+  // Missing on unrestricted leagues, including seasons created before club selection.
+  allowedClubIds?: string[]
+  fillAI?: boolean
   groups?: string[][]
   id: string
   name: string
@@ -124,13 +130,17 @@ export type League = {
   live?: { round: number; startsAt: number; endsAt: number; remaining: 1 | 2 }
   offers: Offer[]
   // Server-only state for the current round. Never sent in the league feed.
+  duels?: Duel[]
+  duelRooms?: Record<string, DuelRoom>
+  duelDueAt?: number
   plays?: Record<string, PlayRoom>
   playRevision?: number
   champion?: string
   version: number
 }
 export type Action =
-  | { type: 'edit'; format: LeagueFormat; winPrize?: number; drawPrize?: number }
+  | DuelAction
+  | { type: 'edit'; allowedClubIds?: string[]; format: LeagueFormat; winPrize?: number; drawPrize?: number }
   | { type: 'join'; clubId: string }
   | { type: 'switch'; clubId: string }
   | { type: 'transfer'; userId: string }
@@ -151,6 +161,7 @@ export type Action =
   | { type: 'accept' | 'decline' | 'cancel'; offerId: string }
 export type Create = {
   type: 'create'
+  allowedClubIds?: string[]
   format?: LeagueFormat
   winPrize?: number
   drawPrize?: number

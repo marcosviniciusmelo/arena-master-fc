@@ -39,9 +39,13 @@ Crie `.env.local` a partir de [.env.example](.env.example) e reinicie o servidor
 
 ### Participantes e donos
 
+Em **Clubes permitidos**, o dono escolhe quais times podem ser assumidos pelos participantes. Por padrão todos os clubes estão liberados. Use **Limpar** para montar uma lista ou **Selecionar todos** para liberar o catálogo inteiro. O formato de grupos exige pelo menos quatro opções e o de pontos corridos exige duas.
+
+Enquanto as inscrições estão abertas, os donos podem revisar a lista em **Gerenciar liga → Editar campeonato**. Os clubes ocupados ficam marcados até o treinador trocar de time ou sair. A seleção vale para convites, trocas e inclusão manual de participantes. Em novos campeonatos, todos os clubes da lista entram no sorteio. A IA assume os que restarem sem treinador, com o mesmo orçamento inicial. Ela escolhe escalação e estilo de jogo e avalia as ofertas ao fim do leilão pelo valor, pelo caixa e pelo efeito no elenco. Clubes fora da lista ficam de fora. Ligas antigas sem a opção de preenchimento mantêm os inscritos.
+
 O criador é o dono principal. Em **Liga → Gerenciar liga → Participantes e donos**, ele pode adicionar uma conta já cadastrada pelo e-mail, escolher um clube ou promover alguém que já participa. Os outros donos podem editar o campeonato, controlar o mercado e iniciar jogos, mesmo sem clube. Somente o dono principal gerencia os acessos. **Transferir posse** continua disponível para ele e para o administrador do site. A transferência exige um participante, retira a função do dono principal anterior e mantém os demais donos.
 
-Remover só a função de dono preserva o clube da pessoa. Remover um participante também revoga a função de dono e bloqueia a volta pelo link até que o dono principal o adicione novamente. Antes do sorteio o clube é liberado. Depois dele, o clube segue jogando com a mesma escalação, caixa, elenco e resultados, mas sem treinador. As propostas pendentes desse clube expiram. Para assumir um clube vago, o novo treinador deve ser adicionado pelo dono principal. O campeonato encerrado não aceita alterações de participantes ou donos.
+Remover só a função de dono preserva o clube da pessoa. Remover um participante também revoga a função de dono e bloqueia a volta pelo link até que o dono principal o adicione novamente. Antes do sorteio o clube é liberado. Depois dele, o clube mantém o caixa, o elenco e os resultados. Nos campeonatos com preenchimento automático, a IA assume sua gestão. As propostas pendentes desse clube expiram. Para assumir um clube vago, o novo treinador deve ser adicionado pelo dono principal. O campeonato encerrado não aceita alterações de participantes ou donos.
 
 ## Escalar e negociar
 
@@ -49,7 +53,7 @@ Em **Meu elenco**, toque em um titular e escolha um reserva ou **Trocar posiçõ
 
 Todos começam com a mesma quantia, entre € 1 mi e € 1.000 mi. Os campos de dinheiro usam **milhões de euros**. Digitar `12,5` equivale a € 12,5 mi. O servidor registra euros inteiros e aceita até seis casas decimais nos campos em milhões.
 
-- Em **Mercado → Propostas**, todos podem acompanhar ofertas e negociações. Cada lado pode incluir até três jogadores, com ou sem dinheiro.
+- Em **Mercado → Propostas**, os cartões mostram os jogadores, o valor de cada atleta e quanto dinheiro vai para cada clube. As propostas que precisam de resposta aparecem primeiro. Em **Transferências**, confira os negócios fechados. Cada lado pode incluir até três jogadores, com ou sem dinheiro.
 - Toda proposta abre uma contagem de **2 minutos** por padrão. Ao criar o campeonato, você pode escolher de 1 a 15 minutos. Uma cobertura ou contraproposta inicia uma nova contagem completa. Na virada do relógio, o servidor encerra os lances e libera o aceite manual. Não é preciso recarregar a página.
 - **Proposta recebida** mantém o aviso em destaque até a negociação ser resolvida. Toque em **Responder** para ver o que cada clube oferece, negociar, recusar ou aceitar depois do prazo de cobertura. O número em **Mercado** conta as propostas que aguardam resposta, mesmo depois de abrir o sino.
 - Quando superam sua oferta, o jogo mostra um aviso e registra o lance no **sino** da liga. Abra o sino para ver os jogadores, o novo clube e o valor. Se ainda houver tempo, toque em **Cobrir oferta**. Os avisos ficam salvos mesmo com o jogo fechado e a leitura é individual.
@@ -69,9 +73,12 @@ Na publicação, instale as dependências do arquivo de lock com `npm ci`, gere 
 
 ## Jogar ou simular
 
-- **Treino** fica em **Início → Próximo jogo**. Toque em **Jogar** para treinar contra a IA ou **Simular** para assistir. Para testar uma escalação sem salvá-la, abra **Meu elenco** e use **Jogar treino com esta escalação**. O treino não altera pontos, caixa ou calendário.
-- **Partida oficial** começa em simulação automática. Enquanto a bola estiver rolando, abra a partida do seu clube e toque em **Jogar ao vivo**. Na primeira entrada o jogo recomeça no meio-campo com o tempo, os gols e os lances já publicados. O resultado futuro passa a depender do jogo em campo. Se o outro participante entrar, cada um controla seu clube. O visitante vê o campo invertido para também atacar para a direita.
-- **Sair ou perder a conexão** entrega o time à IA. É possível retornar até o apito final. A partida oficial de cinco minutos continua enquanto você consulta a ajuda. Apenas o treino permite pausa.
+- Em **Início → Jogar**, escolha **Contra IA** ou **Desafiar**. Selecione o adversário e confirme. O convite para outro treinador da mesma liga expira em cinco minutos e conta como recusado se não houver resposta.
+- **Amistosos** têm dois tempos de cinco minutos reais, com dez segundos de intervalo. Cada treinador tem três pausas de até 45 segundos. A pausa congela o relógio dos dois lados. Toque no titular e depois no reserva para trocar e voltar ao jogo. Se voltar sem trocar, a pausa também conta.
+- O amistoso movimenta o caixa sem mudar a classificação. Contra outro treinador, a vitória rende € 5 mi e o empate rende € 2 mi a cada lado. Contra a IA, a vitória rende € 2 mi e o empate € 1 mi. Para receber, é preciso controlar o time durante o jogo. A derrota não paga prêmio.
+- **Simular** mantém a duração de cinco minutos. Para testar uma escalação antes de salvá-la, abra **Meu elenco → Jogar treino com esta escalação**. Esse treino é local e não altera o caixa nem a classificação.
+- **Partida oficial** começa em simulação automática. Enquanto a bola estiver rolando, abra a partida do seu clube e toque em **Jogar ao vivo**. Na primeira entrada o jogo recomeça no meio-campo com o tempo, os gols e os lances já publicados. O tempo restante passa a correr no ritmo de dois tempos de cinco minutos reais. O resultado depende do jogo em campo. Se o outro participante entrar, cada um controla seu clube. O visitante vê o campo invertido para também atacar para a direita.
+- **Sair ou perder a conexão** entrega o time à IA. É possível retornar até o apito final. A partida oficial continua enquanto você consulta a ajuda. Nos amistosos, use o aviso de partida em andamento para retornar.
 - **Acompanhar** mostra o mesmo campo 3D de quem está jogando, inclusive em tela cheia. A simulação automática e o replay em 3D continuam disponíveis. O replay reconstrói os principais lances a partir dos eventos registrados.
 
 | Ação | Celular | Teclado |
@@ -90,9 +97,9 @@ A seta verde marca o jogador controlado. Aponte antes de passar. Segure o chute 
 
 [FC Mobile](https://fcm-labo.com/fc-mobile/beginner-guide/best-control-settings/) oferece ajustes para o joystick e o tamanho dos botões. O [manual do eFootball](https://www.konami.com/efootball/en-us/page/mobile_controller) separa as ações com e sem posse, incluindo troca de marcador. No [Dream League Soccer](https://nextgendls.com/tips-tricks.html), três botões à direita acumulam ações de ataque e defesa. O ARENA usa três botões com o nome da ação disponível e mantém a corrida no mesmo lugar. Em retrato os comandos ocupam uma faixa própria. Em paisagem ficam nos cantos do campo.
 
-### Funcionamento das partidas oficiais
+### Sincronização das partidas
 
-O servidor calcula o jogo em passos de 50 ms com os titulares e o esquema congelados no início da rodada. O navegador envia direções e ações a `POST /api/play` e interpola o movimento localmente. O MongoDB salva o estado e valida alterações simultâneas dos dois lados. O placar, os pênaltis, a classificação e os prêmios são confirmados no servidor. Uma conexão sem comandos por um segundo devolve o controle à IA.
+O servidor calcula o jogo em passos de 50 ms com os titulares e o esquema congelados no início da rodada. O navegador envia direções e ações a `POST /api/play` nas partidas oficiais e `POST /api/duel` nos amistosos e interpola o movimento localmente. O MongoDB salva o estado e valida alterações simultâneas dos dois lados. O placar, os pênaltis, a classificação e os prêmios são confirmados no servidor. Uma conexão sem comandos por um segundo devolve o controle à IA.
 
 ## Acompanhar os jogos
 
@@ -106,7 +113,7 @@ A janela dura de 1 a 168 horas. Ao fim do prazo, o mercado fecha e as partidas c
 - **Abrir mercado** inicia uma nova janela completa. Propostas expiradas continuam no histórico.
 - **Iniciar jogos** funciona tanto com o mercado aberto quanto em pausa. O organizador confirma a ação e os jogos começam simultaneamente. Se o mercado estiver aberto, as propostas pendentes expiram.
 
-São duas rodadas consecutivas de 5 minutos. A final dura 5 minutos. O mercado fica bloqueado durante os jogos e reabre automaticamente após a segunda rodada, salvo no fim do torneio.
+São duas rodadas consecutivas ou uma partida na final. Cada simulação dura cinco minutos. Quando alguém assume o controle, a rodada espera a partida jogada terminar. O mercado fica bloqueado durante os jogos e reabre automaticamente após a segunda rodada, salvo no fim do torneio.
 
 ### Formatos e prêmios
 
@@ -122,7 +129,7 @@ O servidor grava os créditos e o encerramento da rodada na mesma atualização 
 
 A simulação considera titulares, setores, formação, estilos e mando de campo fora da final. Em **Elenco**, use **Testar tática** antes de salvar. O amistoso usa a escalação em edição e começa pelos melhores lances. É um treino local sem pontos ou mudanças na liga. Um novo treino pode terminar com outro placar.
 
-**Ao vivo**, cada partida dura cinco minutos. No replay, no treino e ao vivo, o botão de câmera alterna entre TV 3D, Perto, Gol e Tática. Arraste o campo para girar e inclinar a câmera, mesmo com o jogo pausado. A seta circular restaura o enquadramento. Com o campo em foco, as teclas de direção giram a câmera, + e − ajustam a distância e Home restaura a visão. O estádio usa Three.js e WebGL 2. Se o navegador não conseguir abrir o 3D, a interface avisa e mantém um campo 2D disponível, com opção de tentar novamente. Toque no alto-falante para ativar os sons do estádio. Em Estatísticas, as barras comparam a pressão ofensiva estimada em intervalos de cinco minutos de jogo. O destaque parcial considera os lances já exibidos, incluindo gols, assistências, defesas e desarmes.
+**Ao vivo**, o relógio acompanha o modo de cada partida. No replay, no treino e ao vivo, o botão de câmera alterna entre TV 3D, Perto, Gol e Tática. Arraste o campo para girar e inclinar a câmera, mesmo com o jogo pausado. A seta circular restaura o enquadramento. Com o campo em foco, as teclas de direção giram a câmera, + e − ajustam a distância e Home restaura a visão. O estádio usa Three.js e WebGL 2. Se o navegador não conseguir abrir o 3D, a interface avisa e mantém um campo 2D disponível, com opção de tentar novamente. Toque no alto-falante para ativar os sons do estádio. Em Estatísticas, as barras comparam a pressão ofensiva estimada em intervalos de cinco minutos de jogo. O destaque parcial considera os lances já exibidos, incluindo gols, assistências, defesas e desarmes.
 
 Em **Liga → Resultados → Ver lances**, o replay completo dura dois minutos a 1×. Toque no campo para pausar e arraste a barra para buscar um lance. Use **Melhores lances** para uma seleção curta. O controle de velocidade alterna entre 1×, 2×, 4× e 0,5×. Ao fim, toque no minuto de um gol para rever a jogada.
 

@@ -2,7 +2,8 @@ import { randomInt } from 'node:crypto'
 import { type NextRequest, NextResponse } from 'next/server'
 import { currentUser, mode, readJson, RequestError, validId } from './auth'
 import { storeFor } from './db'
-import { advance, elapsedTick, takeField, control } from './play-room'
+import { advance, elapsedTick, fieldTick, takeField, control } from './play-room'
+import { fixtureClock, GAME_MS, takeoverEndsAt } from './fixture-clock'
 import type { Pad } from './arcade'
 import type { Club } from './types'
 import data from '../data/clubs.json'
@@ -75,10 +76,18 @@ export async function play(req: NextRequest) {
       const mine = user && league.teams.find((t) => t.manager.id === user.id)?.clubId
       if (!watch && mine !== match.home && mine !== match.away)
         throw new RequestError('Você só pode controlar o seu clube.', 403)
-      const tick = elapsedTick(live.startsAt, now)
-      const saved = league.plays?.[home]
-      if (!saved && !pad) return respond({ game: null, now })
-      const room = saved ?? takeField(match, catalog, randomInt(1, 2147483647), tick)
+      let room = league.plays?.[home]
+      const clock = fixtureClock(live.startsAt, now, room?.playEndsAt)
+      // Another pitch may still be active. Never reopen a finished fixture.
+      if (clock.finished && !(watch && room)) throw new RequestError('Esta partida já terminou.', 409)
+      if (!room) {
+        if (!pad) return respond({ game: null, now })
+        const end = takeoverEndsAt(live.startsAt, now)
+        const startTick = elapsedTick(end - GAME_MS, now)
+        room = takeField(match, catalog, randomInt(1, 2147483647), startTick, Math.floor(clock.playhead))
+        room.playEndsAt = end
+      }
+      const tick = fieldTick(room, live.startsAt, now)
       advance(room, tick)
       if (!watch && typeof device === 'string') {
         control(room, mine === match.home ? 0 : 1, device, pad)

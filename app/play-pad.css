@@ -52,21 +52,33 @@
   transform: translateY(2px);
   box-shadow: 0 1px #ffffff30;
 }
-.play-pad[data-charging] kbd[data-control='strike']::after {
+.play-pad [data-control='strike'] {
+  --pad-charge: var(--strike-ms);
+  --pad-base: var(--strike-base);
+}
+.play-pad [data-control='pass'] {
+  --pad-charge: var(--pass-ms);
+  --pad-base: var(--pass-base);
+}
+.play-pad kbd:is([data-control='pass'], [data-control='strike'])::after {
   content: '';
   position: absolute;
   inset: auto 0 -7px;
   height: 3px;
   background: var(--lime);
   transform-origin: left;
-  animation: pad-key-power var(--pad-charge) linear both;
+  opacity: 0;
+  transform: scaleX(var(--pad-base));
 }
-@keyframes pad-key-power {
-  from {
-    transform: scaleX(0.33);
-  }
-  to {
-    transform: scaleX(1);
+.play-pad[data-charging='pass'] kbd[data-control='pass']::after,
+.play-pad[data-charging='strike'] kbd[data-control='strike']::after {
+  opacity: 1;
+  transform: scaleX(1);
+  transition: transform var(--pad-charge) linear var(--pad-tap);
+}
+@media (max-width: 980px) {
+  .play-pad-keys small {
+    display: none;
   }
 }
 
@@ -120,7 +132,7 @@
     position: absolute;
     inset: 10%;
     border-radius: 50%;
-    border: 1px dashed #ffffff37;
+    border: 1px dashed #ffffff47;
   }
   .play-pad-stick::after {
     content: '';
@@ -149,6 +161,19 @@
     /* Separate directional pips from the center of the stick. */
     mask-image: radial-gradient(closest-side, transparent 85%, black 86%);
   }
+  .play-pad-aim {
+    position: absolute;
+    inset: -2px;
+    border-radius: 50%;
+    pointer-events: none;
+    opacity: 0;
+    transform: rotate(var(--aim, 0rad));
+    background: conic-gradient(from 58deg, transparent, var(--lime) 32deg, transparent 64deg);
+    mask-image: radial-gradient(closest-side, transparent 91%, black 93%);
+  }
+  .play-pad-stick.is-aiming .play-pad-aim {
+    opacity: 1;
+  }
   .play-pad-knob {
     position: relative;
     z-index: 1;
@@ -162,6 +187,9 @@
       inset 0 0 0 4px #17253799,
       inset 0 0 7px #eaf3ff75,
       0 4px 8px #0006;
+  }
+  .play-pad-stick:not(.is-held) .play-pad-knob {
+    transition: transform 95ms ease-out;
   }
   .play-pad-stick.is-held .play-pad-knob {
     border-color: var(--lime);
@@ -210,6 +238,15 @@
     right: 0;
     width: calc(var(--key-size) * 0.94);
   }
+  .play-pad[data-attack='false'] [data-control='strike'] {
+    background: linear-gradient(155deg, #f8d7aa, #ffad56 58%, #fb923c);
+    border-color: #ffe0b6;
+  }
+  .play-pad[data-attack='true']
+    .play-pad-cluster:has([data-control='run'].is-held)
+    button:not([data-control='run']) {
+    border-color: #effff6;
+  }
   .play-pad-cluster button.is-held {
     transform: scale(0.94);
     box-shadow:
@@ -218,35 +255,30 @@
       0 0 16px #baff3970;
   }
   .play-pad-power {
-    display: none;
+    opacity: 0;
     position: absolute;
-    width: 121%;
-    height: 121%;
+    width: 119%;
+    height: 119%;
     fill: none;
     stroke: white;
     transform: rotate(-90deg);
     stroke-width: 5;
     stroke-linecap: round;
     stroke-dasharray: 1;
+    stroke-dashoffset: calc(1 - var(--pad-base));
   }
-  .play-pad[data-charging] .play-pad-power {
-    display: block;
-    animation: pad-shot-power var(--pad-charge) linear both;
-  }
-  @keyframes pad-shot-power {
-    from {
-      stroke-dashoffset: 0.67;
-    }
-    to {
-      stroke-dashoffset: 0;
-    }
+  .play-pad[data-charging='strike'] [data-control='strike'] .play-pad-power,
+  .play-pad[data-charging='pass'] [data-control='pass'] .play-pad-power {
+    opacity: 1;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset var(--pad-charge) linear var(--pad-tap);
   }
   @media (orientation: landscape) {
     .play-pad-touch {
-      --key-size: clamp(54px, 16.8dvh, 82px);
-      --stick-size: clamp(103px, 32dvh, 146px);
+      --key-size: clamp(54px, min(18.2dvh, 14vw), 82px);
+      --stick-size: clamp(103px, min(34dvh, 28vw), 146px);
       --pad-edge: clamp(16px, 4.5vw, 66px);
-      bottom: max(12px, env(safe-area-inset-bottom));
+      bottom: max(15px, env(safe-area-inset-bottom));
       height: calc(2.11 * var(--key-size));
       align-items: flex-end;
     }

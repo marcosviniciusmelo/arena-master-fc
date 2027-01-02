@@ -177,7 +177,13 @@ export function Members() {
   const admins = [primary, ...(league.coOwners ?? [])]
   const lobby = league.status === 'lobby'
   const free = lobby
-    ? clubs.filter((c) => !league.teams.some((t) => t.clubId === c.id)).map((c) => c.id)
+    ? clubs
+        .filter(
+          (c) =>
+            (!league.allowedClubIds || league.allowedClubIds.includes(c.id)) &&
+            !league.teams.some((t) => t.clubId === c.id),
+        )
+        .map((c) => c.id)
     : league.teams.filter((t) => !hasManager(t)).map((t) => t.clubId)
   if (change) return <Confirmation change={change} cancel={() => setChange(null)} />
   if (adding !== null)
@@ -203,7 +209,7 @@ export function Members() {
       ) : (
         <small className="member-note">
           {lobby
-            ? 'Todos os clubes já têm treinador.'
+            ? 'Todos os clubes liberados já têm treinador.'
             : 'Para trocar um treinador, remova o atual e preencha a vaga.'}
         </small>
       )}
@@ -217,7 +223,9 @@ export function Members() {
               </ClubLink>
               <div className="grow">
                 <b>{club[id].name}</b>
-                <small>Sem treinador</small>
+                <small>
+                  {league.teams.find((t) => t.clubId === id)?.ai ? 'IA · assumir clube' : 'Sem treinador'}
+                </small>
               </div>
               <button className="member-promote" disabled={busy} onClick={() => setAdding(id)}>
                 Preencher vaga

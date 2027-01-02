@@ -1,5 +1,6 @@
 'use client'
 import { isOwner } from '@/lib/ownership'
+import { activeDuel } from '@/lib/duel-types'
 import { practiceFixture, simulatePractice } from '@/lib/practice'
 import {
   Gamepad2,
@@ -67,11 +68,12 @@ export function Upcoming() {
   const winner = league.champion
   const lobby = league.status === 'lobby'
   const practice = mine && !league.live ? practiceFixture(league, mine.clubId) : undefined
-  function train(interactive: boolean) {
+  const active = mine && activeDuel(league.duels, mine.clubId)
+  const canPlay = mine && !active && league.status !== 'finished'
+  function train() {
     if (!practice || !mine) return
     const match = simulatePractice(mine, practice, clubs)
-    if (interactive) show({ kind: 'play', match, clubId: mine.clubId })
-    else show({ kind: 'replay', match, label: 'Treino · sem pontos', practice: true })
+    show({ kind: 'replay', match, label: 'Treino · sem pontos', practice: true })
   }
   const lobbyAction = mine ? 'invite' : state.user ? 'join' : 'profile'
   return (
@@ -123,17 +125,21 @@ export function Upcoming() {
           <b>{league.teams.length} na disputa</b>
         </div>
       )}
-      {practice && (
+      {(canPlay || practice) && (
         <div className="pg-choice">
           <small>
-            Treino <span>sem pontos</span>
+            Amistoso <span>sem pontos</span>
           </small>
-          <button className="primary" onClick={() => train(true)}>
-            <Gamepad2 size={21} /> Jogar
-          </button>
-          <button className="secondary" onClick={() => train(false)}>
-            <Play size={17} fill="currentColor" /> Simular
-          </button>
+          {canPlay && (
+            <button className="primary" onClick={() => show({ kind: 'friendly' })}>
+              <Gamepad2 size={21} /> Jogar
+            </button>
+          )}
+          {practice && (
+            <button className="secondary" onClick={train}>
+              <Play size={17} fill="currentColor" /> Simular
+            </button>
+          )}
         </div>
       )}
       {!round && !(lobby && league.joinBlocked) && (

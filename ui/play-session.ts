@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import type { DuelCommand, DuelFrame } from '@/lib/duel-types'
 import type { League, Match } from '@/lib/types'
 import { startArcade, stepArcade, type Arcade, type Pad, type Side } from '@/lib/arcade'
 import { STEP_MS, LAST_TICK } from '@/lib/play-room'
@@ -8,6 +9,7 @@ import { players } from './common'
 const catalog = new Map(Object.entries(players))
 const neutral = (): Pad => ({ x: 0, y: 0, sprint: false })
 type Session = {
+  duelId?: string
   match: Match
   side: Side
   live?: League['live']
@@ -24,7 +26,7 @@ type Frame = {
   goal?: string
   rival: boolean
 }
-type Snapshot = { game: Arcade; human: boolean[]; now: number }
+type Snapshot = { duel?: DuelFrame; game: Arcade; human: boolean[]; now: number }
 
 function frame(g: Arcade, side: Side, rival: boolean): Frame {
   const actor = g.players[g.selected[side]]
@@ -44,9 +46,26 @@ function oriented(input: Pad, side: Side): Pad {
 
 // A local friendly runs the same fixed-step engine as the league. In official games
 // draw a short prediction between server snapshots, never submit a position or score.
-export function usePlaySession({ match, side, live, leagueId, watch = false, paused = false }: Session) {
+export function usePlaySession({
+  duelId,
+  match,
+  side,
+  live,
+  leagueId,
+  watch = false,
+  paused = false,
+}: Session) {
   const input = useRef<Pad>(neutral())
   const game = useRef<Arcade | null>(null)
+  const [duel, setDuel] = useState<DuelFrame>()
+  const pending = useRef<DuelCommand | undefined>(undefined)
+  const [working, wait] = useState(false)
+  const request = (cmd: DuelCommand) => {
+    if (working || pending.current) return
+    input.current = neutral()
+    pending.current = cmd
+    wait(true)
+  }
   const [hud, setHud] = useState<Frame>()
   const [warning, warn] = useState('')
   const [started, start] = useState(false)
@@ -61,8 +80,9 @@ export function usePlaySession({ match, side, live, leagueId, watch = false, pau
     startsAt = live?.startsAt
   useEffect(() => {
     const device = Array.from(crypto.getRandomValues(new Uint32Array(3))).join('-')
-    const official = round !== undefined
-    const info = { leagueId, round, home, startsAt, device, compact: true }
+    const official = round !== undefined || !!duelId
+    let frozen = !!duelId
+    const info = { leagueId, duelId, round, home, startsAt, device, compact: true }
     const rival = side === 1 ? 0 : 1
     let closed = false,
       last = performance.now(),
@@ -92,16 +112,16 @@ export function usePlaySession({ match, side, live, leagueId, watch = false, pau
       )
       publish(game.current)
     }
-    const post = (command: string, pad?: Pad, signal?: AbortSignal) =>
-      fetch('/api/play', {
+    const post = (command: string, pad?: Pad, signal?: AbortSignal, operation?: DuelCommand) =>
+      fetch(duelId ? '/api/duel' : '/api/play', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...info, command, input: pad }),
+        body: JSON.stringify({ ...info, command, input: pad, ...operation }),
         keepalive: command === 'release',
         signal,
       })
     function release() {
-      if (!hadControl) return
+      if (!hadControl || !running) return
       hadControl = false
       queued = undefined
       void post('release').catch(() => {})
@@ -110,7 +130,9 @@ export function usePlaySession({ match, side, live, leagueId, watch = false, pau
       if (closed || sending || document.hidden || !running) return
       sending = true
       lastSend = performance.now()
-      const passive = watch || status.current.paused
+      const operation = pending.current
+      pending.current = undefined
+      const passive = watch || status.current.paused || frozen
       const pad = queued ?? oriented(input.current, side)
       queued = undefined
       if (!passive) hadControl = true
@@ -118,9 +140,18 @@ export function usePlaySession({ match, side, live, leagueId, watch = false, pau
       const abort = controller
       const timeout = setTimeout(() => abort.abort(), 2400)
       try {
-        const response = await post(passive ? 'watch' : 'drive', passive ? undefined : pad, controller.signal)
+        const response = await post(
+          passive ? 'watch' : 'drive',
+          passive ? undefined : pad,
+          controller.signal,
+          operation,
+        )
         if (closed) return
-        if (response.status === 409) {
+        if (operation && (response.status === 409 || response.status === 400)) {
+          warn((await response.json()).error)
+          return
+        }
+        if (response.status === 410 || response.status === 409) {
           running = false
           finish(true)
           return
@@ -134,9 +165,19 @@ export function usePlaySession({ match, side, live, leagueId, watch = false, pau
         const snap: Snapshot = await response.json()
         if (closed || !snap.game) return
         warn('')
+        if (snap.duel) {
+          setDuel(snap.duel)
+          frozen = snap.duel.phase !== 'first' && snap.duel.phase !== 'second'
+          if (frozen) {
+            input.current = neutral()
+            queued = undefined
+          }
+          if (snap.duel.phase === 'finished') running = false
+        }
         controlled = snap.human
         remote = controlled[rival]
         serverTick = snap.game.tick
+        if (snap.game.tick >= LAST_TICK) running = false
         publish(snap.game)
         // Predict only a few frames, so even a stalled request cannot invent a result.
         const latency = Math.min(4, Math.round((performance.now() - lastSend) / (2 * STEP_MS)))
@@ -145,6 +186,7 @@ export function usePlaySession({ match, side, live, leagueId, watch = false, pau
       } catch {
         if (!closed) warn('Reconectando… A IA assume se a conexão cair.')
       } finally {
+        if (operation && !closed) wait(false)
         clearTimeout(timeout)
         sending = false
       }
@@ -164,8 +206,10 @@ export function usePlaySession({ match, side, live, leagueId, watch = false, pau
       }
       if (!running) return
       if (official) {
-        if (!passive && pad.action) queued = { ...pad }
-        if (!sending && (queued || now - lastSend >= (passive ? 300 : 105))) void sync()
+        if (!passive && !frozen && pad.action) queued = { ...pad }
+        if (!sending && (pending.current || queued || now - lastSend >= (frozen ? 155 : passive ? 245 : 65)))
+          void sync()
+        if (frozen) return
       } else if (passive) return
       const g = game.current
       if (!g) return
@@ -211,6 +255,6 @@ export function usePlaySession({ match, side, live, leagueId, watch = false, pau
       document.removeEventListener('visibilitychange', visibility)
       window.removeEventListener('pagehide', release)
     }
-  }, [leagueId, round, startsAt, home, side, watch])
-  return { game, input, hud, warning, started, ended }
+  }, [leagueId, duelId, round, startsAt, home, side, watch])
+  return { game, input, hud, warning, started, ended, duel, request, working }
 }

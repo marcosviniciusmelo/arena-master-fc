@@ -1,0 +1,298 @@
+.allowed .ai-note {
+  display: block;
+  margin: 0 12px 12px;
+  color: #bacbe5;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.pg-choice button:only-of-type {
+  grid-column: 1/-1;
+}
+.du-picker {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.du-tabs,
+.du-pay {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 5px;
+  background: #0a111e;
+  border-radius: 14px;
+  border: 1px solid #33415c;
+}
+.du-tabs button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  font-size: 14px;
+  font-weight: 850;
+  color: #aebeda;
+  border-radius: 10px;
+}
+.du-tabs [aria-pressed='true'] {
+  background: #263654;
+  color: var(--lime);
+  box-shadow: inset 0 0 0 1px #536a90;
+}
+.du-faceoff {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 8px;
+  text-align: center;
+  align-items: start;
+  padding: 20px 8px;
+  border-radius: 14px;
+  background:
+    linear-gradient(#0a1025ae, #101b34a1 64%, #0f192dee),
+    url('/stadium.webp') center/cover;
+  border: 1px solid #35517b;
+}
+.du-faceoff div {
+  display: grid;
+  gap: 9px;
+  justify-items: center;
+  line-height: 1.2;
+  font-size: 14px;
+  text-shadow: 0 1px 4px black;
+}
+.du-faceoff em {
+  font: italic 800 34px/1 var(--cond);
+  padding-top: 11px;
+}
+.du-faceoff .crest {
+  filter: drop-shadow(0 2px 5px #030817a8);
+}
+.du-faceoff small {
+  color: #ecf4ff;
+  font-size: 12px;
+  font-weight: 800;
+}
+.du-picker select {
+  font-weight: 750;
+  max-width: 100%;
+  min-width: 0;
+}
+.du-pay {
+  padding: 12px 6px;
+  text-align: center;
+}
+.du-pay span {
+  display: grid;
+  gap: 3px;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 12px;
+}
+.du-pay span + span {
+  border-left: 1px solid var(--line);
+}
+.du-pay b,
+.du-alert strong {
+  color: var(--lime);
+  font-size: 16px;
+}
+.du-picker > small {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.du-alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: linear-gradient(120deg, #1f3357, #111e32);
+  border: 1px solid #5b7aac;
+  border-radius: 15px;
+  padding: 13px 15px;
+  margin-bottom: 16px;
+  box-shadow: 0 6px 25px #05091b34;
+}
+.du-alert > div:first-of-type {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.du-alert b {
+  font-size: 15px;
+}
+.du-alert small {
+  font-size: 13px;
+  color: #cad9f0;
+}
+.du-alert time,
+.du-actions {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.du-alert time {
+  font-weight: 850;
+  font-size: 15px;
+  color: var(--lime);
+  font-variant-numeric: tabular-nums;
+}
+.du-alert button {
+  min-height: 45px;
+  padding-inline: 14px;
+  font-size: 13px;
+}
+.pg-clock b {
+  font-variant-numeric: tabular-nums;
+}
+.du-stop {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: #0108154d;
+  padding: 10px;
+  touch-action: pan-y;
+}
+.du-stop section {
+  background: linear-gradient(145deg, #1b2b46f7, #0e192bf7);
+  border: 1px solid #789bc85e;
+  box-shadow: 0 10px 35px #0208145e;
+  border-radius: 19px;
+  width: min(100%, 365px);
+  padding: 20px;
+  display: grid;
+  gap: 10px;
+  max-height: 100%;
+  min-height: 0;
+}
+.du-title,
+.du-swap,
+.du-swap button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.du-swap,
+.du-swap button,
+.du-stop small {
+  font-size: 13px;
+  color: #cad7f0;
+}
+.du-swap button {
+  min-height: 36px;
+}
+.du-count {
+  font-size: 20px;
+  line-height: 1.1;
+  color: var(--lime);
+  font-variant-numeric: tabular-nums;
+}
+.du-edit {
+  background: #010815a3;
+  backdrop-filter: blur(4px);
+}
+.du-edit section {
+  width: min(98%, 520px);
+  padding: 15px;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+.du-bench {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: 51dvh;
+  min-height: 0;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+}
+.du-bench button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 7px;
+  background: #18253a;
+  border: 1px solid #344867;
+  border-radius: 9px;
+  min-height: 53px;
+}
+.du-bench span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  flex: 1;
+}
+.du-bench .portrait {
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 50%;
+  background: #dce5f7;
+  flex-shrink: 0;
+}
+.du-bench small {
+  display: block;
+  font-size: 10px;
+  margin-top: 3px;
+}
+.du-bench svg {
+  color: var(--lime);
+  flex-shrink: 0;
+}
+@media (max-width: 620px) {
+  .du-alert {
+    gap: 9px;
+    padding: 11px;
+    flex-wrap: wrap;
+  }
+  .du-alert b {
+    font-size: 13px;
+  }
+  .du-alert small,
+  .du-alert strong {
+    font-size: 12px;
+  }
+  .du-actions {
+    flex-basis: 100%;
+  }
+  .du-actions button {
+    flex: 1;
+  }
+  .du-picker,
+  .du-picker label {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .du-edit section {
+    padding: 12px;
+  }
+  .du-bench button {
+    padding: 6px;
+    gap: 5px;
+  }
+  .du-bench svg {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .du-edit section {
+    gap: 6px;
+    padding: 10px 14px;
+    width: min(100%, 700px);
+  }
+  .du-bench {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .du-edit h2 {
+    font-size: 21px;
+  }
+  .du-edit .primary {
+    min-height: 41px;
+  }
+}

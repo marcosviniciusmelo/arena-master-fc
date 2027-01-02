@@ -32,11 +32,11 @@ import {
   Tabs,
 } from './common'
 import { liveSnapshot, matchInsights } from '@/lib/match-insights'
+import { fixtureClock, GAME_MS } from '@/lib/fixture-clock'
 import { WatchPlay } from './play-game'
 import { ActionField } from './action-field'
 
 type WindowInfo = NonNullable<League['live']>
-const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
 const catalog = new Map(Object.entries(players))
 const tally = (match: Match, id: string) => match.goals?.filter((g) => g.team === id).length ?? 0
 export const score = (match: Match) => tally(match, match.home) + ' – ' + tally(match, match.away)
@@ -51,22 +51,39 @@ export function fixtureLabel(league: League, round: Round, match: Match) {
   return group ? group + ' · Rodada ' + round.number : round.label
 }
 
-function useTime(live: WindowInfo, offset: number) {
+function mmss(seconds: number) {
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+}
+
+function useTime(live: WindowInfo, offset: number, match: Match) {
   const [now, set] = useState(Date.now())
   useEffect(() => {
     const interval = setInterval(() => set(Date.now()), 250)
     return () => clearInterval(interval)
   }, [])
-  const duration = live.endsAt - live.startsAt
-  const elapsed = clamp(now + offset - live.startsAt, 0, duration)
-  const remaining = Math.ceil((duration - elapsed) / 1000)
+  const serverNow = now + offset
+  const time = fixtureClock(live.startsAt, serverNow, match.playEndsAt)
+  const { elapsed, duration, playhead, finished } = time
+  const minute = Math.floor(playhead)
+  const stamp =
+    match.playEndsAt === undefined
+      ? minute + '′'
+      : mmss(Math.floor((finished ? GAME_MS / 2 : elapsed % (GAME_MS / 2)) / 1000))
   return {
-    elapsed,
-    playhead: (90 * elapsed) / duration,
+    serverNow,
+    playhead,
+    finished,
+    stamp,
+    minute,
     pct: (elapsed * 100) / duration,
-    minute: Math.floor((90 * elapsed) / duration),
-    remaining: Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0'),
+    remaining: mmss(Math.ceil(time.remaining / 1000)),
   }
+}
+
+// The final minute can include a goal right before the whistle. A completed
+// fixture must show the settled score even while other pitches are playing.
+function onAir(match: Match, time: Pick<ReturnType<typeof fixtureClock>, 'finished' | 'playhead'>) {
+  return time.finished ? match : liveSnapshot(match, time.playhead)
 }
 
 export function LiveStrip() {
@@ -75,19 +92,19 @@ export function LiveStrip() {
   const round = league.rounds.find((r) => r.number === live.round)!
   const match =
     round.matches.find((m) => m.home === mine?.clubId || m.away === mine?.clubId) ?? round.matches[0]
-  const clock = useTime(live, offset)
+  const clock = useTime(live, offset, match)
   return (
     <section className="live-strip">
       <button className="air-label" onClick={() => go('live', match.home)}>
         <i />
-        {reconnecting ? 'Sincronizando' : 'Ao vivo'} · {clock.minute}′
+        {reconnecting ? 'Sincronizando' : clock.finished ? 'Encerrado' : 'Ao vivo'} · {clock.stamp}
       </button>
       <div className="live-sides">
         <ClubLink id={match.home}>
           <span>{club[match.home].code}</span>
           <Crest id={match.home} size={27} />
         </ClubLink>
-        <button onClick={() => go('live', match.home)}>{score(liveSnapshot(match, clock.playhead))}</button>
+        <button onClick={() => go('live', match.home)}>{score(onAir(match, clock))}</button>
         <ClubLink id={match.away}>
           <Crest id={match.away} size={27} />
           <span>{club[match.away].code}</span>
@@ -196,11 +213,11 @@ function EventList({ match }: { match: Match }) {
   const events = [...(match.events ?? [])].reverse()
   return (
     <div className="action-log" aria-live="polite" aria-relevant="additions">
-      {events.map((e) => {
+      {events.map((e, index) => {
         const Icon = icons[e.type]
         const player = players[e.player]
         return (
-          <div className={'game-event event-' + e.type} key={e.minute + '-' + e.player + '-' + e.type}>
+          <div className={'game-event event-' + e.type} key={events.length - index}>
             <time>{e.minute}′</time>
             <button className="action-player" onClick={() => show({ kind: 'player', id: e.player })}>
               <BadgePortrait p={player} clubId={e.team} link />
@@ -283,7 +300,7 @@ function Radar({
     frame = requestAnimationFrame(update)
     return () => cancelAnimationFrame(frame)
   }, [animate])
-  const minute = clamp((90 * (now + offset - live.startsAt)) / (live.endsAt - live.startsAt), 0, 90)
+  const minute = fixtureClock(live.startsAt, now + offset, match.playEndsAt).playhead
   return (
     <ActionField
       match={match}
@@ -443,8 +460,8 @@ export function LiveCenter() {
     round.matches.find((m) => m.home === tab) ??
     round.matches.find((m) => m.home === mine?.clubId || m.away === mine?.clubId) ??
     round.matches[0]
-  const clock = useTime(live, offset)
-  const visible = liveSnapshot(featured, clock.playhead)
+  const clock = useTime(live, offset, featured)
+  const visible = onAir(featured, clock)
   const lastPointsRound = league.format === 'points' && round.number === league.rounds.at(-1)?.number
   const expandTitle = expanded ? 'Reduzir partida' : 'Ampliar partida'
   const home = featured.home,
@@ -466,9 +483,11 @@ export function LiveCenter() {
           <div className="row between match-labels">
             <span className="air-label">
               <i />
-              {reconnecting ? 'Reconectando' : 'Ao vivo'}
+              {reconnecting ? 'Reconectando' : clock.finished ? 'Encerrado' : 'Ao vivo'}
             </span>
-            <span className="lime">{clock.minute < 45 ? '1º tempo' : '2º tempo'}</span>
+            <span className="lime">
+              {clock.finished ? 'Fim de jogo' : clock.minute < 45 ? '1º tempo' : '2º tempo'}
+            </span>
             <span className="row">
               <Timer size={15} /> {clock.remaining}
               <button
@@ -487,14 +506,14 @@ export function LiveCenter() {
             <ClubSide id={home} xi={featured.homeXI!} />
             <div>
               <strong key={score(visible)}>{score(visible)}</strong>
-              <b>{clock.minute}′</b>
+              <b>{clock.stamp}</b>
             </div>
             <ClubSide id={away} xi={featured.awayXI!} />
           </div>
-          {mine && (mine.clubId === home || mine.clubId === away) && (
+          {!clock.finished && mine && (mine.clubId === home || mine.clubId === away) && (
             <div className="pg-live">
               <span>
-                <b>{featured.interactive ? 'Seu time está com a IA' : 'Simulação ativa'}</b>
+                <b>{featured.interactive ? 'Partida jogada' : 'Simulação ativa'}</b>
                 <small>Entre em campo quando quiser.</small>
               </span>
               <button
@@ -527,14 +546,20 @@ export function LiveCenter() {
             <span>45′</span>
             <span>90′</span>
           </div>
-          {clock.minute >= 85 && !reconnecting && round.stage !== 'final' && (
-            <small className="match-caption">
-              {lastPointsRound
-                ? 'O campeonato termina ao apito final.'
-                : live.remaining === 2
-                  ? 'A próxima rodada começa em seguida.'
-                  : 'O mercado reabre após o apito.'}
-            </small>
+          {clock.finished ? (
+            <small className="match-caption">Aguardando o fim da rodada.</small>
+          ) : (
+            clock.minute >= 85 &&
+            !reconnecting &&
+            round.stage !== 'final' && (
+              <small className="match-caption">
+                {lastPointsRound
+                  ? 'O campeonato termina ao apito final.'
+                  : live.remaining === 2
+                    ? 'A próxima rodada começa em seguida.'
+                    : 'O mercado reabre após o apito.'}
+              </small>
+            )
           )}
         </section>
         {round.matches.length > 1 && (
@@ -553,7 +578,7 @@ export function LiveCenter() {
                     aria-pressed={home === m.home}
                     aria-label={'Assistir ' + club[m.home].name + ' e ' + club[m.away].name}
                   >
-                    {score(liveSnapshot(m, clock.playhead))}
+                    {score(onAir(m, fixtureClock(live.startsAt, clock.serverNow, m.playEndsAt)))}
                   </button>
                   <ClubLink id={m.away}>
                     <Crest id={m.away} size={26} />

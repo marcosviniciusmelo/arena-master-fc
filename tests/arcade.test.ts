@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { startArcade, stepArcade, type Arcade, type Pad } from '../lib/arcade'
+import {
+  startArcade,
+  stepArcade,
+  substituteRunner,
+  DT_MS,
+  HALF_TICKS,
+  MATCH_TICKS,
+  type Arcade,
+  type Pad,
+} from '../lib/arcade'
 import type { Match, MatchSide, Player } from '../lib/types'
 
 const catalog = new Map<string, Player>()
@@ -104,9 +113,9 @@ test('a CPU continua a partida de um estado JSON até o apito, com eventos e pla
   const a = startArcade(match, catalog, 116)
   run(a, 1307)
   const b: Arcade = JSON.parse(JSON.stringify(a))
-  run(a, 6000 - 1307)
-  run(b, 6000)
-  assert.equal(a.tick, 6000)
+  run(a, MATCH_TICKS - 1307)
+  run(b, MATCH_TICKS)
+  assert.equal(a.tick, MATCH_TICKS)
   assert.deepEqual(a, b)
   assert.ok(a.events.some((e) => e.type === 'shot' || e.type === 'longshot'))
   assert.deepEqual(
@@ -115,4 +124,125 @@ test('a CPU continua a partida de um estado JSON até o apito, com eventos e pla
   )
   assert.ok(a.events.every((e) => e.minute >= 1 && e.minute <= 90 && catalog.has(e.player)))
   assert.ok(a.players.every((p) => p.x >= 0 && p.x <= 105 && p.y >= 0 && p.y <= 68))
+})
+
+test('dois tempos de 300 s, nova saída dos visitantes e fim exato aos 600 s', () => {
+  assert.equal(DT_MS, 50)
+  assert.equal(HALF_TICKS * DT_MS, 300_000)
+  assert.equal(MATCH_TICKS * DT_MS, 600_000)
+  const g = startArcade(match, catalog, 42, HALF_TICKS - 1)
+  assert.equal(g.possession, 0)
+  g.players[3].stamina = 0.2
+  g.restart = 15
+  g.score = [1, 2]
+  stepArcade(g, [
+    { ...idle, action: 'shoot' },
+    { ...idle, action: 'tackle' },
+  ])
+  assert.equal(g.tick, HALF_TICKS)
+  assert.deepEqual(g.score, [1, 2])
+  assert.equal(g.possession, 1)
+  assert.equal(g.restart, 0)
+  assert.equal(g.owner, g.selected[1])
+  assert.ok(Math.abs(g.ball.x - 52.5) < 0.1)
+  assert.equal(g.ball.y, 34)
+  assert.equal(g.ball.z, 0)
+  assert.ok(g.players.every((p) => p.vx === 0 && p.vy === 0))
+  assert.ok(g.players[3].stamina > 0.2 && g.players[3].stamina < 1)
+  assert.equal(startArcade(match, catalog, 42, HALF_TICKS).possession, 1)
+  const last = startArcade(match, catalog, 3, MATCH_TICKS - 1)
+  run(last, 1)
+  const stopped = structuredClone(last)
+  run(last, 12, move, idle)
+  assert.equal(last.tick, MATCH_TICKS)
+  assert.deepEqual(last, stopped)
+})
+
+test('substituição mantém slot, posição e posse e atualiza fôlego e nota da função', () => {
+  const g = startArcade(match, catalog, 9)
+  const i = g.owner
+  run(g, 9, { ...move, sprint: true })
+  const out = { ...g.players[i] }
+  const incoming: Player = { ...catalog.get(out.id)!, id: 'reserva', position: 'DEF', rating: 90 }
+  substituteRunner(g, 0, out.id, incoming, '4-3-3')
+  assert.equal(g.owner, i)
+  assert.equal(g.selected[0], i)
+  const p = g.players[i]
+  assert.equal(p.id, incoming.id)
+  assert.equal(p.stamina, 1)
+  assert.equal(p.x, out.x)
+  assert.equal(p.y, out.y)
+  assert.equal(p.lane, out.lane)
+  assert.equal(p.depth, out.depth)
+  assert.equal(p.skill, (90 - 13 - 58) / 38)
+  assert.throws(() => substituteRunner(g, 1, p.id, { ...incoming, id: 'terceiro' }, '4-3-3'))
+  assert.throws(() => substituteRunner(g, 0, g.players[0].id, { ...incoming, id: 'outra' }, '4-3-3'))
+  assert.throws(() => substituteRunner(g, 0, g.players[1].id, incoming, '4-3-3'))
+})
+
+test('a força do passe distingue o toque rasteiro do lançamento na direção do analógico', () => {
+  const play = (power: number) => {
+    const g = startArcade(match, catalog, 5)
+    stepArcade(g, [{ ...idle, x: -0.4, action: 'pass', power }, null])
+    return g
+  }
+  const short = play(0.25)
+  const long = play(1)
+  assert.equal(short.ball.z, 0)
+  assert.ok(long.ball.z > 0)
+  assert.ok(long.players[long.receiver].x < short.players[short.receiver].x)
+  for (const g of [short, long]) {
+    const target = g.receiver
+    for (let i = 0; i < 40 && g.owner < 0; i++) stepArcade(g, [idle, null])
+    assert.equal(g.owner, target)
+  }
+})
+
+test('toque de primeira aceita um comando recente uma única vez e descarta um antigo', () => {
+  const begin = () => {
+    const g = startArcade(match, catalog, 6)
+    stepArcade(g, [{ ...idle, y: 1, action: 'pass' }, null])
+    return g
+  }
+  const g = begin()
+  const target = g.receiver
+  run(g, 10, idle)
+  assert.equal(g.owner, -1)
+  const shot: Pad = { ...idle, action: 'shoot', power: 0.8 }
+  stepArcade(g, [shot, null])
+  run(g, 6, idle)
+  assert.equal(g.kicker, target)
+  assert.equal(g.shooting, true)
+  assert.equal(g.firstTouch, undefined)
+  assert.equal(g.events.filter((e) => e.type === 'longshot').length, 1)
+  const early = begin()
+  stepArcade(early, [shot, null])
+  run(early, 15, idle)
+  assert.equal(early.firstTouch, undefined)
+  assert.equal(early.owner, target)
+  assert.equal(early.shooting, false)
+})
+
+test('gol de chute em andamento continua atribuído a quem finalizou, mesmo após substituição', () => {
+  const g = startArcade(match, catalog, 1)
+  const scorer = g.players[g.owner]
+  const id = scorer.id
+  scorer.x = 96
+  g.players[11].y = 31
+  stepArcade(g, [{ ...move, y: 1, action: 'shoot', power: 0.75 }, null])
+  substituteRunner(g, 0, id, { ...catalog.get(id)!, id: 'reserva' }, '4-3-3')
+  for (let i = 0; i < 25 && !g.restart; i++) stepArcade(g, [null, null])
+  assert.equal(g.events.at(-1)?.type, 'goal')
+  assert.equal(g.events.at(-1)?.player, id)
+})
+
+test('gol é avaliado no instante em que a bola cruza a linha', () => {
+  const g = startArcade(match, catalog, 2)
+  g.kicker = g.owner
+  g.owner = -1
+  g.shooting = true
+  g.ball = { x: 104.95, y: 37.55, z: 1, vx: 28, vy: 7, vz: 0 }
+  stepArcade(g, [null, null])
+  assert.deepEqual(g.score, [1, 0])
+  assert.ok(g.ball.y < 37.66)
 })

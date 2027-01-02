@@ -5,6 +5,7 @@ import { DEFAULT_DRAW_PRIZE, DEFAULT_WIN_PRIZE } from '@/lib/formats'
 import { fromMillions, millions } from '@/lib/money'
 import type { League, LeagueFormat } from '@/lib/types'
 import { useGame } from './common'
+import { ClubSelection, useClubSelection } from './club-selection'
 import { PrizeRules } from './prizes'
 
 const choices = [
@@ -16,10 +17,14 @@ export function useFormatPicker(league?: League) {
   const [format, choose] = useState<LeagueFormat>(league?.format ?? 'groups')
   const [win, setWin] = useState(() => millions(league?.winPrize ?? DEFAULT_WIN_PRIZE))
   const [draw, setDraw] = useState(() => millions(league?.drawPrize ?? DEFAULT_DRAW_PRIZE))
+  const selection = useClubSelection(format, league)
   const winPrize = fromMillions(win) ?? 0
   const drawPrize = fromMillions(draw) ?? 0
-  const config: { format: LeagueFormat; winPrize?: number; drawPrize?: number } =
-    format === 'points' ? { format, winPrize, drawPrize } : { format }
+  const config = {
+    format,
+    ...(format === 'points' ? { winPrize, drawPrize } : {}),
+    ...(selection.changed ? { allowedClubIds: selection.ids } : {}),
+  }
   let error = ''
   if (format === 'points') {
     if (winPrize <= 0 || drawPrize <= 0 || winPrize > 1_000_000_000 || drawPrize > 1_000_000_000)
@@ -29,11 +34,24 @@ export function useFormatPicker(league?: League) {
     error = 'A fase de grupos exige pelo menos 4 clubes.'
   }
   const changed =
+    selection.changed ||
     format !== league?.format ||
     (format === 'points' &&
       (winPrize !== (league?.winPrize ?? DEFAULT_WIN_PRIZE) ||
         drawPrize !== (league?.drawPrize ?? DEFAULT_DRAW_PRIZE)))
-  return { format, choose, win, setWin, draw, setDraw, config, error, changed }
+  return {
+    format,
+    choose,
+    win,
+    setWin,
+    draw,
+    setDraw,
+    config,
+    error,
+    selection,
+    changed,
+    invalid: !!error || !!selection.error,
+  }
 }
 
 export function FormatPicker({ picker }: { picker: ReturnType<typeof useFormatPicker> }) {
@@ -100,16 +118,17 @@ export function FormatEditor({ cancel }: { cancel: () => void }) {
       className="stack"
       onSubmit={(e) => {
         e.preventDefault()
-        if (picker.changed && !picker.error && !busy)
+        if (picker.changed && !picker.invalid && !busy)
           void act({ type: 'edit', ...picker.config }, 'Campeonato atualizado')
       }}
     >
       <h3>{league.name}</h3>
       <FormatPicker picker={picker} />
+      {league.status === 'lobby' && <ClubSelection selection={picker.selection} />}
       {league.status !== 'lobby' && picker.format !== league.format && (
         <small>Ao mudar de formato, os confrontos serão sorteados novamente.</small>
       )}
-      <button className="primary full" disabled={busy || !!picker.error || !picker.changed}>
+      <button className="primary full" disabled={busy || picker.invalid || !picker.changed}>
         <Check size={17} /> Salvar alterações
       </button>
       <button type="button" className="secondary full" disabled={busy} onClick={cancel}>

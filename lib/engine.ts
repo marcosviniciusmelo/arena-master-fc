@@ -1,3 +1,8 @@
+import { optimizeAI, aiOffersDue, settleAIOffers } from './ai-managers'
+import { SIMULATION_MS } from './fixture-clock'
+import { check, GameError } from './game-error'
+import { duelAction, settleDuels, cancelDepartures } from './duels'
+export { GameError } from './game-error'
 import {
   bestLineup,
   drawLeague,
@@ -14,6 +19,7 @@ import {
   DEFAULT_DRAW_PRIZE,
   DEFAULT_WIN_PRIZE,
   MAX_GROUP_CLUBS,
+  minimumClubs,
   MAX_PRIZE,
 } from './formats'
 import { drawFormat } from './tournament'
@@ -24,21 +30,7 @@ import type { Action, Club, Create, League, Manager, Offer, Player, Team, User }
 export { bestLineup, validLineup, limits, standings, strength } from './simulation'
 
 const HOUR = 3_600_000
-export const ROUND_MS = 300_000
-
-export class GameError extends Error {
-  constructor(
-    message: string,
-    public readonly status = 400,
-  ) {
-    super(message)
-    this.name = 'GameError'
-  }
-}
-
-function check(condition: unknown, message: string, status = 400): asserts condition {
-  if (!condition) throw new GameError(message, status)
-}
+export const ROUND_MS = SIMULATION_MS
 
 function validIds(ids: unknown, max: number): ids is string[] {
   return (
@@ -57,13 +49,44 @@ function checkUser(user: User) {
   )
 }
 
+function configureClubs(league: League, ids: string[] | undefined, clubs: Club[]) {
+  if (ids !== undefined) {
+    check(league.status === 'lobby', 'As inscrições já terminaram.', 409)
+    const catalog = new Set(clubs.map((c) => c.id))
+    check(
+      validIds(ids, catalog.size) && ids.every((id) => catalog.has(id)),
+      'Selecione clubes válidos, sem repetições.',
+    )
+    const selected = new Set(ids)
+    check(
+      league.teams.every((team) => selected.has(team.clubId)),
+      'Não é possível desmarcar um clube que já tem treinador.',
+      409,
+    )
+    league.fillAI = true
+    if (selected.size === catalog.size) delete league.allowedClubIds
+    else league.allowedClubIds = clubs.filter((c) => selected.has(c.id)).map((c) => c.id)
+  }
+  // A format change can increase the minimum even if the list was not edited.
+  const minimum = minimumClubs(league.format)
+  check(
+    !league.allowedClubIds || league.allowedClubIds.length >= minimum,
+    `Selecione pelo menos ${minimum} clubes para esse formato.`,
+  )
+}
+
 function selectClub(league: League, user: Manager, clubId: string, clubs: Club[], changing = false) {
   check(league.status === 'lobby', 'As inscrições já terminaram.', 409)
-  const index = league.teams.findIndex((t) => t.manager.id === user.id)
+  const index = user.id ? league.teams.findIndex((t) => t.manager.id === user.id) : -1
   if (changing) check(index >= 0, 'Você precisa participar do campeonato.', 403)
   else check(index < 0, 'Você já participa deste campeonato.', 409)
   const club = clubs.find((c) => c.id === clubId)
   check(club, 'Escolha um dos clubes disponíveis.')
+  check(
+    !league.allowedClubIds || league.allowedClubIds.includes(clubId),
+    'Este clube não está liberado para este campeonato.',
+    403,
+  )
   check(!league.teams.some((t) => t.clubId === clubId), 'Este clube já tem um treinador.', 409)
   const players = club.players.map((p) => p.id)
   const occupied = new Set(league.teams.flatMap((t, i) => (index === i ? [] : t.players)))
@@ -77,6 +100,7 @@ function selectClub(league: League, user: Manager, clubId: string, clubs: Club[]
   const team: Team = {
     clubId,
     manager: { id: user.id, name: user.name },
+    ...(!user.id && { ai: true }),
     players,
     lineup,
     style: 'balanced',
@@ -84,6 +108,7 @@ function selectClub(league: League, user: Manager, clubId: string, clubs: Club[]
   }
   team.formation = formationOf(team, new Map(club.players.map((p) => [p.id, p])))
   team.lineup = arrange(club.players, team.formation, lineup)
+  if (team.ai) optimizeAI(team, new Map(club.players.map((p) => [p.id, p])))
   check(team.lineup.length === 11, 'O clube não tem uma formação válida.')
   league.teams[changing ? index : league.teams.length] = team
 }
@@ -169,6 +194,7 @@ export function createLeague(
     version: 0,
   }
   if (config.format !== undefined) configureFormat(league, config)
+  configureClubs(league, config.allowedClubIds, clubs)
   selectClub(league, user, config.clubId, clubs)
   return league
 }
@@ -230,8 +256,15 @@ function fullTime(league: League, clubs: Club[], now: number, rng: () => number)
 
 /** Catch up missed deadlines relative to their scheduled time, independent of polling frequency. */
 export function tick(league: League, clubs: Club[], now = Date.now(), rng = Math.random): League {
-  if (league.deadline === null || league.deadline > now) return league
+  if (
+    (league.deadline === null || league.deadline > now) &&
+    (league.duelDueAt === undefined || league.duelDueAt > now) &&
+    !aiOffersDue(league, now)
+  )
+    return league
   const copy = structuredClone(league)
+  if (copy.duelDueAt !== undefined && copy.duelDueAt <= now) settleDuels(copy, now)
+  settleAIOffers(copy, clubs, now, accept)
   while (copy.deadline !== null && copy.deadline <= now) {
     if (copy.status === 'open') startGames(copy, clubs, copy.deadline, rng)
     else if (copy.status === 'closed') fullTime(copy, clubs, copy.deadline, rng)
@@ -306,7 +339,7 @@ function exchange(league: League, offer: Offer, catalog: Catalog) {
   const from = league.teams.find((t) => t.clubId === offer.from)
   const to = league.teams.find((t) => t.clubId === offer.to)
   check(from && to && from !== to, 'Escolha outro clube do campeonato.')
-  check(hasManager(from) && hasManager(to), 'Este clube está sem treinador.', 409)
+  check(hasManager(from) && (hasManager(to) || to.ai), 'Este clube está sem treinador.', 409)
   const sender = transfer(from, offer.give, offer.want, offer.money, catalog)
   const recipient = transfer(to, offer.want, offer.give, -offer.money, catalog)
   return { sender, recipient }
@@ -458,6 +491,7 @@ function manageMembership(league: League, action: MembershipAction, clubs: Club[
       const vacant = league.teams.find((t) => t.clubId === action.clubId && !hasManager(t))
       check(vacant, 'Escolha um clube sem treinador.', 409)
       vacant.manager = manager
+      delete vacant.ai
     }
     if (league.removedManagerIds) league.removedManagerIds = league.removedManagerIds.filter((v) => v !== id)
     return
@@ -476,7 +510,8 @@ function manageMembership(league: League, action: MembershipAction, clubs: Club[
       league.teams = league.teams.filter((t) => t !== team)
     } else {
       // Once drawn, the slot, squad, finances and fixtures belong to the club.
-      team.manager = { id: '', name: 'Sem treinador' }
+      team.manager = { id: '', name: league.fillAI ? 'IA' : 'Sem treinador' }
+      if (league.fillAI) team.ai = true
       for (const offer of league.offers) {
         // A successor should not inherit the previous manager's notification inbox.
         if (offer.notifyClubs?.includes(team.clubId)) {
@@ -510,6 +545,14 @@ export function applyAction(
   const team = next.teams.find((t) => t.manager.id === user.id)
   const owner = isOwner(next, user.id)
   switch (action.type) {
+    case 'challenge':
+    case 'playAI':
+    case 'acceptChallenge':
+    case 'declineChallenge':
+    case 'withdrawChallenge':
+      check(team, 'Escolha um clube para jogar.', 403)
+      duelAction(next, team, action, clubs, now, rng)
+      break
     case 'addOwner':
     case 'removeOwner':
     case 'addParticipant':
@@ -552,6 +595,7 @@ export function applyAction(
       check(canEditFormat(next), 'O formato fica definido a partir do início dos jogos.', 409)
       const previous = next.format
       configureFormat(next, action)
+      configureClubs(next, action.allowedClubIds, clubs)
       // Editing a reward never redraws matches or extends the transfer window.
       if (next.status !== 'lobby' && next.format !== previous) schedule(next, rng)
       break
@@ -559,6 +603,13 @@ export function applyAction(
     case 'start':
       check(owner, 'Só o organizador pode iniciar o campeonato.', 403)
       check(next.status === 'lobby', 'O campeonato já começou.', 409)
+      if (next.fillAI) {
+        const entrants = next.allowedClubIds ?? clubs.map((c) => c.id)
+        for (const clubId of entrants) {
+          if (!next.teams.some((t) => t.clubId === clubId))
+            selectClub(next, { id: '', name: 'IA' }, clubId, clubs)
+        }
+      }
       schedule(next, rng)
       open(next, now)
       break
@@ -632,5 +683,7 @@ export function applyAction(
     default:
       throw new GameError('Ação inválida.')
   }
+  if (action.type === 'switch' || action.type === 'leave' || action.type === 'removeParticipant')
+    cancelDepartures(next, now)
   return next
 }

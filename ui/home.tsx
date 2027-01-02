@@ -3,6 +3,7 @@ import { isOwner } from '@/lib/ownership'
 import { ArrowRight, ChevronRight, Settings2, UserPlus } from 'lucide-react'
 import {
   club,
+  clubs,
   euros,
   roster,
   total,
@@ -115,6 +116,7 @@ export function Home() {
   const { mine, league, team, show, state, go } = useGame()
   const lobby = league.status === 'lobby'
   const owner = isOwner(league, state.user?.id)
+  const bots = (league.allowedClubIds?.length ?? clubs.length) - league.teams.length
   const needed = (league.format === 'groups' ? 4 : 2) - league.teams.length
   const cards = roster(team).slice(0, 4)
   return (
@@ -124,11 +126,13 @@ export function Home() {
           <div>
             <b>{formatLabel(league)}</b>
             <small>
-              {needed > 0
-                ? needed === 1
-                  ? 'Falta 1 clube para começar'
-                  : 'Faltam ' + needed + ' clubes para começar'
-                : 'Caixa inicial de ' + euros(league.budget) + ' por clube'}
+              {league.fillAI
+                ? `${league.teams.length} inscritos · ${bots} com IA ao iniciar`
+                : needed > 0
+                  ? needed === 1
+                    ? 'Falta 1 clube para começar'
+                    : 'Faltam ' + needed + ' clubes para começar'
+                  : 'Caixa inicial de ' + euros(league.budget) + ' por clube'}
             </small>
           </div>
           <div className="row wrap">

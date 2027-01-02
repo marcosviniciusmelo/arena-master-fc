@@ -1,3 +1,4 @@
+import type { DuelRoom } from './duel-types'
 import { MongoClient, MongoServerError, type Db } from 'mongodb'
 import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
 import path from 'node:path'
@@ -30,6 +31,7 @@ async function connect(): Promise<Connection> {
       db.collection('login_codes').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
       db.collection('login_limits').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
       db.collection('leagues').createIndex({ deadline: 1 }),
+      db.collection('leagues').createIndex({ duelDueAt: 1 }, { sparse: true }),
       db.collection('leagues').createIndex({ createdAt: -1 }),
     ])
     return { client, db }
@@ -176,6 +178,9 @@ export class Store {
   async savePlay(id: string, version: number, round: number, home: string, room: PlayRoom) {
     const prior = room.revision
     const next = { ...room, revision: prior + 1 }
+    // Publish the new clock once. Managers on other pitches keep independent
+    // end times and normal input packets never invalidate the public feed.
+    const end = prior === 0 ? room.playEndsAt : undefined
     if (!this.leagues)
       return writeLocal((data) => {
         const league = data.leagues.find(
@@ -184,6 +189,10 @@ export class Store {
         if (!league || (league.plays?.[home]?.revision ?? 0) !== prior) return false
         ;(league.plays ??= {})[home] = next
         league.playRevision = (league.playRevision ?? 0) + 1
+        if (end !== undefined && league.live) {
+          league.deadline = league.live.endsAt = Math.max(league.live.endsAt, end)
+          league.version++
+        }
         return true
       })
     const key = 'plays.' + home
@@ -194,7 +203,41 @@ export class Store {
         'live.round': round,
         [key + '.revision']: prior || { $exists: false },
       },
-      { $set: { [key]: next }, $inc: { playRevision: 1 } },
+      {
+        $set: { [key]: next },
+        $inc: { playRevision: 1, ...(end !== undefined && { version: 1 }) },
+        ...(end !== undefined && { $max: { 'live.endsAt': end, deadline: end } }),
+      },
+    )
+    return result.matchedCount === 1
+  }
+
+  async forDuel(id: string, key: string) {
+    if (!this.leagues) return this.get(id)
+    return this.leagues.findOne<Pick<League, 'version' | 'duelRooms' | 'teams'>>(
+      { _id: id },
+      {
+        projection: { _id: 0, version: 1, 'teams.manager.id': 1, 'teams.clubId': 1, ['duelRooms.' + key]: 1 },
+      },
+    )
+  }
+
+  // Heartbeats update one pitch, without invalidating every participant's league feed.
+  async saveDuel(id: string, key: string, version: number, room: DuelRoom, deadline: number) {
+    const next = { ...room, revision: room.revision + 1 }
+    if (!this.leagues)
+      return writeLocal((data) => {
+        const league = data.leagues.find((l) => l.id === id && l.version === version)
+        if (!league?.duelRooms || league.duelRooms[key]?.revision !== room.revision) return false
+        league.duelRooms[key] = next
+        league.duelDueAt = Math.min(league.duelDueAt ?? Infinity, deadline)
+        league.playRevision = (league.playRevision ?? 0) + 1
+        return true
+      })
+    const path = 'duelRooms.' + key
+    const result = await this.leagues.updateOne(
+      { _id: id, version, [path + '.revision']: room.revision },
+      { $set: { [path]: next }, $inc: { playRevision: 1 }, $min: { duelDueAt: deadline } },
     )
     return result.matchedCount === 1
   }
@@ -223,10 +266,15 @@ export class Store {
   async due(now: number) {
     if (!this.leagues) {
       return (await readLocal()).leagues
-        .filter((l) => l.deadline !== null && l.deadline <= now)
+        .filter(
+          (l) =>
+            (l.deadline !== null && l.deadline <= now) || (l.duelDueAt !== undefined && l.duelDueAt <= now),
+        )
         .map((l) => l.id)
     }
-    const docs = await this.leagues.find({ deadline: { $lte: now } }, { projection: { _id: 1 } }).toArray()
+    const docs = await this.leagues
+      .find({ $or: [{ deadline: { $lte: now } }, { duelDueAt: { $lte: now } }] }, { projection: { _id: 1 } })
+      .toArray()
     return docs.map((doc) => doc._id)
   }
 

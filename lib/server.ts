@@ -1,3 +1,4 @@
+import { involved } from './duel-types'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { type NextRequest, NextResponse } from 'next/server'
 import clubData from '../data/clubs.json'
@@ -5,7 +6,7 @@ import type { Action, Club, League, Offer, RequestAction, Round, State, User } f
 import { applyAction, createLeague, GameError, tick, ROUND_MS } from './engine'
 import { offerPush } from './push-offer'
 import { receivesDealNotice } from './deal-notices'
-import { advance, elapsedTick, liveReport } from './play-room'
+import { advance, fieldTick, liveReport } from './play-room'
 import { standings } from './simulation'
 import {
   adminEmails,
@@ -170,6 +171,9 @@ export function visibleLeague(league: League, user: User | null, now = Date.now(
         }
       }),
   }
+  delete safe.duelRooms
+  delete safe.duelDueAt
+  if (league.duels) safe.duels = club ? league.duels.filter((d) => involved(d, club)) : []
   delete safe.plays
   delete safe.playRevision
   delete safe.removedManagerIds
@@ -207,8 +211,8 @@ export async function refresh(store: LeagueStore, id: string, now?: number) {
       // Save an idle CPU game every few seconds while it has spectators. Resuming a
       // live broadcast then requires only a few steps, not the whole match.
       if (current.live && current.plays && store.savePlay) {
-        const target = elapsedTick(current.live.startsAt, now ?? Date.now())
         for (const [home, room] of Object.entries(current.plays)) {
+          const target = fieldTick(room, current.live.startsAt, now ?? Date.now())
           if (target - room.game.tick < 100) continue
           const updated = structuredClone(room)
           advance(updated, target)

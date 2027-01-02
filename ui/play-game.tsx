@@ -20,7 +20,10 @@ import { usePlaySession } from './play-session'
 import { club, players, Crest, useGame, type Modal } from './common'
 import type { League, Match } from '@/lib/types'
 import { useVideoFullscreen } from './video-fullscreen'
-import { LAST_TICK } from '@/lib/play-room'
+import { HALF_TICKS, DT_MS } from '@/lib/arcade'
+import { MAX_PAUSES } from '@/lib/duel-types'
+import { DuelPause } from './duel-pause'
+import { euros } from '@/lib/money'
 
 type PlayModal = Extract<Modal, { kind: 'play' }>
 
@@ -132,7 +135,7 @@ function Guide() {
         <strong>
           <i className="pg-keys">J · </i>Passe
         </strong>
-        <span>Aponte para um colega. Na defesa, troca o jogador.</span>
+        <span>Aponte e toque. Segure para passar longe. Na defesa, troca o jogador.</span>
       </div>
       <div>
         <strong>
@@ -151,7 +154,8 @@ function Guide() {
 
 function Session({ modal, close, restart }: { modal: PlayModal; close: () => void; restart: () => void }) {
   const { league, mine } = useGame()
-  const { match, clubId, live } = modal
+  const { match, clubId, live, duelId } = modal
+  const friendly = league.duels?.find((item) => item.id === duelId)
   const view = usePlayView()
   const kits = uniforms(match.home, match.away)
   const colors = kits.map((k) => k.shirt)
@@ -161,7 +165,8 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
   }
   const side = match.home === clubId ? 0 : 1
   const [menu, pause] = useState(false)
-  const { game, input, hud, started, warning, ended } = usePlaySession({
+  const { game, input, hud, started, warning, ended, duel, request, working } = usePlaySession({
+    duelId,
     match,
     live,
     side,
@@ -171,11 +176,23 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
   const dialog = useRef<HTMLDialogElement>(null)
   const finalRound = live && league.rounds.find((r) => r.number === live.round)
   const finalMatch = finalRound?.playedAt ? finalRound.matches.find((m) => m.home === match.home) : undefined
-  const finished = ended || !!finalMatch || (live && live.startsAt !== league.live?.startsAt)
+  const finished =
+    (duelId && friendly?.status !== 'playing') ||
+    ended ||
+    !!finalMatch ||
+    (live && live.startsAt !== league.live?.startsAt)
   const attack = hud?.possession === side
   const runner = hud && players[hud.runner]
-  const score = finalMatch ? [finalMatch.hg!, finalMatch.ag!] : (hud?.score ?? [0, 0])
-  const minute = Math.floor(((hud?.tick ?? 0) * 90) / LAST_TICK)
+  const score = friendly?.score ?? (finalMatch ? [finalMatch.hg!, finalMatch.ag!] : (hud?.score ?? [0, 0]))
+  const tick = hud?.tick ?? 0
+  const second = tick >= HALF_TICKS
+  const seconds = Math.floor(((tick - (second ? HALF_TICKS : 0)) * DT_MS) / 1000)
+  const clock =
+    (second ? '2º' : '1º') + ' ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+  const stopped = duel && duel.phase !== 'first' && duel.phase !== 'second' && duel.phase !== 'finished'
+  const canPause = duel && duel.pauses[side] < MAX_PAUSES && !stopped
+  const paid = friendly?.credits?.[side]
+  const online = !!live || !!duelId
   const right = side === 0 ? 1 : 0
   const ids = [match.home, match.away]
   const goal = hud?.goal && players[hud.goal]
@@ -208,11 +225,11 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
       className="pg-game"
       ref={dialog}
       aria-label="Jogar partida"
-      data-live={!!live}
+      data-live={online}
       onCancel={(e) => {
         e.preventDefault()
         if (finished) close()
-        else pause((v) => !v)
+        else if (!stopped) pause((v) => !v)
       }}
     >
       <div className="pg-scene">
@@ -220,12 +237,17 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
           <ArcadeField game={game} side={side} view={view} />
         </div>
         <CameraButton view={view} />
-        <div className="pg-hud">
+        <div className="pg-hud" inert={!!(finished || stopped || menu)}>
           <button
-            aria-label={live ? 'Controles e menu' : 'Pausar e ver controles'}
-            onClick={() => pause(true)}
+            aria-label={
+              canPause ? 'Pausar para substituir' : online ? 'Controles e menu' : 'Pausar e ver controles'
+            }
+            disabled={working || !!stopped}
+            onClick={() =>
+              canPause ? request({ command: 'pause', number: duel.pauses[side] + 1 }) : pause(true)
+            }
           >
-            {live ? <CircleHelp /> : <Pause />}
+            {online && !canPause ? <CircleHelp /> : <Pause />}
           </button>
           <div className="pg-board">
             <span data-side={side} style={{ '--kit': colors[side] } as React.CSSProperties}>
@@ -240,13 +262,26 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
               <Crest id={ids[right]} size={24} />
             </span>
           </div>
-          <button aria-label={live ? 'Voltar para a simulação' : 'Sair do treino'} onClick={close}>
+          <button
+            aria-label={duelId ? 'Voltar à liga' : live ? 'Voltar para a simulação' : 'Sair do treino'}
+            onClick={close}
+          >
             <X />
           </button>
         </div>
         <div className="pg-clock">
-          <b>{finished ? '90' : minute}′</b>
-          <span>{live ? (hud?.rival ? '1 x 1 online' : 'Ao vivo · IA') : 'Treino · IA'}</span>
+          <b>{finished ? 'Fim' : clock}</b>
+          <span>
+            {friendly
+              ? friendly.ai
+                ? 'Contra IA'
+                : '1 × 1 online'
+              : live
+                ? hud?.rival
+                  ? '1 × 1 online'
+                  : 'Ao vivo · IA'
+                : 'Treino · IA'}
+          </span>
         </div>
         {hud && <MiniPitch game={game} side={side} home={colors[0]} away={colors[1]} />}
         {hud && (
@@ -266,7 +301,7 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
             <ArrowRight size={14} />
           </div>
         )}
-        {!started && !live && !menu && view.status !== 'loading' && (
+        {!started && !online && !menu && view.status !== 'loading' && (
           <div className="pg-hint">
             <span className="pg-touch">Mova o joystick para começar</span>
             <span className="pg-keys">Use WASD ou as setas para começar</span>
@@ -287,13 +322,28 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
         <PlayPad
           input={input}
           attack={attack}
-          disabled={!!(menu || finished || !hud || !yours || view.status === 'loading')}
+          disabled={!!(menu || stopped || finished || !hud || !yours || view.status === 'loading')}
         />
-        {(menu || finished) && (
+        {!finished && stopped && (
+          <DuelPause
+            key={duel.phase}
+            frame={duel}
+            side={side}
+            working={working}
+            request={request}
+            warning={warning}
+          />
+        )}
+        {((!stopped && menu) || finished) && (
           <div className="pg-shade">
             <section className="pg-menu">
               <div className="pg-caption">
-                {live ? (
+                {friendly ? (
+                  <>
+                    <Gamepad2 size={17} />
+                    {friendly.ai ? 'Contra IA' : 'Desafio online'}
+                  </>
+                ) : live ? (
                   <>
                     <Radio size={15} />
                     {finished ? 'Fim de jogo' : 'A IA joga por você enquanto lê'}
@@ -320,6 +370,17 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
                   <Guide />
                 </>
               )}
+              {finished && friendly && (
+                <p>
+                  {friendly.status === 'cancelled'
+                    ? 'Jogo cancelado'
+                    : paid === undefined
+                      ? 'Confirmando placar…'
+                      : paid
+                        ? '+' + euros(paid) + ' no caixa'
+                        : 'Sem prêmio'}
+                </p>
+              )}
               {finalMatch?.penalties && (
                 <p>
                   Pênaltis · {finalMatch.penalties[side]} – {finalMatch.penalties[right]}
@@ -331,14 +392,20 @@ function Session({ modal, close, restart }: { modal: PlayModal; close: () => voi
                   Voltar ao jogo
                 </button>
               )}
-              {finished && !live && (
+              {finished && !online && (
                 <button className="primary full" onClick={restart}>
                   <RefreshCw size={17} />
                   Jogar de novo
                 </button>
               )}
-              <button className={finished && live ? 'primary full' : 'secondary full'} onClick={close}>
-                {live ? (finished ? 'Voltar à liga' : 'Continuar na simulação') : 'Sair do treino'}
+              <button className={finished && online ? 'primary full' : 'secondary full'} onClick={close}>
+                {friendly
+                  ? 'Voltar à liga'
+                  : live
+                    ? finished
+                      ? 'Voltar à liga'
+                      : 'Continuar na simulação'
+                    : 'Sair do treino'}
               </button>
             </section>
           </div>

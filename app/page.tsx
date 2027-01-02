@@ -32,6 +32,7 @@ import {
 } from '@/ui/common'
 import { MobileBack, replaceGameUrl } from '@/ui/mobile-back'
 import { formatLabel, marketPaused } from '@/lib/formats'
+import { DuelBanner } from '@/ui/duel-lobby'
 import { Home } from '@/ui/home'
 import { Competition } from '@/ui/competition'
 import { Market } from '@/ui/market'
@@ -208,6 +209,7 @@ export default function Page() {
   const push = useOfferPush(state?.emailAuth && !state.demo ? state.user?.id : undefined)
   const [view, setView] = useState<View>('home')
   const [tab, setTab] = useState('')
+  const launched = useRef('')
   const [modal, show] = useState<Modal | null>(null)
   const [notification, setNotification] = useState<{ leagueId: string; offerId: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -512,6 +514,7 @@ export default function Page() {
       <main className="container" key={(id || '') + '/' + view}>
         <span key={tab + ':' + focus} className="arena-transition" aria-hidden="true" />
         {league && !(view === 'live' && league.live) && <Topbar />}
+        {mine && <DuelBanner modal={modal} launched={launched} />}
         {league?.live && view !== 'live' && <LiveStrip />}
         {ctx.incoming > 0 && !(view === 'market' && tab === 'offers') && <OfferReminder />}
         {mine && view === 'home' && !league.live && league.status !== 'finished' && <PushSettings hint />}
