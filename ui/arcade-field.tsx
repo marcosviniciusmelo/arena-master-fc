@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { bufferDensity, renderBudget } from '@/lib/render-budget'
 import { Camera } from 'lucide-react'
 import type { Arcade, Side } from '@/lib/arcade'
 import type { createPlayScene } from './arcade-scene'
@@ -120,6 +121,18 @@ export function ArcadeField({
       root.appendChild(canvas)
       return canvas
     }
+    const lightBudget = renderBudget(window.devicePixelRatio >= 1.75)
+    function lightSize() {
+      if (!ctx || !canvas || !width || !height) return
+      const dpr = bufferDensity(width, height, window.devicePixelRatio, lightBudget.scale, 'light')
+      const w = Math.round(width * dpr),
+        h = Math.round(height * dpr)
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w
+        canvas.height = h
+      }
+      ctx.setTransform(w / width, 0, 0, h / height, 0, 0)
+    }
     function resize() {
       const w = root.clientWidth,
         h = root.clientHeight
@@ -128,12 +141,8 @@ export function ArcadeField({
       height = h
       if (!width || !height) return
       if (scene) scene.resize(width, height)
-      if (ctx && canvas) {
-        const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2250000 / (width * height)))
-        canvas.width = Math.round(width * dpr)
-        canvas.height = Math.round(height * dpr)
-        ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0)
-      }
+      lightBudget.reset()
+      lightSize()
       last = 0
     }
     function clear() {
@@ -202,7 +211,10 @@ export function ArcadeField({
           void fallback()
           return
         }
-      } else draw?.(state, width, height, dt)
+      } else if (draw) {
+        if (lightBudget.sample(dt)) lightSize()
+        draw(state, width, height, dt)
+      }
       if (!ready) {
         ready = true
         setStatus(scene ? '3d' : light ? 'light' : 'fallback')

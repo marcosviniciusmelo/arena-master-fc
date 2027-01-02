@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { KeeperPose } from '@/lib/goalkeeping'
 import type { PitchFrame } from '@/lib/pitch-motion'
 
 // World axes are X down the pitch, Y height, Z across the pitch. Limb points
@@ -63,6 +64,50 @@ function swingAt(t: number, c: number) {
   return mix(a[c], b[c], ease(u)) + len * u * v * (v * left - u * right)
 }
 
+// Resolve a save from its contact time and the actual height of the ball.
+// The spring has a short, loaded stance. A low save hits the ground much
+// earlier than a jump to the crossbar, even at the same horizontal reach.
+function keeperMotion(save: KeeperPose, size: number) {
+  const { time, side, reach, z } = save
+  const low = 1 - ease((z - 0.2) / 1.05)
+  const high = ease((z - 1.17) / 1.14)
+  const lateral = ease((reach - 0.17) / 0.88)
+  const ready = ease((time + 0.32) / 0.11)
+  const spring = ease((time + 0.225) / 0.225)
+  const drop = ease(time / (0.23 + 0.12 * high - 0.11 * low))
+  const recover = ease((time - 0.29 - 0.05 * high) / 0.5)
+  const set = ready * (1 - recover)
+  const stroke = spring * (1 - recover)
+  const landing = drop * stroke
+  const extension = stroke * (1 - drop)
+  const crouch = ready * (1 - spring)
+  const tilt = Math.min(1.49, Math.atan2(reach, Math.max(0.09, z - 0.89))) * ease(reach / 0.91)
+  const roll = side * (tilt * extension + 1.37 * lateral * landing)
+  const centerHeight = 0.82 - 0.39 * low + 0.59 * high
+  const height = mix(centerHeight, 0.3 + 0.48 * unit((z - 0.23) / 0.93) + 0.66 * high, lateral)
+  const contactHip = Math.max(height / size, z / size - 1.065)
+  const groundHeight = mix(0.69 - 0.16 * low, 0.31, lateral)
+  // Transfer some weight beyond the support foot. Do not stretch the arm
+  // to make up for the last few centimetres on a fingertip stop.
+  const transfer = Math.max(0, reach - 0.88 * Math.sin(tilt)) * extension + 0.11 * landing * lateral
+  const collect = save.kind === 'catch' ? ease((time - 0.46) / 0.21) : ease((time - 0.055) / 0.25)
+  const gloves = ease((time + 0.25) / 0.235) * (1 - collect)
+  return {
+    set,
+    stroke,
+    landing,
+    crouch,
+    lateral,
+    low,
+    high,
+    roll,
+    contactHip,
+    groundHeight,
+    transfer,
+    gloves,
+  }
+}
+
 // No integration of wall-clock deltas. The same match time always yields the
 // same solution, including a backwards seek, a camera change or slow motion.
 export function createPoseSolver() {
@@ -111,8 +156,10 @@ export function createPoseSolver() {
     const size = profile?.scale ?? (keeper ? 1.018 : 0.975)
     const width = profile?.width ?? size
     const powerShift = (a.acceleration ?? 0) * (1 - Math.abs(a.dive))
-    const dive = Math.abs(a.dive)
-    const guard = keeper ? ease((27 - dist) / 19) * (1 - dive) : 0
+    const save = keeper ? a.save : undefined
+    const attempt = save ? keeperMotion(save, size) : undefined
+    const dive = attempt ? attempt.stroke : Math.abs(a.dive)
+    const guard = keeper ? ease((27 - dist) / 19) * (1 - dive) * (1 - a.control) : 0
     const elapsed = time - frame.event.minute
     const celebration =
       frame.event.type === 'goal' && a.team === frame.event.team && !keeper
@@ -173,7 +220,7 @@ export function createPoseSolver() {
     const bank =
       a.turn * (0.058 * move + 0.2 * sprint) * (1 - action) * (profile?.swing ?? 1) +
       lateralSpeed * (0.076 + powerShift * 0.1) * running
-    const roll = a.dive * a.dir * 1.44
+    const roll = (attempt?.roll ?? a.dive * 1.44) * a.dir
     const hipWave = 0.5 - 0.5 * Math.cos((cycle - 0.108) * 2)
     const rest = 0.958 + 0.005 * breath
     const pelvis =
@@ -185,7 +232,12 @@ export function createPoseSolver() {
     const hop = 0.135 * celebration * Math.max(0, Math.sin((elapsed - frame.impact) * 9))
     const hipHeight = mix(pelvis - 0.142 * guard - 0.024 * Math.abs(bank) + hop, 0.92 - 0.01 * power, action)
     const landing = keeper && elapsed > frame.impact ? Math.sin(Math.PI * dive) * dive : 0
-    const runningHeight = mix(hipHeight, 0.6 + 0.207 * dive, dive) - 0.46 * landing
+    const runningHeight = attempt
+      ? mix(hipHeight, 0.765, attempt.set) -
+        0.125 * attempt.crouch +
+        (attempt.contactHip - 0.765) * attempt.stroke +
+        (attempt.groundHeight - attempt.contactHip) * attempt.landing
+      : mix(hipHeight, 0.6 + 0.207 * dive, dive) - 0.46 * landing
     const slideHeight = 0.192 - 0.034 * glide + 0.42 * rise
     const jumpHeight = 0.979 - 0.19 * load + (air * (a.jump?.height ?? 0)) / size
     const height = runningHeight * (1 - gesture) + slide * slideHeight + jump * jumpHeight
@@ -198,6 +250,10 @@ export function createPoseSolver() {
     rot.setFromEuler(angles.set(0, yaw, roll))
     const sway = shift * (1 - gesture)
     point.set(a.x + cos * sway, height * size, a.y - sin * sway)
+    if (attempt && save) {
+      point.z += save.side * attempt.transfer
+      point.x += a.dir * 0.055 * attempt.stroke
+    }
     out.body.compose(point, rot, scale.set(width, size, size))
     let lean =
       0.055 +
@@ -222,7 +278,13 @@ export function createPoseSolver() {
       foot * (-0.42 * prepare + 0.19 * drive + 0.46 * follow)
     let rollTorso =
       -bank + 0.045 * move * Math.cos(cycle) + foot * (0.09 * prepare + 0.28 * drive + 0.06 * follow)
-    if (slide) {
+    if (attempt) {
+      const fold = attempt.low * (1 - attempt.lateral)
+      lean = mix(lean, 0.33 + 0.13 * attempt.crouch, attempt.set)
+      lean = mix(lean, 0.135 + 0.82 * fold + 0.25 * attempt.landing, attempt.stroke)
+      twist *= 1 - attempt.set
+      rollTorso *= 1 - attempt.set
+    } else if (slide) {
       lean = mix(lean, -0.79 - 0.18 * glide + 1.47 * rise, slide)
       twist = mix(twist, lead * (0.36 - 0.16 * glide - 0.46 * rise), slide)
       rollTorso = mix(rollTorso, lead * (0.3 + 0.07 * glide - 0.21 * rise), slide)
@@ -253,7 +315,7 @@ export function createPoseSolver() {
     out.head
       .compose(point.set(0, 0.765, 0.026), rot, scale.set(skull / width, skull / size, skull / size))
       .premultiply(out.torso)
-    if ((keeper && dive > 0) || strike) inverse.copy(out.body).invert()
+    if (attempt || (keeper && dive > 0) || strike) inverse.copy(out.body).invert()
     // Shorter steps and a wider base give the trailing foot room to close on
     // a shuffle. Keep a longer ground contact in a walk than in a sprint.
     const perRad = Math.min(0.74, Math.max(0.1, (a.metresPerRadian ?? 0.32) / size))
@@ -376,12 +438,32 @@ export function createPoseSolver() {
       }
       // A keeper pushes off, trailing both knees as the hips roll.
       l.hip.set(s * 0.101, 0, 0.021 * swing * running * forwardSpeed)
-      const diveToe = mix(y, -0.63 + s * 0.087 * a.dive, dive) + 0.39 * landing
-      const lateral = mix(x, s * 0.155, dive)
-      l.ankle.set(lateral, diveToe, mix(z, -0.3 - s * 0.17, dive))
-      l.boot.setFromEuler(
-        angles.set(pitch + 0.53 * dive, angle, -0.04 * s * sprint * swingWeight * (1 - gesture)),
-      )
+      if (attempt && save) {
+        const trail = s * save.side * a.dir
+        const flight = attempt.stroke
+        // Plant wide before pushing off. The trailing leg folds earlier;
+        // draw both heels back under the body during the recovery.
+        const rise = flight * (0.13 + 0.06 * trail) * attempt.high
+        const hang = flight * attempt.lateral
+        const dip = 0.086 - height + lift
+        const lateral = mix(x, s * (0.165 + 0.11 * (1 - attempt.lateral)), flight)
+        const sole = mix(dip, -0.67 + 0.068 * trail, hang) + rise
+        const back = (-0.27 - 0.14 * trail) * attempt.lateral - 0.14 * attempt.high
+        l.ankle.set(lateral, sole, mix(z, back, flight))
+        l.ankle.applyMatrix4(out.body)
+        l.ankle.y = Math.max(
+          l.ankle.y,
+          0.086 * size + 0.065 * flight * (attempt.lateral + 0.11 * attempt.high),
+        )
+        l.ankle.applyMatrix4(inverse)
+        pitch = mix(pitch, (0.43 + 0.11 * trail) * attempt.lateral + 0.13 * attempt.high, flight)
+      } else {
+        const diveToe = mix(y, -0.63 + s * 0.087 * a.dive, dive) + 0.39 * landing
+        const lateral = mix(x, s * 0.155, dive)
+        l.ankle.set(lateral, diveToe, mix(z, -0.3 - s * 0.17, dive))
+        pitch += 0.53 * dive
+      }
+      l.boot.setFromEuler(angles.set(pitch, angle, -0.04 * s * sprint * swingWeight * (1 - gesture)))
       // The knee bend plane turns upward as the tackle goes horizontal.
       const low = slide * (1 - rise)
       bend(
@@ -390,7 +472,7 @@ export function createPoseSolver() {
         l.ankle,
         0.456,
         0.452,
-        s * (0.125 + 0.28 * guard + 0.23 * sideStep) + 0.12 * bank,
+        s * (0.125 + 0.28 * guard + 0.23 * sideStep) + 0.12 * bank + (attempt ? Math.sin(roll) * 0.56 : 0),
         low,
         1 - 0.75 * low,
       )
@@ -459,7 +541,31 @@ export function createPoseSolver() {
       if (keeper) {
         const guardArm = guard * (1 - dive)
         l.wrist.lerp(point.set(s * 0.495, 0.085, 0.345), guardArm)
-        if (dive > 0) {
+        if (attempt && save) {
+          const grip = attempt.gloves
+          const held = save.kind === 'catch' && save.time >= 0
+          const target = held ? frame.ball : save
+          const highArm = a.dir * save.side * s > 0
+          const deflect = save.kind === 'parry' || save.kind === 'miss' ? ease(save.time / 0.115) : 0
+          const primary = save.z > 1.18 ? highArm : !highArm
+          // Solve to the glove centre, then back out the extra hand length.
+          // This keeps a catch between two palms without lengthening either arm.
+          const hold = primary ? 1 : 1 - 0.56 * attempt.lateral * deflect
+          point
+            .set(
+              target.x + a.dir * (-0.055 + deflect * 0.145),
+              target.z + (held ? 0.14 : 0),
+              target.y - s * a.dir * 0.123,
+            )
+            .applyMatrix4(inverse)
+          l.wrist.lerp(point, grip * hold)
+          l.wrist.applyMatrix4(out.body)
+          l.wrist.y = Math.max(l.wrist.y, 0.22 - 0.1 * grip)
+          l.wrist.applyMatrix4(inverse)
+          const palm = 0.11 * grip
+          bend(l.shoulder, l.elbow, l.wrist, 0.31, 0.262 + palm, s * 0.75 + Math.sin(roll) * 0.9, -0.22, -1)
+          l.wrist.lerp(l.elbow, palm / (0.262 + palm))
+        } else if (dive > 0) {
           const reach = ease(dive)
           // Stretch towards a reachable intercept. Once the shot has
           // beaten the keeper, the arms continue past the post instead
@@ -475,7 +581,8 @@ export function createPoseSolver() {
           if (save) point.lerp(l.shoulder, 0.245)
           l.wrist.lerp(point, reach)
         }
-        if (guardArm > 0 || dive > 0) bend(l.shoulder, l.elbow, l.wrist, 0.31, 0.262, s * 0.75, -0.2, -1)
+        if (!attempt && (guardArm > 0 || dive > 0))
+          bend(l.shoulder, l.elbow, l.wrist, 0.31, 0.262, s * 0.75, -0.2, -1)
       }
     }
     return out

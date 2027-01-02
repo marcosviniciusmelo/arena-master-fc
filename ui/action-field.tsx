@@ -106,7 +106,9 @@ const ActionStrip = memo(
             <time>{event.minute}′</time>
             <Icon size={15} />
           </span>
-          <strong>{title}</strong>
+          <strong>
+            {event.save?.kind === 'parry' ? 'Espalmada' : event.save?.kind === 'catch' ? 'Encaixe' : title}
+          </strong>
         </div>
         {second && <TokenButton token={second} assist={goal} />}
       </div>
@@ -115,6 +117,7 @@ const ActionStrip = memo(
   (a, b) =>
     a.event.minute === b.event.minute &&
     a.event.type === b.event.type &&
+    a.event.save?.kind === b.event.save?.kind &&
     a.first.team === b.first.team &&
     a.first.id === b.first.id &&
     a.second?.id === b.second?.id &&
@@ -302,7 +305,7 @@ export function ActionField({
   const before = finish && !after
   const scored = event.type === 'goal' && after
   const first = before && event.type === 'save' && target >= 0 ? target : source
-  const displayed: MatchEvent = before ? { ...event, type: 'shot' } : event
+  const displayed: MatchEvent = before ? { ...event, type: 'shot', save: undefined } : event
   // Reduced motion prevents autoplay. A user-controlled replay still needs
   // every frame on playback and while scrubbing, even when the clock is paused.
   const showTime = replay || motion ? time : event.minute + (finish && !after ? impact * 0.7 : 0.9)

@@ -1,4 +1,5 @@
 import { athleteProfile, type AthleteProfile } from './athlete-profile'
+import { diveAt, tuckedBall, type KeeperPose, type GloveTarget } from './goalkeeping'
 import { impactTime } from './playback'
 import { arrange, formationOf, formations } from './tactics'
 import type { Club, Match, MatchEvent, MatchSide, Player, Style, Team } from './types'
@@ -19,6 +20,7 @@ export type PitchActor = Shirt &
     turn: number
     strike?: { time: number; yaw: number; foot: number; power: number; plant: Point; lofted?: boolean }
     // Seconds relative to the start of a slide or the apex of a header.
+    save?: KeeperPose
     slideTime?: number
     jump?: { time: number; height: number }
     control: number
@@ -464,7 +466,11 @@ function segment(
   const shooter = type === 'save' ? (priorShot ? old : sides(attack) + 9) : source
   let post = side
   if (finish && priorShot) post = initialBall.y > 34 ? 1 : -1
-  const diveSign = type === 'goal' && m % 3 === 1 ? -post : post
+  const detail = type === 'save' ? record?.save : undefined
+  const diveSign = detail ? Math.sign(detail.offset) : type === 'goal' && m % 3 === 1 ? -post : post
+  const tip = detail?.kind === 'parry'
+  const lateral = detail ? clamp(Math.abs(detail.offset), 0, 1.62) : 0.79
+  const pushOff = detail ? clamp(lateral * 1.28, 0.12, 1.69) : 1.69
 
   if (pass) {
     if (kick && !record) rush(source, local(53.6, 34, dir), 36)
@@ -572,11 +578,28 @@ function segment(
     if (i === keeper && finish) {
       const span = Math.min(0.22, impact)
       const f = clamp((t - impact) / span + 1)
-      p.y += diveSign * 1.69 * smooth(f)
-      p.vy += (diveSign * 1.69 * 6 * f * (1 - f)) / span
+      p.y += diveSign * pushOff * smooth(f)
+      p.vy += (diveSign * pushOff * 6 * f * (1 - f)) / span
     }
     return p
   }
+  // The simulation stores event time rather than the full trajectory. Rebuild
+  // glove contact in the keeper's local space so seeking stays deterministic.
+  const glove = finish ? motion(keeper, impact) : undefined
+  const save: GloveTarget | undefined = glove
+    ? {
+        kind: type === 'save' ? (tip ? 'parry' : 'catch') : 'miss',
+        x: glove.x - attack * 0.32,
+        y: glove.y + diveSign * (type === 'save' ? lateral : 1.29),
+        z: detail?.height ?? (type === 'save' ? [1.07, 0.37, 1.83, 0.68][m % 4] : 1.34),
+        side: diveSign,
+        reach: type === 'save' ? lateral : 1.29,
+      }
+    : undefined
+  const saveTime = (u: number) =>
+    u < impact
+      ? ((u - impact) * 0.3) / Math.min(0.22, impact)
+      : ((u - impact) * 0.85) / Math.min(0.63, 1 - impact)
   function atFoot(p: Point, yaw: number, lateral: number, forward: number, z = 0) {
     const sin = Math.sin(yaw),
       cos = Math.cos(yaw)
@@ -652,11 +675,22 @@ function segment(
       key(0.43, foot(shooter, 0.43), target >= 0 ? 1.35 : 0.3)
       strike(shooter, 0.43)
     }
-    if (type === 'save') {
-      const glove = motion(keeper, impact)
-      key(impact, grounded({ x: glove.x - attack * 0.28, y: glove.y + diveSign * 0.79 }, 0.93), 0.12)
-      key(impact + (1 - impact) * 0.45, grounded(motion(keeper, impact + (1 - impact) * 0.45), 0.66), 0.06)
-      key(1, foot(keeper, 1))
+    if (type === 'save' && save) {
+      key(impact, { x: save.x, y: save.y, z: Math.max(0, save.z - 0.14) }, 0.12)
+      if (tip) {
+        const sideStep = save.side || post
+        const rebound = inside({ x: save.x - attack * 6, y: save.y + sideStep * 7.5 })
+        key(impact + (1 - impact) * 0.72, grounded(rebound), 0.46)
+        key(1, grounded(inside({ x: rebound.x - attack * 1.62, y: rebound.y + sideStep * 1.82 })), 0.15)
+      } else {
+        const span = Math.min(0.63, 1 - impact)
+        for (const phase of [0.28, 0.55, 0.76]) {
+          const t = impact + phase * span
+          const p = motion(keeper, t)
+          key(t, tuckedBall(save, saveTime(t), p.x, p.y, -attack))
+        }
+        key(1, foot(keeper, 1))
+      }
     } else {
       const offset = post * (type === 'goal' ? 2.75 : 5.9)
       key(
@@ -732,6 +766,8 @@ function segment(
     return { i, t, yaw, foot, power, plant }
   })
   return (u) => {
+    const saveAge = saveTime(u)
+    const keeperPose = save && saveAge >= -0.32 && saveAge <= 0.85 ? { ...save, time: saveAge } : undefined
     const actors = shirts.map(({ id, team, slot, dir }, i) => {
       let kick = 0,
         control = from[i].control * smooth(clamp(1 - u / 0.09))
@@ -759,7 +795,8 @@ function segment(
         kick,
         strike,
         control,
-        dive: i === keeper ? dive(u) : 0,
+        dive: i === keeper ? (detail && save ? diveAt(save, saveAge) : dive(u)) : 0,
+        save: i === keeper ? keeperPose : undefined,
       }
     })
     const controller =

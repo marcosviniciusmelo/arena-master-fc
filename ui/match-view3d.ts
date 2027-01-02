@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Player } from '@/lib/types'
+import { bufferDensity, renderBudget } from '@/lib/render-budget'
 import { matchRig, type Angle, type Orbit } from '@/lib/camera3d'
 import type { PitchFrame } from '@/lib/pitch-motion'
 import type { Kit } from './footballer'
@@ -26,15 +27,22 @@ export function ballMesh(resolution = 512) {
       const point = new T.Vector3().fromBufferAttribute(v, i)
       if (!points.some((p) => p.distanceTo(point) < 0.0001)) points.push(point)
     }
-    g.fillStyle = '#f9fcff'
-    g.fillRect(0, 0, resolution, resolution)
-    g.fillStyle = '#0b1a34'
+    const image = g.createImageData(resolution, resolution)
+    const pixels = image.data
+    const sin = new Float32Array(resolution),
+      cos = new Float32Array(resolution)
+    for (let i = 0; i < resolution; i++) {
+      const a = ((2 * i) / resolution) * Math.PI
+      sin[i] = Math.sin(a)
+      cos[i] = Math.cos(a)
+    }
     const v3 = new T.Vector3()
     for (let j = 0; j < resolution; j++) {
       const polar = ((j + 0.5) / resolution) * Math.PI
+      const radial = Math.sin(polar),
+        vertical = Math.cos(polar)
       for (let i = 0; i < resolution; i++) {
-        const a = ((2 * i) / resolution) * Math.PI
-        v3.set(-Math.cos(a) * Math.sin(polar), Math.cos(polar), Math.sin(a) * Math.sin(polar))
+        v3.set(-cos[i] * radial, vertical, sin[i] * radial)
         let best = -2,
           second = -2
         for (const p of points) {
@@ -44,9 +52,15 @@ export function ballMesh(resolution = 512) {
             best = d
           } else if (d > second) second = d
         }
-        if (best - second > 0.291 || best - second < 0.012) g.fillRect(i, j, 1, 1)
+        const dark = best - second > 0.291 || best - second < 0.012
+        const index = (j * resolution + i) * 4
+        pixels[index] = dark ? 11 : 249
+        pixels[index + 1] = dark ? 26 : 252
+        pixels[index + 2] = dark ? 52 : 255
+        pixels[index + 3] = 255
       }
     }
+    g.putImageData(image, 0, 0)
     panels.dispose()
   })
   map.anisotropy = 4
@@ -58,13 +72,15 @@ export function ballMesh(resolution = 512) {
 }
 
 export function createMatchScene(canvas: HTMLCanvasElement, tag: HTMLSpanElement) {
+  const small = window.matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) <= 680
+  const antialias = !small || window.devicePixelRatio < 1.75
   const gl = canvas.getContext('webgl2', {
     alpha: false,
-    antialias: true,
+    antialias,
     powerPreference: 'high-performance',
   })
   if (!gl) throw Error('WebGL 2 indisponível')
-  const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true, alpha: false })
+  const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias, alpha: false })
   renderer.setPixelRatio(1)
   renderer.outputColorSpace = T.SRGBColorSpace
   const scene = new T.Scene()
@@ -77,27 +93,31 @@ export function createMatchScene(canvas: HTMLCanvasElement, tag: HTMLSpanElement
   const rim = new T.DirectionalLight(0xc1dfff, 1.68)
   rim.position.set(-20, 10, 28)
   scene.add(sky, key, rim)
-  const turf = buildTurf(scene)
-  const stands = buildStands(scene)
-  const athletes = createAthletes(scene)
-  const ball = ballMesh()
+  const turf = buildTurf(scene, false, small)
+  const stands = buildStands(scene, small)
+  const athletes = createAthletes(scene, false, small)
+  const ball = ballMesh(small ? 160 : 320)
   scene.add(ball)
 
   const point = new T.Vector3()
+  const clip = small ? new T.Frustum() : undefined
+  const projection = new T.Matrix4()
+  const budget = renderBudget(window.devicePixelRatio >= 1.75)
+  let previous = 0
   let w = 0,
     h = 0
   const size = () => {
     const width = canvas.clientWidth,
       height = canvas.clientHeight
     if (!width || !height) return
-    const density = Math.min(2.1, Math.max(1.15, devicePixelRatio || 1), 1560 / Math.max(width, height))
+    const density = bufferDensity(width, height, window.devicePixelRatio, budget.scale, 'replay')
     const nextW = Math.round(width * density),
       nextH = Math.round(height * density)
     if (nextW === w && nextH === h) return
     w = nextW
     h = nextH
     renderer.setSize(w, h, false)
-    camera.aspect = w / h
+    camera.aspect = width / height
     camera.updateProjectionMatrix()
   }
   size()
@@ -110,7 +130,9 @@ export function createMatchScene(canvas: HTMLCanvasElement, tag: HTMLSpanElement
     kits: Kit[],
     players: Record<string, Player>,
   ) => {
-    if (!w) size()
+    const now = performance.now()
+    if (!w || budget.sample((now - previous) / 1000)) size()
+    previous = now
     const rig = matchRig(mode, focus, frame.ball, orbit)
     // Leave room for a pass on a tall phone without stretching the pitch.
     const fov = camera.aspect < 1 ? Math.min(72, rig.fov / Math.sqrt(camera.aspect)) : rig.fov
@@ -127,7 +149,13 @@ export function createMatchScene(canvas: HTMLCanvasElement, tag: HTMLSpanElement
     ball.rotation.set(b.y * 8, b.z * 2.2, -b.x * 8)
     stands.update(minute)
     turf.update(frame, minute)
-    athletes.update(frame, minute, kits, players)
+    if (clip) {
+      camera.updateMatrixWorld()
+      clip.setFromProjectionMatrix(
+        projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      )
+    }
+    athletes.update(frame, minute, kits, players, clip)
 
     renderer.render(scene, camera)
     const a = frame.actors[frame.active]

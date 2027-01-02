@@ -243,7 +243,7 @@ function pressArea(g: Draw) {
   segment(50, 55, 52, 53, 4, '#93b3d4')
 }
 
-export function buildStands(scene: THREE.Scene) {
+export function buildStands(scene: THREE.Scene, compact = false) {
   const group = new THREE.Group()
   group.name = 'ARENA • estádio'
   let state = 76001
@@ -411,7 +411,10 @@ export function buildStands(scene: THREE.Scene) {
   }
 
   const photographers = texture(128, 256, pressArea)
-  const crowd = texture(2048, 1024, (g) => crowdSheet(g, random))
+  const crowd = texture(compact ? 1024 : 2048, compact ? 512 : 1024, (g) => {
+    if (compact) g.scale(0.5, 0.5)
+    crowdSheet(g, random)
+  })
   const led = texture(2048, 128, ribbon)
   const glow = texture(128, 128, (g) => {
     const halo = g.createRadialGradient(64, 64, 0, 64, 64, 64)

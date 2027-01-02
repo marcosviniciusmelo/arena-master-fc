@@ -30,11 +30,9 @@ export function pitchShadows(scene: T.Scene) {
   const shadows = new T.InstancedMesh(plane, mat, 22 * 16 + 1)
   shadows.frustumCulled = false
   shadows.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  const data = new T.Color(),
-    matrix = new T.Matrix4(),
-    axisX = new T.Vector3(),
-    axisZ = new T.Vector3(),
-    up = new T.Vector3(0, 1, 0)
+  const shade = new T.InstancedBufferAttribute(new Float32Array(shadows.count * 3), 3)
+  shadows.instanceColor = shade.setUsage(T.DynamicDrawUsage)
+  const matrices = shadows.instanceMatrix.array
   scene.add(shadows)
   const a = new T.Vector3(),
     b = new T.Vector3(),
@@ -48,10 +46,18 @@ export function pitchShadows(scene: T.Scene) {
     const side = len + 2 * r
     const c = len ? dx / len : 1,
       s = len ? dz / len : 0
-    matrix.makeBasis(axisX.set(c * side, 0, s * side), up, axisZ.set(-s * r * 2, 0, c * r * 2))
-    matrix.setPosition((x + u) * 0.5, 0.022, (z + v) * 0.5)
-    shadows.setMatrixAt(shadows.count, matrix)
-    shadows.setColorAt(shadows.count++, data.setRGB(density, side / (2 * r), core))
+    // InstancedMesh starts with identity matrices. Only the two horizontal
+    // axes and the centre change. The shader consumes raw values, not RGB.
+    const index = shadows.count++
+    const at = index * 16
+    matrices[at] = c * side
+    matrices[at + 2] = s * side
+    matrices[at + 8] = -s * r * 2
+    matrices[at + 10] = c * r * 2
+    matrices[at + 12] = (x + u) * 0.5
+    matrices[at + 13] = 0.022
+    matrices[at + 14] = (z + v) * 0.5
+    shade.setXYZ(index, density, side / (2 * r), core)
   }
   function project(p: T.Vector3, q: T.Vector3, r: number) {
     const h = Math.max(0, (p.y + q.y) * 0.5)
@@ -94,7 +100,7 @@ export function pitchShadows(scene: T.Scene) {
     end({ ball }: PitchFrame) {
       stripe(ball.x, ball.y, ball.x, ball.y, 0.175 + 0.045 * ball.z, 0.57 / (1 + ball.z * 0.92), 0.29)
       shadows.instanceMatrix.needsUpdate = true
-      if (shadows.instanceColor) shadows.instanceColor.needsUpdate = true
+      shade.needsUpdate = true
     },
     dispose() {
       scene.remove(shadows)

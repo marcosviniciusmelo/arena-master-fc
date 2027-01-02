@@ -1,4 +1,4 @@
-// Adjust only the WebGL drawing buffer. The clock, camera and touch coordinates
+// Adjust the drawing buffer. The clock, camera and touch coordinates
 // use real seconds and CSS pixels. Discrete levels avoid resize noise.
 const scales = [1, 0.9, 0.8, 0.7, 0.6] as const
 
@@ -39,4 +39,25 @@ export function renderBudget(dense: boolean) {
       return true
     },
   }
+}
+
+// Keep the field in CSS pixels, including the joystick and the player marker.
+// Bound memory on high-DPR phones before the first slow frame arrives.
+export function bufferDensity(
+  width: number,
+  height: number,
+  dpr: number,
+  scale: number,
+  mode: 'play' | 'replay' | 'light',
+) {
+  const light = mode === 'light'
+  const phone = Math.min(width, height) <= 620 && dpr >= 1.5
+  const maximum = phone ? (light ? 1.82 : 1.9) : light ? 2 : 2.1
+  const pixelLimit = phone ? 1100000 : light ? 1800000 : 1540000
+  const budget = Math.min(
+    Math.sqrt(pixelLimit / Math.max(1, width * height)),
+    2048 / Math.max(width, height, 1),
+  )
+  const target = Math.min(maximum, dpr || 1, budget)
+  return Math.min(target, Math.max(1, target * scale))
 }

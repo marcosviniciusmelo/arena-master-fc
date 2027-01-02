@@ -560,6 +560,7 @@ function rig(scene: T.Scene) {
   const scale = new T.Vector3(),
     axis = new T.Vector3(),
     down = new T.Vector3(0, -1, 0)
+  const dimensions = new T.Vector3()
   const local = new T.Matrix4(),
     segment = new T.Matrix4(),
     foot = new T.Matrix4()
@@ -568,8 +569,9 @@ function rig(scene: T.Scene) {
 
   function along(body: T.Matrix4, start: T.Vector3, end: T.Vector3, length: number) {
     axis.subVectors(end, start)
-    const ratio = axis.length() / length
-    swing.setFromUnitVectors(down, axis.normalize()).multiply(flip)
+    const distance = axis.length()
+    const ratio = distance / length
+    swing.setFromUnitVectors(down, axis.divideScalar(distance || 1)).multiply(flip)
     segment.compose(start, swing, scale.set(1, ratio, 1)).premultiply(body)
   }
 
@@ -594,8 +596,16 @@ function rig(scene: T.Scene) {
     d = 1,
   ) {
     const color = shade(tint)
-    local.makeScale(w, h, d).setPosition(x, y, z).premultiply(base)
-    mesh.setMatrixAt(mesh.count, local)
+    // The common cases are a bone's own matrix or just a change of girth.
+    // Avoid composing a second transform for every joint of every player.
+    if (x || y || z) {
+      local.makeScale(w, h, d).setPosition(x, y, z).premultiply(base)
+      mesh.setMatrixAt(mesh.count, local)
+    } else if (w === 1 && h === 1 && d === 1) {
+      mesh.setMatrixAt(mesh.count, base)
+    } else {
+      mesh.setMatrixAt(mesh.count, local.copy(base).scale(dimensions.set(w, h, d)))
+    }
     mesh.setColorAt(mesh.count++, color)
   }
 
@@ -633,9 +643,17 @@ function rig(scene: T.Scene) {
 // For a player a few dozen pixels high we keep the same pose and joints, but
 // model both the limb and its clothing in one profile. Each colour boundary
 // is a pair of close rings so the seam stays sharp without an extra draw.
-function mobileModel(scene: T.Scene) {
+function mobileModel(scene: T.Scene, detailedHeads = false) {
   const { batch, begin, end, dispose, along, put, segment, scale, foot, shade } = rig(scene)
   const fabric = atlas(128, false, true)
+  // Replay faces keep stable tiles even as the camera culls distant players.
+  const portraits = detailedHeads ? atlas(128, false, true) : undefined
+  const stamps: number[] = []
+  function prepareFace(i: number, look: PlayerLook, seed: number) {
+    if (!portraits || stamps[i] === seed) return
+    stamps[i] = seed
+    portraits.paint(i, (g) => portrait(g, look, seed))
+  }
   // Populate all 22 tiles before the first upload, including players out of view.
   // A camera pan must never repaint the atlas and regenerate its mipmaps.
   const shirts: Kit[] = []
@@ -709,7 +727,10 @@ function mobileModel(scene: T.Scene) {
       },
     ),
     2,
+    portraits?.material,
   )
+  const extras = portraits ? batch('hair pins', face.geometry.clone(), 2) : face
+  if (portraits) face.geometry.setAttribute('arenaSlot', slots)
   const hair = batch(
     'hair',
     sculpt(
@@ -846,6 +867,7 @@ function mobileModel(scene: T.Scene) {
   return {
     begin,
     prepareShirt,
+    prepareFace,
     draw(
       pose: AthletePose,
       kit: Kit,
@@ -864,12 +886,12 @@ function mobileModel(scene: T.Scene) {
       put(shirt, torso, '#fff')
       put(waist, body, kit.shorts)
       put(neck, torso, skin)
-      put(face, head, skin)
+      put(face, head, portraits ? '#fff' : skin)
       if (cut !== 'bald') {
         const shape = profiles[cut]
         put(hair, head, look.hair, 0, 0, 0, shape?.[0], shape?.[1], shape?.[2])
-        if (cut === 'bun') put(face, head, look.hair, 0, 0.082, -0.115, 0.6, 0.44, 0.55)
-        if (cut === 'locks') put(face, head, look.hair, 0, -0.02, -0.075, 1.15, 1.14, 0.58)
+        if (cut === 'bun') put(extras, head, look.hair, 0, 0.082, -0.115, 0.6, 0.44, 0.55)
+        if (cut === 'locks') put(extras, head, look.hair, 0, -0.02, -0.075, 1.15, 1.14, 0.58)
       }
       const bootsTint = boots[(seed >>> 3) % boots.length]
       const muscle = Math.min(1.13, Math.max(0.89, build)) - 1
@@ -895,13 +917,14 @@ function mobileModel(scene: T.Scene) {
     dispose() {
       dispose()
       fabric.dispose()
+      portraits?.dispose()
       twoTone.dispose()
     },
   }
 }
 
-export function createAthleteModel(scene: T.Scene, mobile = false) {
-  if (mobile) return mobileModel(scene)
+export function createAthleteModel(scene: T.Scene, mobile = false, detailedHeads = false) {
+  if (mobile) return mobileModel(scene, detailedHeads)
   const { batch, begin, end, dispose, along, put, segment, scale, foot } = rig(scene)
   const stamps: string[] = []
   const fabric = atlas(512),

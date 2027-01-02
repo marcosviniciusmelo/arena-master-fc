@@ -53,6 +53,7 @@ export type MatchEvent = Goal & {
     | 'shot'
   target?: string
   assist?: string
+  save?: { kind: 'catch' | 'parry'; height: number; offset: number }
 }
 export type MatchSide = { lineup: string[]; formation: string; style: Style }
 export type Match = {

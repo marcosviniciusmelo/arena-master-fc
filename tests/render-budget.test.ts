@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { renderBudget } from '../lib/render-budget'
+import { renderBudget, bufferDensity } from '../lib/render-budget'
 
 test('Em tela densa o campo começa leve e recupera nitidez só após fluidez sustentada', () => {
   const view = renderBudget(true)
@@ -28,4 +28,16 @@ test('Tela a 30 Hz mantém resolução estável, sem alternar de nível', () => 
   const initial = view.scale
   for (let i = 0; i < 300; i++) assert.equal(view.sample(1 / 30), false)
   assert.equal(view.scale, initial)
+})
+
+test('o desenho respeita os limites em retrato, paisagem e alta densidade sem reduzir mais que o necessário', () => {
+  for (const mode of ['play', 'light', 'replay'] as const) {
+    const density = bufferDensity(844, 390, 3, 0.8, mode)
+    assert.equal(density, bufferDensity(390, 844, 3, 0.8, mode))
+    assert.ok(density >= 1.4 && density <= 1.55)
+    assert.equal(bufferDensity(844, 390, 1, 0.6, mode), 1)
+    assert.ok(bufferDensity(844, 390, 3, 0.6, mode) < density)
+    assert.ok(bufferDensity(844, 390, 3, 1, mode) > density)
+    assert.ok(bufferDensity(2800, 1600, 3, 1, mode) * 2800 <= 2048)
+  }
 })

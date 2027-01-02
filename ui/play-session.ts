@@ -4,7 +4,7 @@ import type { DuelCommand, DuelFrame } from '@/lib/duel-types'
 import type { League, Match } from '@/lib/types'
 import { HALF_TICKS, startArcade, stepArcade, type Arcade, type Pad, type Side } from '@/lib/arcade'
 import { STEP_MS, LAST_TICK } from '@/lib/play-room'
-import { createPlayClock, driveDue } from '@/lib/play-timing'
+import { createPlayClock, driveDue, predictionPads, type Movement } from '@/lib/play-timing'
 import { players } from './common'
 
 const catalog = new Map(Object.entries(players))
@@ -28,7 +28,14 @@ type Frame = {
   goal?: string
   rival: boolean
 }
-type Snapshot = { duel?: DuelFrame; game: Arcade; human: boolean[]; now: number; phaseMs?: number }
+type Snapshot = {
+  duel?: DuelFrame
+  game: Arcade
+  human: boolean[]
+  motion?: Movement[]
+  now: number
+  phaseMs?: number
+}
 
 function frame(g: Arcade, side: Side, rival: boolean): Frame {
   const actor = g.players[g.selected[side]]
@@ -99,7 +106,8 @@ export function usePlaySession({
       queued: Pad | undefined,
       previousPad: Pad | undefined,
       localAction: Pad | undefined
-    let controlled = [false, false]
+    let projected: [Pad | null, Pad | null] = [null, null]
+    let generation = 0
     const clock = createPlayClock()
     let correction: Arcade | undefined
     let running = official
@@ -154,7 +162,10 @@ export function usePlaySession({
     async function sync() {
       if (closed || sending || document.hidden || !running) return
       sending = true
-      lastSend = performance.now()
+      const sent = performance.now()
+      lastSend = sent
+      const epoch = generation
+      const stale = () => closed || epoch !== generation
       const operation = pending.current
       pending.current = undefined
       const passive = watch || status.current.paused || frozen
@@ -164,19 +175,22 @@ export function usePlaySession({
         hadControl = true
         previousPad = pad
       }
-      controller = new AbortController()
-      const abort = controller
+      const abort = new AbortController()
+      // Pause, substitute or resume may have already committed on the server.
+      // Only cancel ordinary drive/watch requests on visibility changes.
+      controller = operation ? undefined : abort
       const timeout = setTimeout(() => abort.abort(), 2400)
       try {
         const response = await post(
           passive ? 'watch' : 'drive',
           passive ? undefined : pad,
-          controller.signal,
+          abort.signal,
           operation,
         )
-        if (closed) return
+        if (stale()) return
         if (operation && (response.status === 409 || response.status === 400)) {
-          warn((await response.json()).error)
+          const { error } = await response.json()
+          if (!stale()) warn(error)
           return
         }
         if (response.status === 410 || response.status === 409) {
@@ -191,7 +205,7 @@ export function usePlaySession({
         }
         if (!response.ok) throw Error()
         const snap: Snapshot = await response.json()
-        if (closed || !snap.game) return
+        if (stale() || !snap.game) return
         warn('')
         if (snap.duel) {
           if (
@@ -212,8 +226,8 @@ export function usePlaySession({
           }
           if (snap.duel.phase === 'finished') running = false
         }
-        controlled = snap.human
-        remote = controlled[rival]
+        projected = predictionPads(snap.game, snap.human, snap.motion)
+        remote = snap.human[rival]
         if (snap.game.tick >= LAST_TICK) running = false
         publish(snap.game)
         if (frozen || !running) {
@@ -224,7 +238,7 @@ export function usePlaySession({
           clock.confirm(
             snap.game.tick,
             snap.phaseMs,
-            lastSend,
+            sent,
             performance.now(),
             snap.duel?.phase === 'first' ? HALF_TICKS : LAST_TICK,
           )
@@ -234,10 +248,11 @@ export function usePlaySession({
           if (!passive && !status.current.paused) localAction = queued ?? (pad.action ? pad : localAction)
         }
       } catch {
-        if (!closed) warn('Reconectando… A IA assume se a conexão cair.')
+        if (!stale()) warn('Reconectando… A IA assume se a conexão cair.')
       } finally {
         if (operation && !closed) wait(false)
         clearTimeout(timeout)
+        controller = undefined
         sending = false
       }
     }
@@ -275,13 +290,8 @@ export function usePlaySession({
         : Math.min(LAST_TICK, g.tick + Math.floor(accumulated / STEP_MS))
       const stepped = g.tick < target
       while (g.tick < target) {
-        const pads: [Pad | null, Pad | null] = [null, null]
+        const pads: [Pad | null, Pad | null] = [projected[0], projected[1]]
         if (!passive) pads[side] = localAction ?? pad
-        for (const other of [0, 1] as const) {
-          if (!controlled[other] || pads[other]) continue
-          const runner = g.players[g.selected[other]]
-          pads[other] = { x: runner.vx / 9, y: runner.vy / 9, sprint: false }
-        }
         stepArcade(g, pads)
         localAction = undefined
         delete pad.action
@@ -300,8 +310,12 @@ export function usePlaySession({
       last = performance.now()
       lastSend = -Infinity
       if (document.hidden) {
+        generation++
+        controller?.abort()
         release()
+        input.current = neutral()
         correction = undefined
+        clock.reset()
       }
     }
     document.addEventListener('visibilitychange', visibility)

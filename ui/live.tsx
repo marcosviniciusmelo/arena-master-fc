@@ -224,7 +224,13 @@ function EventList({ match }: { match: Match }) {
             <button className="action-player" onClick={() => show({ kind: 'player', id: e.player })}>
               <BadgePortrait p={player} clubId={e.team} link />
               <span className="grow">
-                <b>{headlines[e.type]}</b>
+                <b>
+                  {e.save?.kind === 'parry'
+                    ? 'Espalmada'
+                    : e.save?.kind === 'catch'
+                      ? 'Defesa com encaixe'
+                      : headlines[e.type]}
+                </b>
                 <small>
                   {player.name}
                   {e.target ? ' → ' + players[e.target].shortName : ''}

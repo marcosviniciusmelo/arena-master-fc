@@ -1,4 +1,5 @@
-import { DT_MS, MATCH_TICKS, type Pad } from './arcade'
+import { DT_MS, MATCH_TICKS, type Arcade, type Pad, type Side } from './arcade'
+import type { PlayRoom } from './play-room'
 
 // Pace the display from a monotonic local clock, not from the arrival of HTTP responses.
 // Keep a sub-frame offset, favour quick samples, and cap speculation on a stalled connection.
@@ -48,4 +49,34 @@ export function driveDue(previous: Pad | undefined, pad: Pad, elapsed: number) {
     !!(previous.x || previous.y) !== !!(pad.x || pad.y) ||
     (previous.x - pad.x) ** 2 + (previous.y - pad.y) ** 2 >= 0.16
   )
+}
+
+// Keep only world-space movement for short network predictions. A one-shot
+// action, power and the controller's identity are private to the server.
+export type Movement = [x: number, y: number, sprint: 0 | 1] | null
+
+export function movementSnapshot(controls: PlayRoom['controls'], tick: number): Movement[] {
+  return controls.map((c): Movement =>
+    c && c.until > tick ? [c.pad.x, c.pad.y, c.pad.sprint ? 1 : 0] : null,
+  )
+}
+
+// Freeze the movement for this snapshot. Recomputing an axis from the
+// predicted velocity each tick would rapidly brake a sprint on a slow link.
+export function predictionPads(
+  game: Arcade,
+  human: boolean[],
+  motion?: Movement[],
+): [Pad | null, Pad | null] {
+  const read = (side: Side): Pad | null => {
+    if (!human[side]) return null
+    const axes = motion?.[side]
+    if (axes) return { x: axes[0], y: axes[1], sprint: axes[2] === 1 }
+    // A previous server version only sends the two human flags.
+    const p = game.players[game.selected[side]]
+    const speed = Math.hypot(p.vx, p.vy)
+    const scale = Math.max(6.2, speed)
+    return { x: p.vx / scale, y: p.vy / scale, sprint: speed > 6.6 }
+  }
+  return [read(0), read(1)]
 }

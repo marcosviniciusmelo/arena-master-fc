@@ -4,6 +4,7 @@ import { storeFor } from './db'
 import { DT_MS } from './arcade'
 import { BREAK_MS } from './duel-types'
 import { control } from './play-room'
+import { movementSnapshot } from './play-timing'
 import { readPad } from './play-server'
 import { GameError } from './game-error'
 import { endTime, substitution, syncDuel } from './duels'
@@ -72,6 +73,7 @@ export async function duel(req: NextRequest) {
             ? (now - room.startsAt - room.stoppedMs - (state.phase === 'second' ? BREAK_MS : 0)) % DT_MS
             : 0,
         human: room.controls.map((c) => !!c && c.until > room.game.tick),
+        motion: body.compact === true ? movementSnapshot(room.controls, room.game.tick) : undefined,
       })
     }
     return respond({ error: 'Sincronizando jogo.' }, 503)

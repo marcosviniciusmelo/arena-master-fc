@@ -1,4 +1,5 @@
 import { slotHeight, type Arcade, type Side } from './arcade'
+import { diveAt, tuckedBall } from './goalkeeping'
 import { strideLength, touchDistance } from './locomotion'
 import { athleteProfile } from './athlete-profile'
 import type { PitchActor, PitchFrame } from './pitch-motion'
@@ -41,6 +42,53 @@ function atFoot(p: { x: number; y: number }, yaw: number, lateral: number, forwa
   return { x: p.x + dx * forward + dy * lateral, y: p.y + dy * forward - dx * lateral }
 }
 
+// In the last steps of a ground pass, open the hips to the incoming ball,
+// shorten the stride and time the instep to meet it. Use relative closing
+// speed so a pass running away from its receiver never triggers a trap.
+function meetPass(g: Arcade, actor: PitchActor, dt: number, offset: number) {
+  const b = g.ball
+  const x = b.x + offset * b.vx - actor.x,
+    y = b.y + offset * b.vy - actor.y
+  const gap = Math.hypot(x, y)
+  if (gap < 0.1 || gap > 13 || b.z > 0.4) return
+  const closing = ((actor.vx - b.vx) * x + (actor.vy - b.vy) * y) / gap
+  if (closing <= 1) return
+  const eta = (gap - 0.65) / closing
+  const ready = ease((0.36 - eta) / 0.25)
+  if (!ready) return
+  const toward = Math.atan2(x, y)
+  const open = toward + 0.33 * clamp(arc((actor.dir * Math.PI) / 2 - toward), -1.3, 1.3)
+  actor.heading += clamp(arc(open - actor.heading) * ready, -6 * dt, 6 * dt)
+  actor.acceleration = mix(actor.acceleration ?? 0, -0.65, 0.75 * ready)
+  actor.control = Math.max(actor.control, ease((0.2 - eta) / 0.15))
+  const rate = Math.min(18, Math.hypot(actor.vx, actor.vy) / (actor.metresPerRadian ?? 0.35))
+  const phase = actor.stride + 0.75 + rate * Math.max(0, eta)
+  const error = Math.round(phase / Math.PI) * Math.PI - phase
+  actor.stride += clamp(error / (0.05 + Math.max(0, eta)), -0.64 * rate, 6) * ready * dt
+}
+
+// A fast runner cannot take the planted boot with him while the kicking
+// leg swings. Keep the hips within that leg's reach until the boot rolls
+// off its toe. Only the rendered pose changes, never the simulation.
+function brace(actor: PitchActor, support: NonNullable<PitchActor['strike']>, dt: number) {
+  const hold = 1 - ease((support.time + dt - 0.055) / 0.115)
+  if (!hold) return
+  const { yaw, plant, foot } = support
+  const sin = Math.sin(yaw),
+    cos = Math.cos(yaw)
+  const dx = actor.x - plant.x,
+    dy = actor.y - plant.y
+  const side = clamp((dx * cos - dy * sin) * foot, 0.14, 0.205) * foot
+  const forward = clamp(dx * sin + dy * cos, -0.16, 0.22)
+  actor.x = mix(actor.x, plant.x + sin * forward + cos * side, hold)
+  actor.y = mix(actor.y, plant.y + cos * forward - sin * side, hold)
+}
+
+// Start at the current stride and pull the knee back before accelerating
+// through impact. Only compress the early wind-up, not the flight clock.
+const swingTime = (t: number) => (t < -0.04 ? -0.04 + (t + 0.04) * 2.4 : t)
+const swingClock = (t: number) => (t < -0.04 ? -0.04 + (t + 0.04) / 2.4 : t)
+
 function strikeAt(
   g: Arcade,
   i: number,
@@ -50,36 +98,30 @@ function strikeAt(
   dt: number,
 ) {
   const p = g.players[i]
-  if (actor.jump || actor.slideTime !== undefined) return
+  if (actor.jump || actor.slideTime !== undefined || actor.save) return
   if (g.kicker === i && (g.contact === 'header' || g.contact === 'slide')) return
   // Retain one plant point in world space until the follow-through ends.
   const old = prev?.strike
   const isKick = g.kicker === i && g.flight > 0 && g.flight <= 4 && !g.restart
   const tackle = !g.restart && p.recovery >= 12 && p.kick > 0.4
-  if (old && old.time + dt <= 0.19) return { ...old, time: old.time + dt }
+  if (old) {
+    const next = actor.slot && !p.recovery ? swingTime(swingClock(old.time) + dt) : old.time + dt
+    // A stalled snapshot must not replay the original swing.
+    if (next <= 0.19 || (actor.slot && (isKick || tackle))) return { ...old, time: Math.min(0.19, next) }
+  }
   if (!isKick && !tackle) return
-  const t = (isKick ? g.flight - 1 : 14 - p.recovery) * step + lag - 0.035
+  const t =
+    (isKick ? g.flight - 1 : 14 - p.recovery) * step + lag - (isKick && actor.slot && prev ? 0.057 : 0.035)
   const yaw = isKick ? Math.atan2(g.ball.vx, g.ball.vy) : Math.atan2(g.ball.x - p.x, g.ball.y - p.y)
   const foot = Math.cos(actor.stride + 0.75) >= 0 ? 1 : -1
   return {
-    time: t,
+    time: isKick && actor.slot ? swingTime(t) : t,
     yaw,
     foot,
     lofted: isKick && g.contact === 'lob',
     power: tackle ? 0.4 : clamp(Math.hypot(g.ball.vx, g.ball.vy) / 33, 0.27, 1),
     plant: atFoot(actor, yaw, -0.18 * foot, 0.055),
   }
-}
-
-function keeperReach(g: Arcade, p: Runner, age: number) {
-  if (g.restart) return p.dive * (1 - ease(age / 0.52))
-  if (!g.shooting || p.side === g.possession || !g.ball.vx) return p.dive
-  const b = g.ball
-  const arrival = (p.x - b.x) / b.vx
-  if (arrival < 0 || arrival > 0.38) return p.dive
-  const gap = b.y + b.vy * arrival - p.y
-  // Anticipate the crossing before the discrete simulation records the contact.
-  return mix(p.dive, clamp(gap / 1.15, -1, 1), ease((0.38 - arrival) / 0.27))
 }
 
 function pose(
@@ -89,7 +131,6 @@ function pose(
   lag: number,
   dt: number,
   timing: { travel: number; correction: number; offset: number; turn: number; velocity: number },
-  goalAge: number,
 ): PitchActor {
   const p = g.players[i]
   const prev = previous?.id === p.id ? previous : undefined
@@ -113,10 +154,18 @@ function pose(
     acceleration: 0,
     kick: 0,
     control: g.owner === i ? 1 : 0,
-    dive: i % 11 === 0 ? keeperReach(g, p, goalAge) : 0,
+    dive: i % 11 === 0 ? p.dive : 0,
   }
   // Sample on the same fractional clock as the runner's position. In particular
   // the recovery should not jump in 50 ms steps on a high refresh display.
+  if (p.save) {
+    const { at, ...target } = p.save
+    const time = (g.tick - at) * step + (g.restart ? lag : timing.offset)
+    if (time >= -0.34 && time < 0.85) {
+      actor.save = { ...target, time }
+      actor.dive = diveAt(target, time)
+    }
+  }
   if (p.slideAt !== undefined) {
     const time = (g.tick - p.slideAt) * step + timing.offset
     if (time >= 0 && time < 1.1) actor.slideTime = time
@@ -137,6 +186,9 @@ function pose(
     const bound = Math.min(1, (dt * 10.4) / Math.max(1e-6, Math.hypot(dx, dy)))
     actor.x = clamp(prev.x + dx * bound, 0.5, 104.5)
     actor.y = clamp(prev.y + dy * bound, 0.5, 67.5)
+    const support =
+      actor.slot && !p.recovery && !actor.jump && actor.slideTime === undefined ? prev.strike : undefined
+    if (support) brace(actor, support, dt)
     const vx = (actor.x - prev.x) / dt
     const vy = (actor.y - prev.y) / dt
     // A network correction can move a boot several centimetres sideways.
@@ -146,7 +198,10 @@ function pose(
     const speed = Math.hypot(actor.vx, actor.vy)
     const oldSpeed = Math.hypot(prev.vx, prev.vy)
     // A sideways reconciliation or a keeper's shuffle must not turn the body.
-    const turn = clamp(arc(p.heading - prev.heading) * timing.turn, -13 * dt, 13 * dt)
+    const facing = support
+      ? support.yaw + arc(p.heading - support.yaw) * ease((support.time - 0.025) / 0.14)
+      : p.heading
+    const turn = clamp(arc(facing - prev.heading) * timing.turn, -13 * dt, 13 * dt)
     actor.heading = prev.heading + turn
     actor.turn = mix(prev.turn, turn / (13 * dt), 1 - Math.exp(-dt * 12))
     actor.acceleration = mix(
@@ -155,11 +210,12 @@ function pose(
       1 - Math.exp(-dt * 10),
     )
     actor.control = mix(prev.control, actor.control, correction)
-    actor.dive = mix(
-      prev.dive,
-      actor.dive,
-      1 - Math.exp(-dt * (Math.abs(actor.dive) > Math.abs(prev.dive) ? 22 : 9)),
-    )
+    if (!actor.save)
+      actor.dive = mix(
+        prev.dive,
+        actor.dive,
+        1 - Math.exp(-dt * (Math.abs(actor.dive) > Math.abs(prev.dive) ? 22 : 9)),
+      )
     // Integrate the path actually displayed, not the accumulated server stride.
     const along =
       (actor.vx * Math.sin(actor.heading) + actor.vy * Math.cos(actor.heading)) / Math.max(0.01, speed)
@@ -168,10 +224,25 @@ function pose(
   }
   actor.strike = strikeAt(g, i, actor, prev, lag, dt)
   if (actor.strike) actor.kick = ease(1 - Math.abs(actor.strike.time) / 0.1)
+  if (
+    prev &&
+    actor.slot &&
+    g.receiver === i &&
+    g.owner < 0 &&
+    !g.aerial &&
+    !actor.strike &&
+    !actor.jump &&
+    actor.slideTime === undefined
+  ) {
+    meetPass(g, actor, dt, timing.offset)
+    actor.heading = prev.heading + clamp(arc(actor.heading - prev.heading), -13 * dt, 13 * dt)
+  }
   return actor
 }
 
 function controlled(a: PitchActor, caught: boolean, age: number): Ball {
+  if (a.save?.kind === 'catch' && age < 0.72)
+    return tuckedBall(a.save, Math.max(0, a.save.time), a.x, a.y, a.dir)
   const pulse = Math.cos(a.stride + 0.75)
   const contact = Math.abs(pulse)
   const speed = Math.hypot(a.vx, a.vy)
@@ -201,6 +272,7 @@ function ballAt(g: Arcade, actors: PitchActor[], lag: number, goalAge: number, c
     }
   }
   if (g.owner >= 0) return controlled(actors[g.owner], caught, g.held * step + lag)
+  if (g.contact === 'parry' && g.flight === 0) return { x: b.x, y: b.y, z: b.z }
   const shooter = actors[g.kicker]
   // Resolve the last few centimetres of a contested touch on the visible
   // forehead or extended boot. Rejoin the authoritative trajectory immediately
@@ -266,20 +338,21 @@ export function createArcadeMotion() {
     display = next
     minute = now + lag
     const age = Math.max(0, (34 - game.restart) * step + lag)
-    const actors = game.players.map((_, i) => pose(game, i, last?.actors[i], lag, delta, timing, age))
+    const actors = game.players.map((_, i) => pose(game, i, last?.actors[i], lag, delta, timing))
     const source = game.kicker >= 0 ? game.kicker : game.owner
     const target = game.receiver >= 0 ? game.receiver : game.shooting ? (game.possession ? 0 : 11) : -1
     const previous = game.events.at(-1)
     const caught =
       game.owner >= 0 &&
       game.owner % 11 === 0 &&
-      game.held < 13 &&
-      previous?.type === 'save' &&
-      previous.player === actors[game.owner].id
+      game.held < 15 &&
+      (actors[game.owner].save?.kind === 'catch' ||
+        (previous?.type === 'save' && previous.player === actors[game.owner].id && !previous.save))
+    const saved = caught || (game.contact === 'parry' && game.flight < 10)
     const event: MatchEvent = {
       type: game.restart
         ? 'goal'
-        : caught
+        : saved
           ? 'save'
           : game.shooting
             ? 'shot'
@@ -305,6 +378,19 @@ export function createArcadeMotion() {
         ball.x = mix(before.x + game.ball.vx * travel, ball.x, correction)
         ball.y = mix(before.y + game.ball.vy * travel, ball.y, correction)
       }
+      // Carry the ball into the swing instead of snapping it through the
+      // pivot foot at the start of a cross-body pass.
+      const swing = actors[game.kicker]?.strike
+      if (
+        swing &&
+        swing.time < 0 &&
+        game.kicker % 11 !== 0 &&
+        Math.hypot(ball.x - before.x, ball.y - before.y) < 2.2
+      ) {
+        const approach = delta / (delta - swing.time)
+        ball.x = mix(before.x, ball.x, approach)
+        ball.y = mix(before.y, ball.y, approach)
+      }
       // On a first touch off the chest, ease the last metre down to the
       // instep. Cut this short immediately for a one-touch pass or shot.
       if (
@@ -316,7 +402,7 @@ export function createArcadeMotion() {
       )
         ball.z = Math.max(ball.z, before.z - delta * (6.4 + game.held * 1.5))
       const gap = Math.hypot(ball.x - before.x, ball.y - before.y, ball.z - before.z)
-      if (gap < 8 && gap > 0.01) {
+      if (gap < 8 && gap > 0.01 && !(caught && !game.held)) {
         const k = Math.min(1, ((game.owner < 0 ? 40 : 22) * delta) / gap)
         ball.x = mix(before.x, ball.x, k)
         ball.y = mix(before.y, ball.y, k)
@@ -332,7 +418,7 @@ export function createArcadeMotion() {
       source,
       target,
       active: game.selected[side],
-      impact: game.restart ? 0 : caught ? 0.3 : 0.68,
+      impact: game.restart ? 0 : saved ? 0.3 : 0.68,
       illustration: false,
     }
     last = frame

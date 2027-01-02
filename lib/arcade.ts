@@ -1,4 +1,5 @@
 import type { Match, MatchEvent, MatchSide, Player, Style } from './types'
+import { diveAt, intercept, tuckedBall, type KeeperAction } from './goalkeeping'
 import { strideLength, touchDistance } from './locomotion'
 import { effectiveRating, formations } from './tactics'
 
@@ -16,6 +17,7 @@ type Body = Point & { vx: number; vy: number }
 type HeaderBid = Point & { index: number }
 type Runner = Body & {
   heightCm?: number
+  save?: KeeperAction
   slideAt?: number
   jumpAt?: number
   jumpHeight?: number
@@ -54,7 +56,7 @@ export type Arcade = {
   // A one-touch request is valid for the intended receiver only.
   firstTouch?: { receiver: number; until: number; pad: Pad }
   lastTouchId?: string
-  contact?: 'lob' | 'header' | 'slide'
+  contact?: 'lob' | 'header' | 'slide' | 'parry'
   // Shared, JSON-safe point of contact on the descending arc. One bid per team.
   aerial?: Point & { at: number; z: number; bids: [HeaderBid | null, HeaderBid | null] }
 }
@@ -220,6 +222,9 @@ function record(g: Arcade, i: number, type: MatchEvent['type'], target?: number)
   const p = g.players[i]
   const e: MatchEvent = { type, team: g.teams[p.side], player: p.id, minute: minute(g) }
   if ((type === 'goal' || type === 'miss') && g.lastTouchId) e.player = g.lastTouchId
+  if (type === 'save' && (p.save?.kind === 'catch' || p.save?.kind === 'parry')) {
+    e.save = { kind: p.save.kind, height: p.save.z, offset: p.save.y - p.y }
+  }
   if (target !== undefined) e.target = g.players[target].id
   g.events.push(e)
 }
@@ -242,6 +247,11 @@ function take(g: Arcade, i: number) {
 }
 
 function carry(g: Arcade, p: Runner) {
+  if (p.save?.kind === 'catch' && g.tick - p.save.at < 15) {
+    const point = tuckedBall(p.save, (g.tick - p.save.at) * dt, p.x, p.y, sign(p.side))
+    Object.assign(g.ball, point, { vx: 0, vy: 0, vz: 0 })
+    return
+  }
   // Faster dribbles expose the ball on the forward stride, close touches protect it.
   const d = touchDistance(length2D(p.vx, p.vy), Math.cos(p.stride + 0.75))
   const b = g.ball
@@ -253,6 +263,7 @@ function carry(g: Arcade, p: Runner) {
 }
 
 function resetMotion(p: Runner) {
+  delete p.save
   delete p.slideAt
   delete p.jumpAt
   delete p.jumpHeight
@@ -444,19 +455,94 @@ function support(g: Arcade, p: Runner) {
 
 function keeper(g: Arcade, p: Runner) {
   const b = g.ball
-  const depth = Math.abs(b.x - goal(other(p.side)))
-  const coming = g.shooting && g.possession !== p.side
-  let y = clamp(34 + (b.y - 34) * 0.26, 31.45, 36.55)
-  const x = goal(other(p.side)) + sign(p.side) * clamp(depth * 0.135, 1.35, 5.4)
-  if (coming && b.vx) {
-    // Blend the reaction instead of rounding ability to whole ticks.
-    const reaction = clamp((g.flight - (3.4 - 1.05 * p.skill)) * 0.8)
-    const intercept = clamp(b.y + ((p.x - b.x) / b.vx) * b.vy + g.anticipation, 30.5, 37.5)
-    y += (intercept - y) * reaction
-    if (depth < 8) p.dive = clamp(y - p.y, -1, 1)
+  const dir = sign(p.side)
+  const line = goal(other(p.side))
+  const depth = Math.abs(b.x - line)
+  const coming = g.shooting && g.possession !== p.side && b.vx * dir < 0
+  if (p.save && p.save.kind !== 'attempt' && p.recovery > 0) {
+    // Land on the same side, slowing the slide before getting back up.
+    p.vy *= 0.64
+    p.y = clamp(p.y + p.vy * dt, 29.7, 38.3)
+    p.vx = 0
+    return
   }
-  advance(p, x - p.x, y - p.y, coming ? 4.9 : 4)
-  p.heading = (sign(p.side) * Math.PI) / 2
+  const closing = !coming && g.owner >= 0 && g.possession !== p.side && depth < 17 && Math.abs(b.y - 34) < 10
+  // Close the angle on a breakaway. Once the shot is struck, plant rather
+  // than retreating towards the goal line throughout the flight.
+  const hold = clamp(depth * 0.135, 1.35, 5.4)
+  const stand = closing ? Math.max(hold, Math.min(4.4, depth * 0.39)) : hold
+  const x = coming ? p.x : line + dir * stand
+  let y = clamp(34 + (b.y - 34) * (closing ? 0.37 : 0.26), 31.45, 36.55)
+  if (coming) {
+    const reaction = clamp((g.flight - (3.5 - 1.34 * p.skill)) * 0.75)
+    const plane = (p.x + dir * 0.32 - b.x) / b.vx
+    const predicted = b.y + Math.max(0, plane) * b.vy
+    const target = clamp(predicted + g.anticipation * 0.76, 30.45, 37.55)
+    y += (target - y) * reaction
+  }
+  advance(p, x - p.x, y - p.y, coming ? 4.65 + 0.78 * p.skill : closing ? 4.55 : 4)
+  p.heading = (dir * Math.PI) / 2
+  if (coming) {
+    const shot = intercept(p, b, dir, g.flight * dt, g.anticipation)
+    if (shot && g.flight >= 2) {
+      const at = g.tick + Math.max(0, Math.ceil(shot.t / dt) - 1)
+      p.save = { ...shot.target, at, kind: 'attempt' }
+      p.dive = diveAt(p.save, (g.tick - at) * dt)
+      return
+    }
+  }
+  if (p.save?.kind === 'attempt') delete p.save
+}
+
+// Test the entire trajectory to the gloves BEFORE accepting a goal or an
+// out-of-play event. This also covers headers from inside the six-yard box.
+function stopShot(g: Arcade, limit: number) {
+  const side = other(g.possession)
+  const index = side * 11
+  const p = g.players[index]
+  if (p.recovery > 0) return false
+  const b = g.ball
+  const dir = sign(side)
+  const impact = intercept(p, b, dir, (g.flight - 1) * dt, g.anticipation)
+  if (!impact || impact.t > limit) return false
+  const { target, secure, reachable, speed } = impact
+  const kind = !reachable ? 'miss' : secure ? 'catch' : 'parry'
+  p.save = { ...target, at: g.tick, kind }
+  p.dive = diveAt(p.save, 0)
+  p.recovery = kind === 'catch' ? 15 : Math.round(5 + 8 * Math.abs(p.dive))
+  p.vx = 0
+  p.vy *= 0.55
+  if (!reachable) return false
+  record(g, index, 'save')
+  if (kind === 'catch') {
+    take(g, index)
+    return true
+  }
+  // Push difficult shots away from the middle. At full stretch a high
+  // ball goes over the bar for a corner, otherwise both teams race for it.
+  const lateral = target.side || Math.sign(b.vy) || (p.y < 34 ? -1 : 1)
+  const high = target.z > 2.14 && target.reach > 0.5 && Math.abs(p.x - goal(other(side))) < 4.8
+  const pace = clamp(0.37 * speed, 6.6, 14.2)
+  b.x = target.x
+  b.y = target.y
+  b.z = Math.max(0, target.z - 0.14)
+  b.vx = dir * pace * (high ? -0.84 : 0.63)
+  b.vy = lateral * pace * (high ? 0.38 : 0.78)
+  b.vz = high ? 5.6 : 1.38 + 0.68 * target.z
+  g.owner = g.receiver = -1
+  g.kicker = index
+  g.contact = 'parry'
+  g.shooting = false
+  g.possession = side
+  g.lastTouchId = p.id
+  g.held = g.flight = 0
+  g.switchLock = [0, 0]
+  delete g.aerial
+  delete g.firstTouch
+  const chase = { x: b.x + b.vx * 0.45, y: b.y + b.vy * 0.45 }
+  g.selected[0] = nearest(g, 0, chase)
+  g.selected[1] = nearest(g, 1, chase)
+  return true
 }
 
 // Find a teammate in the stick's cone. The computer also discounts passes
@@ -590,6 +676,16 @@ function shoot(g: Arcade, p: Runner, pad: Pad | null) {
 }
 
 function dribble(g: Arcade, p: Runner, pad: Pad | null) {
+  if (p.save?.kind === 'catch') {
+    if (g.tick - p.save.at < 15) {
+      // Queue the first outlet while the keeper gathers the ball. Do not
+      // cancel a catch or force a second tap on mobile.
+      if (pad && (pad.action === 'pass' || pad.action === 'lob' || pad.action === 'shoot'))
+        g.firstTouch = { receiver: g.owner, until: p.save.at + 15, pad: { ...pad } }
+      return advance(p, 0, 0, 0)
+    }
+    delete p.save
+  }
   if (pad?.action === 'pass' || pad?.action === 'lob') return pass(g, p, pad)
   if (pad?.action === 'shoot' && p.depth >= 0) return shoot(g, p, pad)
   if (p.depth < 0) {
@@ -637,6 +733,8 @@ function dribble(g: Arcade, p: Runner, pad: Pad | null) {
 function goalKick(g: Arcade, side: Side) {
   const i = side * 11
   const p = g.players[i]
+  delete p.save
+  p.recovery = p.dive = 0
   p.x = side ? 100 : 5
   p.y = 34
   p.vx = p.vy = 0
@@ -907,6 +1005,7 @@ function travel(g: Arcade) {
   const end = b.vx === 0 ? Infinity : ((b.vx > 0 ? 105 : 0) - b.x) / b.vx
   const touch = b.vy === 0 ? Infinity : ((b.vy > 0 ? 68 : 0) - b.y) / b.vy
   const t = Math.min(dt, end, touch)
+  if (g.shooting && stopShot(g, t)) return
   b.x += b.vx * t
   b.y += b.vy * t
   b.z = Math.max(0, b.z + b.vz * t - 4.9 * t * t)
@@ -941,11 +1040,13 @@ function travel(g: Arcade) {
   const keeperIndex = defender * 11
   const k = g.players[keeperIndex]
   if (
+    !g.shooting &&
+    k.recovery === 0 &&
+    !(g.kicker === keeperIndex && g.flight < 8) &&
     Math.abs(k.x - b.x) < 1.18 &&
     Math.abs(b.y - k.y) < 1.43 + 0.29 * k.skill &&
     b.z < 2.37 + 0.6 * k.skill
   ) {
-    if (g.shooting) record(g, keeperIndex, 'save')
     take(g, keeperIndex)
     return
   }
@@ -959,7 +1060,13 @@ function travel(g: Arcade) {
   for (let i = 0; i < 22; i++) {
     if ((i === g.kicker && g.flight < 8) || (g.shooting && g.players[i].side === s)) continue
     const p = g.players[i]
-    if (p.slideAt !== undefined || p.jumpAt !== undefined || (b.z > 1.1 && b.z > standingHead(p))) continue
+    if (
+      p.depth < 0 ||
+      p.slideAt !== undefined ||
+      p.jumpAt !== undefined ||
+      (b.z > 1.1 && b.z > standingHead(p))
+    )
+      continue
     const radius = g.shooting ? 0.74 : i === g.receiver ? (chest ? 1.86 : 1.65) : 1.1
     const d = (p.x - b.x) ** 2 + (p.y - b.y) ** 2
     if (d < radius * radius && d < best) {
@@ -968,7 +1075,7 @@ function travel(g: Arcade) {
     }
   }
   if (closest !== -1) {
-    if (g.shooting) record(g, closest, closest % 11 === 0 ? 'save' : 'tackle')
+    if (g.shooting) record(g, closest, 'tackle')
     take(g, closest)
   }
 }
@@ -1090,7 +1197,8 @@ export function stepArcade(g: Arcade, inputs: [Pad | null, Pad | null]): void {
     g.firstTouch = { receiver: g.receiver, until: g.tick + 6, pad: { ...attack } }
   const oldX = b.x,
     oldY = b.y
-  const close = nearest(g, def, g.aerial ?? b)
+  const rebound = g.contact === 'parry' ? { x: b.x + b.vx * 0.32, y: b.y + b.vy * 0.32 } : undefined
+  const close = nearest(g, def, g.aerial ?? rebound ?? b)
   if (inputs[def]?.action === 'slide') beginSlide(g, def, inputs[def])
   chooseDefender(g, def, inputs[def], close)
   if (!inputs[def]) beginSlide(g, def, null)
@@ -1108,12 +1216,13 @@ export function stepArcade(g: Arcade, inputs: [Pad | null, Pad | null]): void {
       : close
   const runner =
     !g.aerial && !g.shooting && (g.flight > 31 || (g.receiver < 0 && g.owner < 0))
-      ? nearest(g, s, b)
+      ? nearest(g, s, rebound ?? b)
       : g.receiver
   for (let i = 0; i < 22; i++) {
     const p = g.players[i]
     p.kick = Math.max(0, p.kick - 0.12)
-    p.dive *= 0.83
+    if (p.save && g.tick - p.save.at > 17) delete p.save
+    p.dive = p.save ? diveAt(p.save, (g.tick - p.save.at) * dt) : p.dive * 0.83
     p.recovery = Math.max(0, p.recovery - 1)
     if (p.slideAt !== undefined) {
       const age = g.tick - p.slideAt
@@ -1155,13 +1264,15 @@ export function stepArcade(g: Arcade, inputs: [Pad | null, Pad | null]): void {
       const receiving = i === runner && g.receiver === i
       // Meet a ground pass in stride, shortening the final steps for control.
       const lead = Math.min(0.36, gap / 22)
-      const speed = receiving
-        ? 4.1 + 3.2 * clamp((gap - 1.3) / 4)
-        : i === runner
-          ? 7.3
-          : g.styles[def] === 'press'
-            ? 7.25
-            : 6.45
+      const speed = rebound
+        ? 7.75
+        : receiving
+          ? 4.1 + 3.2 * clamp((gap - 1.3) / 4)
+          : i === runner
+            ? 7.3
+            : g.styles[def] === 'press'
+              ? 7.25
+              : 6.45
       advance(p, b.x + b.vx * lead - p.x, b.y + b.vy * lead - p.y, speed, false, b)
     } else if (p.kick > 0.62) {
       // Follow the kick through before breaking into the next run.

@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createPlayClock, driveDue, MAX_LEAD } from '../lib/play-timing'
-import { DT_MS, HALF_TICKS } from '../lib/arcade'
+import { createPlayClock, driveDue, MAX_LEAD, movementSnapshot, predictionPads } from '../lib/play-timing'
+import { DT_MS, HALF_TICKS, startArcade, stepArcade } from '../lib/arcade'
+import type { PlayRoom } from '../lib/play-room'
+import type { MatchSide } from '../lib/types'
 
 test('o relógio visual mantém passos de 50 ms com respostas irregulares, inclusive atrasadas', () => {
   const clock = createPlayClock()
@@ -41,4 +43,72 @@ test('início, parada, mudança de direção, corrida e chute têm prioridade so
   assert.equal(driveDue(walk, { ...walk, x: 0.91 }, 32), false)
   assert.equal(driveDue(walk, idle, 12), false)
   assert.ok(driveDue(walk, walk, 65))
+})
+
+function fixture() {
+  const side = (id: string): MatchSide => ({
+    lineup: Array.from({ length: 11 }, (_, i) => id + i),
+    formation: '4-3-3',
+    style: 'balanced',
+  })
+  return startArcade({ home: 'a', away: 'b', homeXI: side('a'), awayXI: side('b') }, new Map(), 801)
+}
+
+test('a amostra de movimento só publica eixos e corrida e respeita a expiração', () => {
+  const controls: PlayRoom['controls'] = [
+    {
+      device: 'private-home',
+      until: 25,
+      pad: { x: -0.6, y: 0.8, sprint: true, action: 'shoot', power: 0.91 },
+    },
+    { device: 'private-away', until: 24, pad: { x: 0, y: 0, sprint: false, action: 'tackle' } },
+  ]
+  const motion = movementSnapshot(controls, 23)
+  assert.deepEqual(motion, [
+    [-0.6, 0.8, 1],
+    [0, 0, 0],
+  ])
+  assert.deepEqual(movementSnapshot(controls, 24), [[-0.6, 0.8, 1], null])
+  assert.deepEqual(movementSnapshot(controls, 25), [null, null])
+  assert.deepEqual(predictionPads(fixture(), [true, true], motion), [
+    { x: -0.6, y: 0.8, sprint: true },
+    { x: 0, y: 0, sprint: false },
+  ])
+  assert.equal(controls[0]?.pad.action, 'shoot')
+})
+
+test('a previsão conserva uma arrancada nos dez passos sem resposta e não inverte o visitante', () => {
+  const server = fixture()
+  for (const p of server.players) if (p.side === 1) p.x = 97
+  server.players[server.owner].x = 27
+  const home = { x: 1, y: 0, sprint: true }
+  const away = { x: -0.8, y: 0.6, sprint: true }
+  for (let i = 0; i < 18; i++) stepArcade(server, [home, away])
+  assert.ok(server.players[server.owner].vx > 7)
+  const client = structuredClone(server)
+  const motion = movementSnapshot(
+    [
+      { device: 'a', until: server.tick + 20, pad: home },
+      { device: 'b', until: server.tick + 20, pad: away },
+    ],
+    server.tick,
+  )
+  const projected = predictionPads(client, [true, true], motion)
+  assert.deepEqual(projected, [home, away])
+  for (let i = 0; i < MAX_LEAD; i++) {
+    stepArcade(server, [home, away])
+    stepArcade(client, projected)
+    assert.deepEqual(client.players, server.players)
+  }
+  assert.deepEqual(client.ball, server.ball)
+})
+
+test('uma versão antiga do servidor mantém o sentido do movimento e os times de IA', () => {
+  const g = fixture()
+  const p = g.players[g.selected[1]]
+  p.vx = -8
+  p.vy = 0
+  const pads = predictionPads(g, [false, true])
+  assert.deepEqual(pads, [null, { x: -1, y: 0, sprint: true }])
+  assert.deepEqual(predictionPads(g, [false, false]), [null, null])
 })

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Arcade, Side } from '@/lib/arcade'
 import { createArcadeMotion } from '@/lib/arcade-motion'
-import { renderBudget } from '@/lib/render-budget'
+import { renderBudget, bufferDensity } from '@/lib/render-budget'
 import { createPlayCamera } from '@/lib/play-camera'
 import { buildStands } from './stands3d'
 import { buildTurf } from './turf3d'
@@ -49,13 +49,15 @@ function indicator(scene: T.Scene) {
 }
 
 export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanElement, side: Side) {
+  const small = window.matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) <= 680
+  const antialias = !small || window.devicePixelRatio < 1.75
   const gl = canvas.getContext('webgl2', {
-    antialias: true,
+    antialias,
     alpha: false,
     powerPreference: 'high-performance',
   })
   if (!gl) throw Error('WebGL 2 indisponível')
-  const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true, alpha: false })
+  const renderer = new T.WebGLRenderer({ canvas, context: gl, antialias, alpha: false })
   renderer.setPixelRatio(1)
   renderer.outputColorSpace = T.SRGBColorSpace
   const scene = new T.Scene()
@@ -68,8 +70,8 @@ export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanEleme
   const rim = new T.DirectionalLight(0xd0e6ff, 1.38)
   rim.position.set(-24, 11, 25)
   scene.add(sky, sun, rim)
-  const turf = buildTurf(scene, true)
-  const stands = buildStands(scene)
+  const turf = buildTurf(scene, true, small)
+  const stands = buildStands(scene, small)
   const athletes = createAthletes(scene, true)
   const ring = indicator(scene)
   const target = new T.Mesh(
@@ -102,10 +104,10 @@ export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanEleme
   let w = 0,
     h = 0
   const budget = renderBudget(window.devicePixelRatio >= 1.75)
-  let density = 1
   function setBuffer() {
-    const x = Math.max(1, Math.round(w * density * budget.scale))
-    const y = Math.max(1, Math.round(h * density * budget.scale))
+    const density = bufferDensity(w, h, window.devicePixelRatio, budget.scale, 'play')
+    const x = Math.max(1, Math.round(w * density))
+    const y = Math.max(1, Math.round(h * density))
     if (canvas.width !== x || canvas.height !== y) renderer.setSize(x, y, false)
   }
   let lastX = 0,
@@ -114,12 +116,6 @@ export function createPlayScene(canvas: HTMLCanvasElement, marker: HTMLSpanEleme
     if (!width || !height) return
     w = width
     h = height
-    density = Math.min(
-      2.25,
-      Math.max(1.15, window.devicePixelRatio || 1),
-      Math.sqrt(1540000 / (w * h)),
-      2048 / Math.max(w, h),
-    )
     budget.reset()
     setBuffer()
     camera.aspect = w / h

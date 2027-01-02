@@ -18,11 +18,12 @@ const looks: PlayerLook[] = [
   { skin: '#8d4e34', hair: '#1b1613', cut: 'crop' },
   { skin: '#df956b', hair: '#30261c', cut: 'bun' },
 ]
-export function createAthletes(scene: T.Scene, interactive = false) {
+export function createAthletes(scene: T.Scene, interactive = false, compact = interactive) {
   const bounds = new T.Sphere(new T.Vector3(), 2.55)
-  const model = createAthleteModel(scene, interactive),
+  const model = createAthleteModel(scene, compact, compact && !interactive),
     shadows = pitchShadows(scene)
   const prepareShirt = 'prepareShirt' in model ? model.prepareShirt : undefined
+  const prepareFace = 'prepareFace' in model ? model.prepareFace : undefined
   const pose = newPose(),
     solve = createPoseSolver()
   const selected = new T.Mesh(
@@ -49,23 +50,16 @@ export function createAthletes(scene: T.Scene, interactive = false) {
           kit = a.slot === 0 ? keepers[team] : kits[team],
           shirtNo = players[a.id]?.number || a.slot + 1
         prepareShirt?.(i, kit, shirtNo)
-        if (visible) {
+        const look = interactive ? looks[(i * 3 + Math.floor(i / 8)) % looks.length] : playerLook(a.id)
+        const seed = a.physique?.seed ?? buildSeed(a.id)
+        prepareFace?.(i, look, seed)
+        if (compact && visible) {
           // Allow for all limbs and the projected shadow at the edge of the picture.
           bounds.center.set(a.x, 0.9, a.y)
           if (!visible.intersectsSphere(bounds)) continue
         }
-        const seed = a.physique?.seed ?? buildSeed(a.id)
         solve(pose, frame, i, minute, seed)
-        model.draw(
-          pose,
-          kit,
-          shirtNo,
-          seed,
-          a.slot === 0,
-          interactive ? looks[(i * 3 + Math.floor(i / 8)) % looks.length] : playerLook(a.id),
-          a.physique?.build,
-          interactive ? i : undefined,
-        )
+        model.draw(pose, kit, shirtNo, seed, a.slot === 0, look, a.physique?.build, compact ? i : undefined)
         shadows.draw(pose)
       }
       shadows.end(frame)

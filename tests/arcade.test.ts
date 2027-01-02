@@ -509,3 +509,103 @@ test('os dois atacantes sem bola abrem opções distintas para um cruzamento', (
   assert.ok(near.x > 85 && far.x > 84)
   assert.ok(near.y > 26 && far.y < 46 && far.y - near.y > 6)
 })
+
+function incoming(side: 0 | 1, offset: number, height: number, speed: number, secs = 0.41) {
+  const g = startArcade(match, catalog, 81)
+  const dir = side === 1 ? -1 : 1
+  const keeper = g.players[side * 11]
+  keeper.x = side === 1 ? 102.9 : 2.1
+  keeper.y = 34
+  const x = keeper.x + dir * 0.32
+  g.kicker = side === 1 ? 9 : 20
+  g.owner = -1
+  g.possession = side ? 0 : 1
+  g.shooting = true
+  g.ball = {
+    x: x + dir * speed * secs,
+    y: 34 + offset,
+    z: 0,
+    vx: -dir * speed,
+    vy: 0,
+    vz: (height - 0.14) / secs + 4.9 * secs,
+  }
+  return g
+}
+
+test('o goleiro encaixa com a bola nas mãos, amortece e respeita o passe pedido durante a queda', () => {
+  for (const side of [0, 1] as const) {
+    const g = incoming(side, 0.25, 1.19, 23)
+    const i = side * 11
+    const keeper = g.players[i]
+    run(g, 9, idle, idle)
+    assert.equal(g.owner, i)
+    assert.equal(keeper.save?.kind, 'catch')
+    assert.equal(g.events.at(-1)?.save?.kind, 'catch')
+    assert.ok(Math.abs(g.ball.z + 0.14 - 1.19) < 0.001)
+    const pass: Pad = { ...idle, action: 'pass' }
+    stepArcade(g, side ? [idle, pass] : [pass, idle])
+    run(g, 10, idle, idle)
+    assert.equal(g.owner, i)
+    assert.ok(g.ball.z > 0)
+    run(g, 4, idle, idle)
+    assert.equal(g.kicker, i)
+    assert.equal(g.owner, -1)
+    assert.equal(g.firstTouch, undefined)
+    assert.equal(keeper.save, undefined)
+  }
+})
+test('espalmada lateral solta a bola e os dois lados partem para o rebote, também após retomar o estado salvo', () => {
+  for (const side of [0, 1] as const) {
+    const g = incoming(side, 2.85, 0.24, 29)
+    run(g, 8, idle, idle)
+    assert.equal(g.players[side * 11].save?.kind, 'attempt')
+    const copy: Arcade = JSON.parse(JSON.stringify(g))
+    stepArcade(g, [idle, idle])
+    assert.equal(g.owner, -1)
+    assert.equal(g.shooting, false)
+    assert.equal(g.contact, 'parry')
+    assert.equal(g.kicker, side * 11)
+    assert.equal(g.events.at(-1)?.save?.kind, 'parry')
+    assert.ok(g.ball.vx * (side ? -1 : 1) > 0 && g.ball.vy > 0)
+    assert.ok(g.selected.every((i) => i % 11 !== 0))
+    assert.ok(g.players[side * 11].recovery > 0)
+    run(g, 55, idle, idle)
+    run(copy, 56, idle, idle)
+    assert.deepEqual(copy, g)
+    assert.equal(g.events.filter((e) => e.type === 'save').length, 1)
+    assert.equal(g.players[side * 11].save, undefined)
+  }
+})
+test('um desvio por cima do travessão concede escanteio ao ataque', () => {
+  const g = incoming(1, -2.85, 2.3, 29)
+  run(g, 9, idle, idle)
+  assert.equal(g.contact, 'parry')
+  assert.ok(g.ball.vz > 0 && g.ball.vx > 0)
+  run(g, 6, idle, idle)
+  assert.deepEqual(g.score, [0, 0])
+  assert.equal(g.possession, 0)
+  assert.deepEqual(
+    g.events.map((e) => e.type),
+    ['save', 'corner'],
+  )
+})
+test('o goleiro não alcança uma finalização fora do salto nem resgata uma bola que já passou', () => {
+  const tight = incoming(1, 3.3, 2.3, 29)
+  run(tight, 11, idle, idle)
+  assert.deepEqual(tight.score, [1, 0])
+  assert.equal(tight.players[11].save?.kind, 'miss')
+  const past = incoming(0, 0, 0.5, 32)
+  past.ball.x = 1.33
+  stepArcade(past, [idle, idle])
+  assert.deepEqual(past.score, [0, 1])
+  assert.equal(past.events.length, 1)
+})
+test('a defesa usa o instante do contato mesmo se o chute cruzar as luvas e a linha num só passo', () => {
+  const g = incoming(1, 0, 0.66, 34, 0.016)
+  g.players[11].x = 104.4
+  g.ball.x = 104.08 - 34 * 0.016
+  stepArcade(g, [idle, idle])
+  assert.equal(g.contact, 'parry')
+  assert.equal(g.events[0]?.type, 'save')
+  assert.deepEqual(g.score, [0, 0])
+})

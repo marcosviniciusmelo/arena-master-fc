@@ -237,3 +237,25 @@ test('o marcador recua com a bola Ã  vista e faz passos laterais para cobrir a Ã
     assert.ok(p.metresPerRadian! < 0.3)
   }
 })
+
+test('o replay preserva a altura, o lado e o rebote da defesa registrada', () => {
+  for (const kind of ['parry', 'catch'] as const) {
+    const replay = load({
+      ...match,
+      events: match.events!.map((e) =>
+        e.minute === 8 ? { ...e, save: { kind, height: 1.62, offset: -1.1 } } : e,
+      ),
+    })
+    const instant = replay(8.26)
+    const keeper = instant.actors[0]
+    assert.equal(keeper.save?.kind, kind)
+    assert.equal(keeper.save?.side, -1)
+    assert.ok(Math.abs(instant.ball.y - keeper.y + 1.1) < 1e-5)
+    assert.ok(Math.abs(instant.ball.z + 0.14 - 1.62) < 1e-5)
+    const later = replay(8.91)
+    assert.ok(
+      kind === 'parry' ? Math.abs(later.ball.x - keeper.x) > 4 : Math.abs(later.ball.x - keeper.x) < 1.5,
+    )
+    assert.deepEqual(replay(8.26), instant)
+  }
+})

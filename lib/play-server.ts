@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { controllerId, mode, readJson, RequestError, validId } from './auth'
 import { storeFor } from './db'
 import { advance, elapsedTick, fieldTick, takeField, control } from './play-room'
+import { movementSnapshot } from './play-timing'
 import { fixtureClock, GAME_MS, takeoverEndsAt } from './fixture-clock'
 import { DT_MS, type Pad } from './arcade'
 import type { Club } from './types'
@@ -104,6 +105,7 @@ export async function play(req: NextRequest) {
         now,
         phaseMs: (now - origin) % DT_MS,
         human: room.controls.map((c) => !!c && c.until > tick),
+        motion: compact === true ? movementSnapshot(room.controls, tick) : undefined,
       })
     }
     return respond({ error: 'Sincronizando controles.' }, 503)

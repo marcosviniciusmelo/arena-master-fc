@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { diveAt, tuckedBall, type KeeperPose } from '../lib/goalkeeping'
 import { athleteProfile } from '../lib/athlete-profile'
 import type { Player } from '../lib/types'
 import { Vector3 } from 'three'
@@ -207,4 +208,84 @@ test('a freada baixa o quadril, endireita o tronco e abre os braços para equili
   assert.ok(brake.body.elements[13] < start.body.elements[13] - 0.04)
   assert.ok(lean(brake) < lean(start) - 0.14)
   assert.ok(arms(brake) > arms(start) + 0.05)
+})
+
+function stop(dir: number, side: number, reach: number, z: number, time: number, kind: KeeperPose['kind']) {
+  const f = action(31)
+  const a = f.actors[0]
+  Object.assign(a, { dir, slot: 0, heading: (dir * Math.PI) / 2, vx: 0, vy: 0 })
+  a.save = { x: a.x + 0.32 * dir, y: a.y + reach * side, z, side, reach, time, kind }
+  a.dive = diveAt(a.save, time)
+  a.control = kind === 'catch' ? 1 : 0
+  f.ball =
+    kind === 'catch' ? tuckedBall(a.save, time, a.x, a.y, a.dir) : { x: a.save.x, y: a.save.y, z: z - 0.14 }
+  return { f, a }
+}
+
+function palm(l: (typeof pose.limbs)[number]) {
+  return l.wrist
+    .clone()
+    .lerp(l.elbow, -0.11 / 0.262)
+    .applyMatrix4(pose.body)
+}
+
+test('o goleiro encontra a bola na altura da defesa, sem alongar os braços', () => {
+  for (const dir of [-1, 1])
+    for (const side of [-1, 1]) {
+      for (const [reach, z] of [
+        [0, 0.14],
+        [0, 1.1],
+        [0, 2.32],
+        [1.55, 0.16],
+        [1.42, 1.2],
+        [1.08, 2.36],
+      ]) {
+        const { f } = stop(dir, side, reach, z, 0, 'parry')
+        solve(pose, f, 0, 2, 31)
+        const ball = new Vector3(f.ball.x, z, f.ball.y)
+        const distance = Math.min(...pose.limbs.map((l) => palm(l).distanceTo(ball)))
+        assert.ok(distance < 0.165 && distance > 0.07)
+        for (const l of pose.limbs) {
+          assert.ok(Math.abs(l.elbow.distanceTo(l.shoulder) - 0.31) < 0.0001)
+          assert.ok(Math.abs(l.elbow.distanceTo(l.wrist) - 0.262) < 0.0001)
+        }
+      }
+    }
+})
+
+test('o encaixe traz a bola entre as duas luvas até o peito', () => {
+  for (const dir of [-1, 1])
+    for (const side of [-1, 1])
+      for (const z of [0.16, 1.16, 2.1]) {
+        for (let i = 0; i <= 46; i++) {
+          const t = i / 100
+          const { f } = stop(dir, side, 0.54, z, t, 'catch')
+          solve(pose, f, 0, 2 + t, 31)
+          const ball = new Vector3(f.ball.x, f.ball.z + 0.14, f.ball.y)
+          const hands = pose.limbs.map(palm)
+          assert.ok(hands[0].distanceTo(ball) < 0.22 && hands[1].distanceTo(ball) < 0.22)
+          assert.ok((hands[0].z - ball.z) * (hands[1].z - ball.z) < 0)
+        }
+      }
+})
+
+test('o goleiro flexiona, salta, amortece a queda e volta à base sem atravessar o chão', () => {
+  const heights: number[] = []
+  for (let i = -32; i <= 85; i++) {
+    const t = i / 100
+    const { f } = stop(1, 1, 1.06, 2.37, t, t < 0 ? 'attempt' : 'parry')
+    solve(pose, f, 0, 2 + t, 31)
+    heights[i + 32] = pose.body.elements[13]
+    for (const l of pose.limbs) {
+      for (const p of [l.ankle, l.knee, l.hip, l.shoulder, l.elbow, l.wrist]) {
+        assert.ok(p.clone().applyMatrix4(pose.body).y >= 0.055)
+      }
+      if (i === 0) assert.ok(l.ankle.clone().applyMatrix4(pose.body).y > 0.35)
+      if (i === 85) assert.ok(l.ankle.clone().applyMatrix4(pose.body).y < 0.1)
+    }
+  }
+  assert.ok(heights[10] < heights[0] - 0.08)
+  assert.ok(heights[32] > 1.22)
+  assert.ok(heights[67] < 0.42)
+  assert.ok(heights.at(-1)! > 0.75)
 })

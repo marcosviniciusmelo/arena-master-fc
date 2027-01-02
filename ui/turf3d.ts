@@ -9,9 +9,9 @@ const bar = 2.44
 const pi = Math.PI
 
 /** Bake the grass and the paint together so the lines cannot flicker at a low angle. */
-function grassMap(day: boolean) {
+function grassMap(day: boolean, compact: boolean) {
   const image = document.createElement('canvas')
-  image.width = 2048
+  image.width = compact ? 1536 : 2048
   image.height = Math.round((image.width * (width + 2 * border)) / (length + 2 * border))
   const g = image.getContext('2d', { alpha: false })!
   const ppm = image.width / (length + 2 * border)
@@ -107,7 +107,7 @@ function grassMap(day: boolean) {
 
   // Layer fine grain over much coarser low-frequency colour variation.
   const tile = document.createElement('canvas')
-  tile.width = tile.height = 384
+  tile.width = tile.height = compact ? 256 : 384
   const brush = tile.getContext('2d')!
   const grain = brush.createImageData(tile.width, tile.height)
   for (let i = 0; i < grain.data.length; i += 4) {
@@ -188,25 +188,27 @@ function grassMap(day: boolean) {
 
 // Centimetre-scale texture for close shots. AO uses a second UV range so
 // the detail fades through mipmaps instead of sparkling on the far side.
-function bladeMap() {
+function bladeMap(compact: boolean) {
+  const size = compact ? 256 : 512
   const tile = document.createElement('canvas')
-  tile.width = tile.height = 512
+  tile.width = tile.height = size
   const brush = tile.getContext('2d', { alpha: false })!
-  const image = brush.createImageData(512, 512)
+  const image = brush.createImageData(size, size)
   let seed = 41931
   const rand = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
-  const noise = new Uint8Array(512 * 512)
+  const noise = new Uint8Array(size * size)
+  const mask = noise.length - 1
   for (let j = 0; j < noise.length; j++) noise[j] = rand() * 256
   for (let j = 0; j < noise.length; j++) {
     const lean = noise[j >> 3] > 128 ? 1 : -1
     const value =
       108 +
       0.42 * noise[j] +
-      0.36 * noise[(j + 512 + lean) & 262143] +
-      0.2 * noise[(j + 1024 + lean) & 262143]
+      0.36 * noise[(j + size + lean) & mask] +
+      0.2 * noise[(j + size * 2 + lean) & mask]
     image.data[j * 4] = image.data[j * 4 + 1] = image.data[j * 4 + 2] = value
     image.data[j * 4 + 3] = 255
   }
@@ -279,14 +281,14 @@ function makeNet(side: number) {
   return { grid, update }
 }
 
-export function buildTurf(scene: THREE.Scene, day = false) {
+export function buildTurf(scene: THREE.Scene, day = false, compact = false) {
   const group = new THREE.Group()
   group.name = 'Arena • Campo'
-  const map = grassMap(day)
-  const detail = bladeMap()
+  const map = grassMap(day, compact)
+  const detail = bladeMap(compact)
   // The playable camera never goes down to pitch level. Reserve the high
   // anisotropy samples for orbiting close-ups in the broadcast renderer.
-  if (day) {
+  if (day || compact) {
     map.anisotropy = 4
     detail.anisotropy = 2
   }

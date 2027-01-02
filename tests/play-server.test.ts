@@ -161,6 +161,13 @@ test(
     const watched = await read('guest', { command: 'watch' })
     assert.deepEqual(watched.human, [true, true])
     assert.equal(watched.game.tick, 2405)
+    const compact = await read('guest', { command: 'watch', compact: true })
+    assert.deepEqual(compact.human, watched.human)
+    assert.deepEqual(
+      compact.motion,
+      combined.plays![home].controls.map((c) => [c!.pad.x, c!.pad.y, 1]),
+    )
+    assert.equal(compact.game.tick, watched.game.tick)
     assert.equal((await store.get(leagueId))!.playRevision, combined.playRevision)
     const view = visibleLeague(combined, null, now)
     assert.equal(view.plays, undefined)
@@ -176,6 +183,7 @@ test(
     assert.deepEqual((await release('phone-home')).human, [false, true])
     now += 1500
     assert.deepEqual((await read('guest', { command: 'watch' })).human, [false, false])
+    assert.deepEqual((await read('guest', { command: 'watch', compact: true })).motion, [null, null])
 
     // A later takeover cannot shorten this round, nor can the extra time on
     // another pitch extend a pure simulation or put its result back in play.

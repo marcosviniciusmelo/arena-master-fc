@@ -56,8 +56,7 @@ test('a testa encontra a bola no ápice do salto e os pés voltam ao solo', () =
     g.flight = 8
     const landed = sampleTouch(g)
     assert.equal(landed.actor.jump, undefined)
-    for (const l of landed.pose.limbs)
-      assert.ok(l.ankle.clone().applyMatrix4(landed.pose.body).y < 0.12)
+    for (const l of landed.pose.limbs) assert.ok(l.ankle.clone().applyMatrix4(landed.pose.body).y < 0.12)
   }
 })
 
@@ -74,10 +73,12 @@ test('o carrinho estende uma perna, apoia a mão e termina em pé', () => {
     assert.equal(actor.strike, undefined)
     assert.ok(new Vector3().applyMatrix4(pose.body).y < 0.24)
     assert.ok(pose.limbs.some((l) => l.wrist.clone().applyMatrix4(pose.body).y < 0.19))
-    assert.ok(pose.limbs.some((l) => {
-      const toe = new Vector3(0, -0.04, 0.21).applyQuaternion(l.boot).add(l.ankle).applyMatrix4(pose.body)
-      return toe.distanceTo(ball) < 0.18 && l.hip.distanceTo(l.ankle) > 0.9
-    }))
+    assert.ok(
+      pose.limbs.some((l) => {
+        const toe = new Vector3(0, -0.04, 0.21).applyQuaternion(l.boot).add(l.ankle).applyMatrix4(pose.body)
+        return toe.distanceTo(ball) < 0.18 && l.hip.distanceTo(l.ankle) > 0.9
+      }),
+    )
     for (const l of pose.limbs) {
       assert.ok(Math.abs(l.hip.distanceTo(l.knee) - 0.456) < 1e-5)
       assert.ok(Math.abs(l.elbow.distanceTo(l.wrist) - 0.262) < 1e-5)
@@ -249,4 +250,86 @@ test('a correção de um passe em voo não faz a bola recuar nem disparar', () =
     }
   }
   assert.ok(Math.abs(g.ball.x - previous) < 0.001)
+})
+
+test('o pé de apoio fica no mesmo lugar ao cruzar em corrida e solta ao retomar a passada', () => {
+  for (const y of [-1, 1]) {
+    const g = startArcade(match, catalog, 80)
+    for (const p of g.players) if (p.side === 1) p.x = 100
+    const render = createArcadeMotion()
+    const solve = createPoseSolver()
+    const out = newPose()
+    const i = g.owner
+    for (let n = 0; n < 13; n++) {
+      stepArcade(g, [{ ...move, sprint: true }, idle])
+      for (let frame = 0; frame < 3; frame++) render(g, 0, 1 / 60)
+    }
+    assert.ok(g.players[i].vx > 7)
+    stepArcade(g, [{ ...idle, y, action: 'pass' }, idle])
+    let plant: Vector3 | undefined
+    let contacts = 0
+    for (let n = 0; n < 23; n++) {
+      if (n > 0 && n % 3 === 0) stepArcade(g, [idle, idle])
+      const { frame, minute } = render(g, 0, 1 / 60)
+      const a = frame.actors[i]
+      const strike = a.strike
+      const pose = solve(out, frame, i, minute, a.physique!.seed)
+      if (n === 0) assert.ok(strike && strike.time < -0.13)
+      if (strike && strike.time >= -0.05 && strike.time <= 0.06) {
+        const l = pose.limbs.find((l) => l.side !== strike.foot)!
+        const boot = new Vector3(0, -0.04, 0.21).applyQuaternion(l.boot).add(l.ankle).applyMatrix4(pose.body)
+        plant ??= boot
+        assert.ok(boot.distanceTo(plant) < 0.035)
+        assert.ok(boot.y < 0.08)
+        contacts++
+      }
+      if (n === 22) {
+        assert.equal(a.strike, undefined)
+        assert.ok(Math.hypot(a.vx, a.vy) > 1)
+      }
+    }
+    assert.ok(contacts >= 5)
+  }
+})
+
+test('o receptor se prepara só para o passe que vem na direção dele', () => {
+  const simulate = (velocity: number) => {
+    const g = startArcade(match, catalog, 33)
+    const render = createArcadeMotion()
+    const receiver = 10
+    const p = g.players[receiver]
+    g.kicker = g.owner
+    g.owner = -1
+    g.receiver = receiver
+    g.flight = 8
+    g.tick = 8
+    Object.assign(p, { x: 61, y: 27, vx: -1.5, vy: 0, heading: -Math.PI / 2 })
+    Object.assign(g.ball, { x: 58.45, y: 27, z: 0, vx: velocity, vy: 0 })
+    render(g, 0, 1 / 60)
+    const before = structuredClone(g)
+    const a = render(g, 0, 1 / 60).frame.actors[receiver]
+    assert.deepEqual(g, before)
+    return a
+  }
+  const incoming = simulate(19)
+  const away = simulate(-19)
+  assert.ok(incoming.control > 0.45)
+  assert.equal(away.control, 0)
+  assert.ok(incoming.acceleration! < away.acceleration!)
+  assert.ok(Math.abs(incoming.heading - away.heading) > 0.012)
+})
+
+test('um mesmo quadro atrasado não dispara um segundo chute', () => {
+  const g = startArcade(match, catalog, 3)
+  const render = createArcadeMotion()
+  const i = g.owner
+  render(g, 0, 1 / 60)
+  stepArcade(g, [{ ...move, action: 'shoot' }, idle])
+  let previous = -Infinity
+  for (let n = 0; n < 50; n++) {
+    const a = render(g, 0, 1 / 60).frame.actors[i]
+    assert.ok(a.strike && a.strike.time >= previous)
+    previous = a.strike.time
+    if (n > 18) assert.equal(a.kick, 0)
+  }
 })
